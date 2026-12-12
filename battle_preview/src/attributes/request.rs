@@ -124,8 +124,16 @@ pub(super) fn request_metadata(request_path: &Path) -> anyhow::Result<BattleRequ
         if !selected_heroes.insert(hero_uid) {
             anyhow::bail!("duplicate equipment selection for hero {hero_uid}");
         }
+        let explicitly_empty = !equip_uids.is_empty();
         let mut equip_uids = equip_uids.into_iter().filter(|uid| *uid != 0);
         let Some(equip_uid) = equip_uids.next() else {
+            // `equipUid: [0]` is the team's own choice of no psychube for this hero, which the
+            // official server honours even when the hero has a default psychube (official
+            // capture, 2026-12-12). Remember it as 0 rather than falling back to the default.
+            // Negative uids are aid placeholders, which always carry a lone 0.
+            if explicitly_empty && hero_uid > 0 {
+                selected_equips.insert(hero_uid, 0);
+            }
             continue;
         };
         if equip_uids.any(|uid| uid != equip_uid) {
@@ -234,8 +242,12 @@ pub(super) fn validated_equipment_loadout(
     {
         return Err(());
     }
-    let expected_equip_uid =
-        requested_equip_uid.or_else(|| hero.default_equip_uid.filter(|uid| *uid > 0));
+    let expected_equip_uid = match requested_equip_uid {
+        // The team chose no psychube for this hero.
+        Some(0) => None,
+        Some(uid) => Some(uid),
+        None => hero.default_equip_uid.filter(|uid| *uid > 0),
+    };
     if entity.equips.is_empty() {
         return match (
             expected_equip_uid,

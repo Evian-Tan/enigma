@@ -97,6 +97,25 @@ fn explicit_request_equipment_overrides_the_roster_default() {
 }
 
 #[test]
+fn a_team_without_a_psychube_overrides_the_heros_default() {
+    crate::init_test_config();
+    let uid = 42;
+    let hero = sonettobuf::HeroInfo {
+        default_equip_uid: Some(523),
+        ..hero(uid)
+    };
+    let fight = fight(uid);
+    let mut entity = fight.attacker.as_ref().unwrap().entitys[0].clone();
+    entity.equip_uid = Some(0);
+    entity.equips.clear();
+
+    // The start request lists `equipUid: [0]` for the hero: no psychube in this team.
+    assert!(validated_equipment_loadout(&entity, &hero, Some(0), None).unwrap().is_empty());
+    // Without any selection the default psychube is still expected.
+    assert!(validated_equipment_loadout(&entity, &hero, None, None).is_err());
+}
+
+#[test]
 fn request_and_entity_equipment_mismatch_fails_loudly() {
     crate::init_test_config();
     let uid = 42;
