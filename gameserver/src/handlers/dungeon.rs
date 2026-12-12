@@ -630,6 +630,23 @@ pub async fn on_fight_end_fight(
         .await
 }
 
+/// The formation screen's "recommended teams". The official server answers with statistics of
+/// the teams players cleared the stage with (seen in a 2026-12-12 capture); there are no other
+/// players here, so the list is empty and the screen simply shows no recommendations.
+pub async fn on_get_episode_hero_recommend(
+    ctx: &mut ConnectionContext,
+    req: ClientPacket,
+) -> Result<(), AppError> {
+    sonettobuf::GetEpisodeHeroRecommendRequest::decode(&req.data[..])?;
+    ctx.send_reply(
+        CmdId::GetEpisodeHeroRecommendCmd,
+        sonettobuf::GetEpisodeHeroRecommendReply::default(),
+        0,
+        req.up_tag,
+    )
+    .await
+}
+
 pub async fn on_get_fight_record_group(
     ctx: &mut ConnectionContext,
     req: ClientPacket,

@@ -174,6 +174,7 @@ async fn dispatch_registered_command(
         CmdId::AutoRoundCmd => dungeon::on_auto_round,
         CmdId::FightEndFightCmd => dungeon::on_fight_end_fight,
         CmdId::GetFightRecordGroupCmd => dungeon::on_get_fight_record_group,
+        CmdId::GetEpisodeHeroRecommendCmd => dungeon::on_get_episode_hero_recommend,
         CmdId::GetFightOperCmd => dungeon::on_get_fight_oper,
         CmdId::GetFightCardDeckInfoCmd => dungeon::on_get_fight_card_deck_info,
         CmdId::GetFightCardDeckDetailInfoCmd => dungeon::on_get_fight_card_deck_detail_info,

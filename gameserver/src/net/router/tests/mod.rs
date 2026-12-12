@@ -65,6 +65,7 @@ mod arcade;
 mod exploration;
 mod milestone;
 mod progression;
+mod recommend;
 mod rouge;
 mod social;
 mod story;
