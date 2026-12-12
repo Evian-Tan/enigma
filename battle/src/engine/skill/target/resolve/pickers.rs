@@ -119,6 +119,25 @@ pub(super) fn at_position(entities: &[TargetEntity], position: i32) -> Vec<i64> 
         .collect()
 }
 
+/// Position-preferring targets ("prefer the leftmost target", "the leftmost enemy",
+/// "the enemy in slot 4"): use the unit standing in `position`; when that slot is empty
+/// (fallen or never deployed), carry over to the nearest fielded combat slot, preferring
+/// the left one on ties. Without this the rule resolves to nobody and the round fails.
+pub(super) fn at_position_or_nearest(entities: &[TargetEntity], position: i32) -> Vec<i64> {
+    let exact = at_position(entities, position);
+    if !exact.is_empty() {
+        return exact;
+    }
+    entities
+        .iter()
+        .filter(|entity| {
+            (1..=crate::engine::manager::entity::MAX_COMBAT_POSITION).contains(&entity.position)
+        })
+        .min_by_key(|entity| ((entity.position - position).abs(), entity.position, entity.uid))
+        .map(|entity| vec![entity.uid])
+        .unwrap_or_default()
+}
+
 pub(super) fn adjacent_ally(entities: &[TargetEntity], source_uid: i64, offset: i32) -> Vec<i64> {
     let target_position = position_of(entities, source_uid) + offset;
     if target_position <= 0 {

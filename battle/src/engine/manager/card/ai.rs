@@ -152,14 +152,35 @@ pub(crate) fn resolve_targets(
             .target_uid
             .filter(|target_uid| candidates.contains(target_uid))
             .or_else(|| candidates.first().copied())
-            .ok_or_else(|| {
-                format!(
-                    "generated AI skill {skill_id} has no configured target for owner {source_uid}"
-                )
-            })?;
+            .or_else(|| fallback_target(&runtime_pool, source_uid, card.target_uid, attack));
+        // Nobody left to aim at (the opposing side is wiped): the fight is about to end, so
+        // leave the card alone instead of failing the whole round.
+        let Some(target_uid) = target_uid else {
+            continue;
+        };
         card.target_uid = Some(target_uid);
     }
     Ok(())
+}
+
+/// Used when the configured target rule resolves to nobody, e.g. its preferred slot fell
+/// this round. Returning an error here used to fail BeginRound and loop the client through
+/// reconnects, so pick a sane target instead: attacks keep the target dealt with the card
+/// if it is still fielded, otherwise the first fielded opponent; anything else targets its
+/// caster.
+fn fallback_target(
+    pool: &TargetPool,
+    source_uid: i64,
+    dealt_target: Option<i64>,
+    attack: bool,
+) -> Option<i64> {
+    if !attack {
+        return Some(source_uid);
+    }
+    let field = pool.field_enemies(source_uid);
+    dealt_target
+        .filter(|uid| field.iter().any(|entity| entity.uid == *uid))
+        .or_else(|| field.first().map(|entity| entity.uid))
 }
 
 fn selectable_cards(
@@ -220,4 +241,58 @@ fn select_skill(
         .first()
         .or(entity.skill_group2.first())
         .copied()
+}
+
+#[cfg(test)]
+mod fallback_tests {
+    use super::*;
+    use sonettobuf::{FightEntityInfo, FightTeam};
+
+    fn unit(uid: i64, position: i32, current_hp: i32) -> FightEntityInfo {
+        FightEntityInfo {
+            uid: Some(uid),
+            position: Some(position),
+            current_hp: Some(current_hp),
+            ..Default::default()
+        }
+    }
+
+    /// The acting enemy is `-1`; its opponents are `players`.
+    fn pool(players: Vec<FightEntityInfo>) -> TargetPool {
+        TargetPool::from_fight(&Fight {
+            attacker: Some(FightTeam {
+                entitys: players,
+                ..Default::default()
+            }),
+            defender: Some(FightTeam {
+                entitys: vec![unit(-1, 1, 100)],
+                ..Default::default()
+            }),
+            ..Default::default()
+        })
+    }
+
+    #[test]
+    fn attack_keeps_the_dealt_target_while_it_is_fielded() {
+        let pool = pool(vec![unit(10, 2, 100), unit(11, 3, 100)]);
+        assert_eq!(fallback_target(&pool, -1, Some(11), true), Some(11));
+    }
+
+    #[test]
+    fn attack_retargets_when_the_dealt_target_has_fallen() {
+        let pool = pool(vec![unit(10, 1, 0), unit(11, 3, 100)]);
+        assert_eq!(fallback_target(&pool, -1, Some(10), true), Some(11));
+    }
+
+    #[test]
+    fn attack_has_no_target_once_every_opponent_is_down() {
+        let pool = pool(vec![unit(10, 1, 0)]);
+        assert_eq!(fallback_target(&pool, -1, Some(10), true), None);
+    }
+
+    #[test]
+    fn non_attack_falls_back_to_its_caster() {
+        let pool = pool(vec![unit(10, 1, 100)]);
+        assert_eq!(fallback_target(&pool, -1, Some(10), false), Some(-1));
+    }
 }

@@ -360,6 +360,14 @@ impl TargetResolver {
                 &burn_priority::candidates(pool, source_uid, managers),
                 determinism,
             ),
+            // Combat slots 1-4 ("prefer the leftmost", "the leftmost", "slot 4") carry over to
+            // the nearest fielded enemy when the slot is empty; other slots stay exact.
+            TargetRule::EnemyPosition(position)
+                if (1..=crate::engine::manager::entity::MAX_COMBAT_POSITION)
+                    .contains(&position) =>
+            {
+                at_position_or_nearest(&pool.field_enemies(source_uid), position)
+            }
             TargetRule::EnemyPosition(position) => {
                 at_position(&pool.field_enemies(source_uid), position)
             }
@@ -512,6 +520,7 @@ use pickers::adjacent_ally;
 use pickers::allies_before_or_after;
 use pickers::allies_by_status;
 use pickers::at_position;
+use pickers::at_position_or_nearest;
 use pickers::enemy_with_buff_act_kind;
 use pickers::enemy_with_most_queued_attacks;
 use pickers::enemy_with_most_shell;
