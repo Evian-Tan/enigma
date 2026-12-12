@@ -35,14 +35,18 @@ struct Counts {
     unknown_command: usize,
     failed: usize,
     length_differs: usize,
+    expanded: usize,
+    expand_failed: usize,
 }
 
 pub fn write(job: &Job, connections: &[Connection], extraction: &Extraction) -> anyhow::Result<String> {
     prepare(job.out, job.force)?;
     let common = job.out.join("decoded").join("common");
     let undecoded = job.out.join("decoded").join("undecoded");
+    let expanded = job.out.join("decoded").join("expanded");
     fs::create_dir_all(&common).with_context(|| format!("cannot create {}", common.display()))?;
     fs::create_dir_all(&undecoded)?;
+    fs::create_dir_all(&expanded)?;
 
     let first_ts = extraction.frames.first().map_or(0, |f| f.ts_nanos);
     let mut index = String::from(
@@ -54,7 +58,12 @@ pub fn write(job: &Job, connections: &[Connection], extraction: &Extraction) -> 
         let seq = i + 1;
         let command = registry::command_name(frame.cmd_id);
         let message = command.and_then(|command| message_for(command, frame.side));
-        let (status, reencoded) = emit(seq, frame, command, message, &common, &undecoded, &mut counts)?;
+        let dirs = Dirs {
+            common: &common,
+            undecoded: &undecoded,
+            expanded: &expanded,
+        };
+        let (status, reencoded) = emit(seq, frame, command, message, &dirs, &mut counts)?;
         *per_command
             .entry(command.map_or_else(|| format!("(unknown {})", frame.cmd_id), str::to_owned))
             .or_default() += 1;
@@ -125,15 +134,21 @@ fn message_for(command: &str, side: Side) -> Option<&'static str> {
     }
 }
 
+struct Dirs<'a> {
+    common: &'a Path,
+    undecoded: &'a Path,
+    expanded: &'a Path,
+}
+
 fn emit(
     seq: usize,
     frame: &Frame,
     command: Option<&str>,
     message: Option<&str>,
-    common: &Path,
-    undecoded: &Path,
+    dirs: &Dirs,
     counts: &mut Counts,
 ) -> anyhow::Result<(String, Option<usize>)> {
+    let (common, undecoded) = (dirs.common, dirs.undecoded);
     let direction = match frame.side {
         Side::Client => "c2s",
         Side::Server => "s2c",
@@ -186,6 +201,19 @@ fn emit(
     if decoded.reencoded_len != source_len {
         counts.length_differs += 1;
         status.push_str("; re-encoded length differs");
+    }
+    match crate::steps::expanded(&decoded.json) {
+        Some(Ok(value)) => {
+            let text = serde_json::to_string_pretty(&value)?;
+            fs::write(dirs.expanded.join(format!("{seq:06}_{message}.json")), text + "\n")?;
+            counts.expanded += 1;
+            status.push_str("; steps expanded");
+        }
+        Some(Err(error)) => {
+            counts.expand_failed += 1;
+            status.push_str(&format!("; steps not expanded: {error}"));
+        }
+        None => {}
     }
     Ok((status, Some(decoded.reencoded_len)))
 }
@@ -284,6 +312,11 @@ fn summarize(
     let _ = writeln!(s, "  unknown commands:     {}", counts.unknown_command);
     let _ = writeln!(s, "  failed to decode:     {}", counts.failed);
     let _ = writeln!(s, "  re-encoded length differs: {}", counts.length_differs);
+    let _ = writeln!(
+        s,
+        "  fight steps expanded: {} (into decoded/expanded), failed: {}",
+        counts.expanded, counts.expand_failed
+    );
 
     let mut top: Vec<(&String, &usize)> = per_command.iter().collect();
     top.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
@@ -309,9 +342,13 @@ fn summarize(
                 .to_owned(),
         );
     }
-    if connections.iter().any(|c| c.upstream.missing_bytes + c.downstream.missing_bytes > 0)
-        && !extraction.game.is_empty()
-    {
+    let game_data_missing = extraction.game.iter().any(|game| {
+        connections
+            .iter()
+            .find(|c| c.id == game.id)
+            .is_some_and(|c| c.upstream.missing_bytes + c.downstream.missing_bytes > 0)
+    });
+    if game_data_missing {
         warnings.push(
             "Some TCP data was not captured; messages around those gaps can be missing.".to_owned(),
         );

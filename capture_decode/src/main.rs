@@ -6,6 +6,7 @@ mod frame;
 mod net;
 mod output;
 mod registry;
+mod steps;
 mod stream;
 #[cfg(test)]
 mod tests;
@@ -20,6 +21,8 @@ Reads a Wireshark capture, finds the game connections, reassembles TCP, splits t
 packets and decodes each message with the protocol crate. Output goes to DIR (default: a
 folder next to the capture named <capture>_decoded):
   decoded/common/NNNNNN_<Message>.json  one file per message in time order (upstream's layout)
+  decoded/expanded/NNNNNN_<Message>.json  copies of round replies with the compressed
+                                        fightStepBytes expanded into fightStep (for reading)
   decoded/undecoded/                    packets without a usable message type, as raw bodies
   index.tsv                             one line per packet
   summary.txt                           connections, counts and warnings

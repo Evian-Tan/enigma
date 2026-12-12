@@ -426,6 +426,50 @@ fn empty_packets_decode_to_empty_messages_or_count_as_empty() {
 }
 
 #[test]
+fn compressed_fight_steps_are_expanded_into_a_readable_copy() {
+    use sonettobuf::{ActEffect, FightStep};
+    let steps = vec![
+        FightStep {
+            act_type: Some(1),
+            from_id: Some(20),
+            act_effect: vec![ActEffect {
+                effect_type: Some(303),
+                target_id: Some(20),
+                ..Default::default()
+            }],
+            ..Default::default()
+        },
+        FightStep {
+            act_type: Some(2),
+            act_id: Some(31_100_134),
+            ..Default::default()
+        },
+    ];
+    let reply = BeginRoundReply {
+        round: Some(FightRound {
+            fight_step_bytes: Some(crate::steps::compress_steps(&steps)),
+            total_step: Some(2),
+            ..Default::default()
+        }),
+    };
+    let begin = CmdId::BeginRoundCmd as i16;
+    let mut file = Pcapng::new();
+    file.tcp(true, 10, SYN, &[]);
+    file.tcp(false, 20, SYN | ACK, &[]);
+    file.tcp(false, 21, ACK | PSH, &server_packet(begin, 0, 1, 1, &reply.encode_to_vec()));
+
+    let (dir, out, summary) = decode("steps", &file.bytes);
+    let raw = read_json(out.join("decoded/common/000001_BeginRoundReply.json"));
+    assert!(raw["round"]["fightStepBytes"].is_array(), "the upstream-layout copy stays as captured");
+    let expanded = read_json(out.join("decoded/expanded/000001_BeginRoundReply.json"));
+    assert_eq!(expanded["round"]["fightStep"], serde_json::to_value(&steps).unwrap());
+    assert!(expanded["round"].get("fightStepBytes").is_none());
+    assert_eq!(expanded["round"]["fightStep"][0]["actEffect"][0]["effectType"], 303);
+    assert!(summary.contains("fight steps expanded: 1"), "{summary}");
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
 fn other_tcp_traffic_is_not_taken_for_a_game_connection() {
     // A DNS-over-TCP exchange whose reply happens to end with bytes shaped like one game packet.
     let dns: Peer = ([192, 168, 1, 1], 53);
