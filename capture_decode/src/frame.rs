@@ -113,7 +113,7 @@ fn orientation(connection: &Connection) -> Option<bool> {
             .runs
             .iter()
             .take(3)
-            .any(|run| first_boundary(&run.data, side).is_some())
+            .any(|run| looks_like_game(run, side, connection.handshake_seen))
     };
     if parses(&connection.upstream, Side::Client) || parses(&connection.downstream, Side::Server) {
         return Some(false);
@@ -151,6 +151,28 @@ fn chains(data: &[u8], mut pos: usize, side: Side, need: usize) -> bool {
         pos += total;
         if pos == data.len() {
             return true;
+        }
+    }
+    true
+}
+
+/// Stricter than splitting, because a capture holds hundreds of other connections: a stream
+/// whose start is in the capture must begin with a game packet, and anything else needs three
+/// whole packets in a row. (A DNS-over-TCP reply once passed the looser test.)
+fn looks_like_game(run: &Run, side: Side, handshake_seen: bool) -> bool {
+    if handshake_seen && run.start == 0 {
+        return chains(&run.data, 0, side, 2);
+    }
+    let data = &run.data;
+    (0..data.len().min(SCAN_LIMIT)).any(|start| whole_packets(data, start, side, 3))
+}
+
+/// `need` complete packets with known commands in a row, starting at `pos`.
+fn whole_packets(data: &[u8], mut pos: usize, side: Side, need: usize) -> bool {
+    for _ in 0..need {
+        match header(data, pos, side) {
+            Some((total, command)) if known(command) && pos + total <= data.len() => pos += total,
+            _ => return false,
         }
     }
     true

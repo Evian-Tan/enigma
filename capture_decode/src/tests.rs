@@ -395,26 +395,53 @@ fn reads_classic_pcap_from_the_loopback_adapter() {
 }
 
 #[test]
-fn empty_requests_without_a_message_type_are_not_warnings() {
-    let time = CmdId::GetServerTimeCmd as i16;
+fn empty_packets_decode_to_empty_messages_or_count_as_empty() {
+    // GetServerTimeRequest has no fields; ReconnectCmd has no message type at all.
     assert_eq!(
-        crate::registry::message_names("GetServerTimeCmd").0,
-        None,
-        "the protocol has no request type for this command"
+        crate::registry::message_names("GetServerTimeCmd"),
+        (Some("GetServerTimeRequest"), Some("GetServerTimeReply"))
     );
-    let request = client_packet(1, time, 1, &[]);
-    let reply = server_packet(time, 0, 1, 1, &[]);
+    assert_eq!(crate::registry::message_names("ReconnectCmd"), (None, None));
+    let time = CmdId::GetServerTimeCmd as i16;
+    let reconnect = CmdId::ReconnectCmd as i16;
+    let mut up = client_packet(1, time, 1, &[]);
+    up.extend(client_packet(2, reconnect, 2, &[]));
+    let mut down = server_packet(time, 0, 1, 1, &[]);
+    down.extend(server_packet(reconnect, 0, 2, 2, &[]));
     let mut file = Pcapng::new();
     file.tcp(true, 50, SYN, &[]);
     file.tcp(false, 70, SYN | ACK, &[]);
-    file.tcp(true, 51, ACK | PSH, &request);
-    file.tcp(false, 71, ACK | PSH, &reply);
+    file.tcp(true, 51, ACK | PSH, &up);
+    file.tcp(false, 71, ACK | PSH, &down);
 
     let (dir, out, summary) = decode("empty", &file.bytes);
-    assert_eq!(names(&out.join("decoded/common")), ["000002_GetServerTimeReply.json"]);
+    assert_eq!(
+        names(&out.join("decoded/common")),
+        ["000001_GetServerTimeRequest.json", "000003_GetServerTimeReply.json"]
+    );
     assert!(names(&out.join("decoded/undecoded")).is_empty());
-    assert!(summary.contains("empty, no type needed: 1"), "{summary}");
+    assert!(summary.contains("empty, no type needed: 2"), "{summary}");
     assert!(!summary.contains("warnings:"), "{summary}");
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn other_tcp_traffic_is_not_taken_for_a_game_connection() {
+    // A DNS-over-TCP exchange whose reply happens to end with bytes shaped like one game packet.
+    let dns: Peer = ([192, 168, 1, 1], 53);
+    let resolver: Peer = ([192, 168, 1, 10], 5156);
+    let query = [0x00, 0x1C, 0x12, 0x34, 0x01, 0x00, 0x00, 0x01];
+    let mut answer = vec![0x00, 0x4E, 0x12, 0x34, 0x81, 0x80, 0x00, 0x01, 0x00, 0x02];
+    answer.extend(server_packet(CmdId::ForceLogoutCmd as i16, 41_631, 0, 0, &[7; 22]));
+    let mut file = Pcapng::new();
+    file.packet(&ethernet(ipv4_tcp(resolver, dns, 300, SYN, &[])));
+    file.packet(&ethernet(ipv4_tcp(dns, resolver, 800, SYN | ACK, &[])));
+    file.packet(&ethernet(ipv4_tcp(resolver, dns, 301, ACK | PSH, &query)));
+    file.packet(&ethernet(ipv4_tcp(dns, resolver, 801, ACK | PSH, &answer)));
+
+    let (dir, out, summary) = decode("dns", &file.bytes);
+    assert!(summary.contains("1 TCP, 0 of them game connections"), "{summary}");
+    assert!(names(&out.join("decoded/common")).is_empty());
     let _ = fs::remove_dir_all(dir);
 }
 
@@ -427,7 +454,13 @@ fn maps_commands_to_message_types() {
     );
     assert_eq!(message_names("FightEndFightPushCmd"), (None, Some("EndFightPush")));
     assert_eq!(message_names("CardInfoPushCmd"), (None, Some("CardInfoPush")));
+    // The official protocol misspells a few request names, and the command repeats them.
+    assert_eq!(
+        message_names("GetBlockPackageInfoRequsetCmd"),
+        (Some("GetBlockPackageInfoRequset"), Some("GetBlockPackageInfoReply"))
+    );
     let (exact, by_suffix, unmapped) = MAPPING_STATS;
     eprintln!("mapping: {exact} exact, {by_suffix} by suffix, {unmapped} unmapped");
+    eprintln!("unmapped: {:?}", crate::registry::UNMAPPED);
     assert!(exact + by_suffix > unmapped);
 }
