@@ -151,6 +151,10 @@ fn read_json(path: PathBuf) -> serde_json::Value {
     serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap()
 }
 
+fn read_as<T: serde::de::DeserializeOwned>(path: PathBuf) -> T {
+    serde_json::from_value(read_json(path)).unwrap()
+}
+
 fn decode(name: &str, bytes: &[u8]) -> (PathBuf, PathBuf, String) {
     let dir = temp_dir(name);
     let capture = dir.join(format!("{name}.pcapng"));
@@ -251,22 +255,18 @@ fn decodes_a_session_into_upstreams_timeline_layout() {
         ]
     );
     assert_eq!(names(&out.join("decoded/undecoded")).len(), 1);
-    assert_eq!(
-        read_json(common.join("000003_BeginRoundRequest.json")),
-        serde_json::to_value(&request).unwrap()
-    );
-    assert_eq!(
-        read_json(common.join("000004_BeginRoundReply.json")),
-        serde_json::to_value(&reply).unwrap()
-    );
-    assert_eq!(
-        read_json(common.join("000005_EndFightPush.json")),
-        serde_json::to_value(&push).unwrap()
-    );
+    assert_eq!(read_as::<BeginRoundRequest>(common.join("000003_BeginRoundRequest.json")), request);
+    assert_eq!(read_as::<BeginRoundReply>(common.join("000004_BeginRoundReply.json")), reply);
+    assert_eq!(read_as::<EndFightPush>(common.join("000005_EndFightPush.json")), push);
+    assert_eq!(read_as::<CardInfoPush>(common.join("000007_CardInfoPush.json")), cards);
     let decoded_cards = read_json(common.join("000007_CardInfoPush.json"));
-    assert_eq!(decoded_cards, serde_json::to_value(&cards).unwrap());
     assert_eq!(decoded_cards["cardGroup"][0]["areaRedOrBlue"], 2);
     assert_eq!(read_json(common.join("000001_LoginRequest.json")), serde_json::json!({}));
+    // Unset fields are left out, as in upstream's captures, never written as null.
+    for name in names(&common) {
+        let text = fs::read_to_string(common.join(&name)).unwrap();
+        assert!(!text.contains("null"), "{name} has a null field");
+    }
 
     // The login token is not written anywhere.
     for path in all_files(&out) {
@@ -387,10 +387,7 @@ fn reads_classic_pcap_from_the_loopback_adapter() {
     crate::run(&capture, &out, false).unwrap();
     let common = out.join("decoded/common");
     assert_eq!(names(&common), ["000001_BeginRoundRequest.json"]);
-    assert_eq!(
-        read_json(common.join("000001_BeginRoundRequest.json")),
-        serde_json::to_value(&request).unwrap()
-    );
+    assert_eq!(read_as::<BeginRoundRequest>(common.join("000001_BeginRoundRequest.json")), request);
     let _ = fs::remove_dir_all(dir);
 }
 
@@ -462,7 +459,10 @@ fn compressed_fight_steps_are_expanded_into_a_readable_copy() {
     let raw = read_json(out.join("decoded/common/000001_BeginRoundReply.json"));
     assert!(raw["round"]["fightStepBytes"].is_array(), "the upstream-layout copy stays as captured");
     let expanded = read_json(out.join("decoded/expanded/000001_BeginRoundReply.json"));
-    assert_eq!(expanded["round"]["fightStep"], serde_json::to_value(&steps).unwrap());
+    assert_eq!(
+        serde_json::from_value::<Vec<FightStep>>(expanded["round"]["fightStep"].clone()).unwrap(),
+        steps
+    );
     assert!(expanded["round"].get("fightStepBytes").is_none());
     assert_eq!(expanded["round"]["fightStep"][0]["actEffect"][0]["effectType"], 303);
     assert!(summary.contains("fight steps expanded: 1"), "{summary}");

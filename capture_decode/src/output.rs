@@ -194,7 +194,9 @@ fn emit(
             (decoded, plain_len, " (decompressed)")
         }
     };
-    let text = serde_json::to_string_pretty(&decoded.json)?;
+    let mut json = decoded.json;
+    strip_nulls(&mut json);
+    let text = serde_json::to_string_pretty(&json)?;
     fs::write(common.join(format!("{seq:06}_{message}.json")), text + "\n")?;
     counts.decoded += 1;
     let mut status = format!("decoded{note}");
@@ -202,8 +204,9 @@ fn emit(
         counts.length_differs += 1;
         status.push_str("; re-encoded length differs");
     }
-    match crate::steps::expanded(&decoded.json) {
-        Some(Ok(value)) => {
+    match crate::steps::expanded(&json) {
+        Some(Ok(mut value)) => {
+            strip_nulls(&mut value);
             let text = serde_json::to_string_pretty(&value)?;
             fs::write(dirs.expanded.join(format!("{seq:06}_{message}.json")), text + "\n")?;
             counts.expanded += 1;
@@ -216,6 +219,19 @@ fn emit(
         None => {}
     }
     Ok((status, Some(decoded.reencoded_len)))
+}
+
+/// Drops unset fields. The protocol crate serializes them as null; upstream's captures leave
+/// them out, and its tools reject a null where they expect a value (`isBalance`).
+fn strip_nulls(value: &mut serde_json::Value) {
+    match value {
+        serde_json::Value::Object(map) => {
+            map.retain(|_, field| !field.is_null());
+            map.values_mut().for_each(strip_nulls);
+        }
+        serde_json::Value::Array(values) => values.iter_mut().for_each(strip_nulls),
+        _ => {}
+    }
 }
 
 /// The body decompressed, if it looks like a gzip or zlib stream. The private server never
