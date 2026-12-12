@@ -12,6 +12,7 @@ members = [
     "config",
     "config_codegen",
     "battle_preview",
+    "capture_decode",
 ]
 default-members = [
     "common",

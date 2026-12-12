@@ -1,0 +1,248 @@
+//! Splits reassembled byte streams into game packets.
+//!
+//! Layout (gameserver/src/net/packet/mod.rs, all big-endian):
+//! - client → server: u32 length (excluding itself), i32 sequence, i16 command, u8 up tag, body
+//! - server → client: u32 length (excluding itself), i16 command, u16 result, u8 up tag,
+//!   u8 down tag, body
+
+use crate::{
+    registry,
+    stream::{Connection, Direction, Run},
+};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Side {
+    Client,
+    Server,
+}
+
+impl Side {
+    fn header_len(self) -> usize {
+        match self {
+            Side::Client => 11,
+            Side::Server => 10,
+        }
+    }
+
+    fn command_at(self) -> usize {
+        match self {
+            Side::Client => 8,
+            Side::Server => 4,
+        }
+    }
+}
+
+pub struct Frame {
+    pub connection: usize,
+    pub side: Side,
+    pub ts_nanos: u64,
+    /// Offset of the packet in its direction's byte stream.
+    pub offset: u64,
+    pub cmd_id: i16,
+    pub sequence: Option<i32>,
+    pub result_code: Option<u16>,
+    pub up_tag: u8,
+    pub down_tag: Option<u8>,
+    pub body: Vec<u8>,
+}
+
+#[derive(Default)]
+pub struct SideStats {
+    pub packets: usize,
+    pub unknown_commands: usize,
+    pub skipped_bytes: u64,
+    pub resyncs: usize,
+    /// Bytes of a last packet that the capture cut off.
+    pub truncated_tail: u64,
+}
+
+pub struct GameConnection {
+    pub id: usize,
+    /// The client and server sides were swapped after looking at the data.
+    pub swapped: bool,
+    pub client: SideStats,
+    pub server: SideStats,
+}
+
+pub struct Extraction {
+    /// Every packet of every game connection, in time order.
+    pub frames: Vec<Frame>,
+    pub game: Vec<GameConnection>,
+}
+
+const MAX_PACKET: usize = 32 << 20;
+/// How far into a stretch of data to look for the first packet boundary.
+const SCAN_LIMIT: usize = 1 << 20;
+
+pub fn extract(connections: &[Connection]) -> Extraction {
+    let mut frames = Vec::new();
+    let mut game = Vec::new();
+    for connection in connections {
+        let Some(swapped) = orientation(connection) else {
+            continue;
+        };
+        let (up, down) = if swapped {
+            (&connection.downstream, &connection.upstream)
+        } else {
+            (&connection.upstream, &connection.downstream)
+        };
+        let mut client = SideStats::default();
+        let mut server = SideStats::default();
+        for run in &up.runs {
+            split(connection.id, run, Side::Client, &mut frames, &mut client);
+        }
+        for run in &down.runs {
+            split(connection.id, run, Side::Server, &mut frames, &mut server);
+        }
+        game.push(GameConnection {
+            id: connection.id,
+            swapped,
+            client,
+            server,
+        });
+    }
+    frames.sort_by_key(|f| (f.ts_nanos, f.side == Side::Server, f.connection, f.offset));
+    Extraction { frames, game }
+}
+
+/// Some(false) for a game connection as detected, Some(true) when the data only parses with
+/// the sides swapped (possible when the capture missed the handshake), None otherwise.
+fn orientation(connection: &Connection) -> Option<bool> {
+    let parses = |direction: &Direction, side: Side| {
+        direction
+            .runs
+            .iter()
+            .take(3)
+            .any(|run| first_boundary(&run.data, side).is_some())
+    };
+    if parses(&connection.upstream, Side::Client) || parses(&connection.downstream, Side::Server) {
+        return Some(false);
+    }
+    let swapped = parses(&connection.downstream, Side::Client)
+        || parses(&connection.upstream, Side::Server);
+    (!connection.handshake_seen && swapped).then_some(true)
+}
+
+/// Total length and command of the packet at `pos`, if its header is plausible.
+fn header(data: &[u8], pos: usize, side: Side) -> Option<(usize, i16)> {
+    let length = u32::from_be_bytes(data.get(pos..pos + 4)?.try_into().ok()?) as usize;
+    if length + 4 < side.header_len() || length > MAX_PACKET {
+        return None;
+    }
+    let at = pos + side.command_at();
+    let command = i16::from_be_bytes(data.get(at..at + 2)?.try_into().ok()?);
+    Some((length + 4, command))
+}
+
+fn known(command: i16) -> bool {
+    registry::command_name(command).is_some()
+}
+
+/// Whether packets with known commands start at `pos` and chain together: `need` of them in a
+/// row, or fewer that end exactly at the end of the data.
+fn chains(data: &[u8], mut pos: usize, side: Side, need: usize) -> bool {
+    for _ in 0..need {
+        let Some((total, command)) = header(data, pos, side) else {
+            return false;
+        };
+        if !known(command) || pos + total > data.len() {
+            return false;
+        }
+        pos += total;
+        if pos == data.len() {
+            return true;
+        }
+    }
+    true
+}
+
+fn first_boundary(data: &[u8], side: Side) -> Option<usize> {
+    if chains(data, 0, side, 3) {
+        return Some(0);
+    }
+    resync(data, 1, side)
+}
+
+fn resync(data: &[u8], from: usize, side: Side) -> Option<usize> {
+    (from..data.len().min(from.saturating_add(SCAN_LIMIT))).find(|&start| chains(data, start, side, 3))
+}
+
+fn split(connection: usize, run: &Run, side: Side, frames: &mut Vec<Frame>, stats: &mut SideStats) {
+    let data = &run.data;
+    let Some(mut pos) = first_boundary(data, side) else {
+        match header(data, 0, side) {
+            Some((total, command)) if known(command) && total > data.len() => {
+                stats.truncated_tail += data.len() as u64;
+            }
+            _ => stats.skipped_bytes += data.len() as u64,
+        }
+        return;
+    };
+    if pos > 0 {
+        stats.skipped_bytes += pos as u64;
+        stats.resyncs += 1;
+    }
+    while pos < data.len() {
+        let parsed = header(data, pos, side);
+        if let Some((total, command)) = parsed {
+            if pos + total > data.len() {
+                if known(command) {
+                    stats.truncated_tail += (data.len() - pos) as u64;
+                } else {
+                    stats.skipped_bytes += (data.len() - pos) as u64;
+                }
+                return;
+            }
+            // A command missing from our protocol still counts when the next packet lines up.
+            let next = pos + total;
+            if known(command) || next == data.len() || chains(data, next, side, 2) {
+                if !known(command) {
+                    stats.unknown_commands += 1;
+                }
+                frames.push(frame(connection, run, side, pos, total));
+                stats.packets += 1;
+                pos = next;
+                continue;
+            }
+        }
+        match resync(data, pos + 1, side) {
+            Some(next) => {
+                stats.skipped_bytes += (next - pos) as u64;
+                stats.resyncs += 1;
+                pos = next;
+            }
+            None => {
+                stats.skipped_bytes += (data.len() - pos) as u64;
+                return;
+            }
+        }
+    }
+}
+
+fn frame(connection: usize, run: &Run, side: Side, pos: usize, total: usize) -> Frame {
+    let bytes = &run.data[pos..pos + total];
+    let i16_at = |at: usize| i16::from_be_bytes([bytes[at], bytes[at + 1]]);
+    let (sequence, result_code, down_tag) = match side {
+        Side::Client => (
+            Some(i32::from_be_bytes([bytes[4], bytes[5], bytes[6], bytes[7]])),
+            None,
+            None,
+        ),
+        Side::Server => (None, Some(u16::from_be_bytes([bytes[6], bytes[7]])), Some(bytes[9])),
+    };
+    Frame {
+        connection,
+        side,
+        ts_nanos: run.completed_at(pos..pos + total),
+        offset: run.start + pos as u64,
+        cmd_id: i16_at(side.command_at()),
+        sequence,
+        result_code,
+        up_tag: match side {
+            Side::Client => bytes[10],
+            Side::Server => bytes[8],
+        },
+        down_tag,
+        body: bytes[side.header_len()..].to_vec(),
+    }
+}

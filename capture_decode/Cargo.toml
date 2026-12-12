@@ -1,0 +1,11 @@
+[package]
+name = "capture_decode"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+flate2.workspace = true
+protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true

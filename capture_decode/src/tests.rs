@@ -1,0 +1,433 @@
+//! End-to-end tests on captures built in memory.
+
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+use sonettobuf::{
+    BeginRoundOper, BeginRoundReply, BeginRoundRequest, CardInfo, CardInfoPush, CmdId,
+    EndFightPush, FightRound, prost::Message,
+};
+
+type Peer = ([u8; 4], u16);
+const CLIENT: Peer = ([192, 168, 1, 10], 50123);
+const SERVER: Peer = ([10, 0, 0, 5], 23301);
+const SYN: u8 = 0x02;
+const PSH: u8 = 0x08;
+const ACK: u8 = 0x10;
+
+fn temp_dir(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("capture_decode_{name}_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn client_packet(sequence: i32, command: i16, up_tag: u8, body: &[u8]) -> Vec<u8> {
+    let mut out = ((7 + body.len()) as u32).to_be_bytes().to_vec();
+    out.extend(sequence.to_be_bytes());
+    out.extend(command.to_be_bytes());
+    out.push(up_tag);
+    out.extend(body);
+    out
+}
+
+fn server_packet(command: i16, result: u16, up_tag: u8, down_tag: u8, body: &[u8]) -> Vec<u8> {
+    let mut out = ((6 + body.len()) as u32).to_be_bytes().to_vec();
+    out.extend(command.to_be_bytes());
+    out.extend(result.to_be_bytes());
+    out.push(up_tag);
+    out.push(down_tag);
+    out.extend(body);
+    out
+}
+
+/// An IPv4 packet carrying one TCP segment (checksums left at 0; the decoder ignores them).
+fn ipv4_tcp(src: Peer, dst: Peer, seq: u32, flags: u8, payload: &[u8]) -> Vec<u8> {
+    let mut ip = vec![0x45, 0];
+    ip.extend(((40 + payload.len()) as u16).to_be_bytes());
+    ip.extend([0, 0, 0x40, 0, 64, 6, 0, 0]);
+    ip.extend(src.0);
+    ip.extend(dst.0);
+    ip.extend(src.1.to_be_bytes());
+    ip.extend(dst.1.to_be_bytes());
+    ip.extend(seq.to_be_bytes());
+    ip.extend(0u32.to_be_bytes());
+    ip.extend([5 << 4, flags]);
+    ip.extend(65535u16.to_be_bytes());
+    ip.extend([0, 0, 0, 0]);
+    ip.extend(payload);
+    ip
+}
+
+fn ethernet(ip: Vec<u8>) -> Vec<u8> {
+    let mut frame = vec![2, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 2, 0x08, 0x00];
+    frame.extend(ip);
+    frame
+}
+
+/// A pcapng file with one Ethernet interface and one enhanced packet block per packet.
+struct Pcapng {
+    bytes: Vec<u8>,
+    ts_micros: u64,
+}
+
+impl Pcapng {
+    fn new() -> Self {
+        let mut file = Pcapng {
+            bytes: Vec::new(),
+            ts_micros: 1_765_500_000_000_000,
+        };
+        let mut section = 0x1A2B_3C4Du32.to_le_bytes().to_vec();
+        section.extend(1u16.to_le_bytes());
+        section.extend(0u16.to_le_bytes());
+        section.extend((-1i64).to_le_bytes());
+        file.block(0x0A0D_0D0A, &section);
+        let mut interface = 1u16.to_le_bytes().to_vec();
+        interface.extend(0u16.to_le_bytes());
+        interface.extend(0u32.to_le_bytes());
+        file.block(1, &interface);
+        file
+    }
+
+    fn block(&mut self, kind: u32, body: &[u8]) {
+        let padded = (body.len() + 3) & !3;
+        let length = (12 + padded) as u32;
+        self.bytes.extend(kind.to_le_bytes());
+        self.bytes.extend(length.to_le_bytes());
+        self.bytes.extend(body);
+        self.bytes.resize(self.bytes.len() + padded - body.len(), 0);
+        self.bytes.extend(length.to_le_bytes());
+    }
+
+    fn packet(&mut self, data: &[u8]) {
+        self.ts_micros += 1_000;
+        let mut body = 0u32.to_le_bytes().to_vec();
+        body.extend(((self.ts_micros >> 32) as u32).to_le_bytes());
+        body.extend((self.ts_micros as u32).to_le_bytes());
+        body.extend((data.len() as u32).to_le_bytes());
+        body.extend((data.len() as u32).to_le_bytes());
+        body.extend(data);
+        self.block(6, &body);
+    }
+
+    fn tcp(&mut self, from_client: bool, seq: u32, flags: u8, payload: &[u8]) {
+        let (src, dst) = if from_client { (CLIENT, SERVER) } else { (SERVER, CLIENT) };
+        self.packet(&ethernet(ipv4_tcp(src, dst, seq, flags, payload)));
+    }
+}
+
+fn unknown_command() -> i16 {
+    (i16::MIN..=i16::MAX)
+        .rev()
+        .find(|id| CmdId::try_from(i32::from(*id)).is_err())
+        .expect("some command id is unused")
+}
+
+fn names(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+fn all_files(dir: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    for entry in fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            files.extend(all_files(&path));
+        } else {
+            files.push(path);
+        }
+    }
+    files
+}
+
+fn read_json(path: PathBuf) -> serde_json::Value {
+    serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap()
+}
+
+fn decode(name: &str, bytes: &[u8]) -> (PathBuf, PathBuf, String) {
+    let dir = temp_dir(name);
+    let capture = dir.join(format!("{name}.pcapng"));
+    fs::write(&capture, bytes).unwrap();
+    let out = dir.join("out");
+    let summary = crate::run(&capture, &out, false).unwrap();
+    (dir, out, summary)
+}
+
+#[test]
+fn decodes_a_session_into_upstreams_timeline_layout() {
+    let request = BeginRoundRequest {
+        opers: vec![BeginRoundOper {
+            oper_type: Some(2),
+            param1: Some(3),
+            to_id: Some(20_000_365),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let reply = BeginRoundReply {
+        round: Some(FightRound {
+            act_point: Some(3),
+            is_finish: Some(false),
+            ..Default::default()
+        }),
+    };
+    let push = EndFightPush {
+        is_record: Some(true),
+        ..Default::default()
+    };
+    let cards = CardInfoPush {
+        card_group: vec![CardInfo {
+            uid: Some(7),
+            skill_id: Some(31_100_111),
+            area_red_or_blue: Some(2),
+            ..Default::default()
+        }],
+        act_point: Some(4),
+        ..Default::default()
+    };
+
+    let login = CmdId::LoginCmd as i16;
+    let begin = CmdId::BeginRoundCmd as i16;
+    let token = b"account=42;token=SECRET-TOKEN-123";
+    let login_up = client_packet(1, login, 1, token);
+    let begin_up = client_packet(2, begin, 2, &request.encode_to_vec());
+    let (part_a, part_b) = begin_up.split_at(9);
+    let login_down = server_packet(login, 0, 1, 255, b"\x01\x02\x03");
+    let mut batch = server_packet(begin, 0, 2, 1, &reply.encode_to_vec());
+    batch.extend(server_packet(
+        CmdId::FightEndFightPushCmd as i16,
+        0,
+        0,
+        2,
+        &push.encode_to_vec(),
+    ));
+    let mut tail = server_packet(unknown_command(), 0, 0, 3, b"raw");
+    tail.extend(server_packet(
+        CmdId::CardInfoPushCmd as i16,
+        0,
+        0,
+        4,
+        &cards.encode_to_vec(),
+    ));
+
+    let (client_isn, server_isn) = (1_000u32, 5_000u32);
+    let c_login = client_isn + 1;
+    let c_begin = c_login + login_up.len() as u32;
+    let s_login = server_isn + 1;
+    let s_batch = s_login + login_down.len() as u32;
+    let s_tail = s_batch + batch.len() as u32;
+
+    let mut file = Pcapng::new();
+    file.tcp(true, client_isn, SYN, &[]);
+    file.tcp(false, server_isn, SYN | ACK, &[]);
+    file.tcp(true, client_isn + 1, ACK, &[]);
+    file.tcp(true, c_login, ACK | PSH, &login_up);
+    file.tcp(false, s_login, ACK | PSH, &login_down);
+    // The request arrives in two pieces, out of order, and the first piece is sent twice.
+    file.tcp(true, c_begin + part_a.len() as u32, ACK | PSH, part_b);
+    file.tcp(true, c_begin, ACK | PSH, part_a);
+    file.tcp(true, c_begin, ACK | PSH, part_a);
+    file.tcp(false, s_batch, ACK | PSH, &batch);
+    file.tcp(false, s_tail, ACK | PSH, &tail);
+
+    let (dir, out, summary) = decode("session", &file.bytes);
+    let common = out.join("decoded/common");
+    assert_eq!(
+        names(&common),
+        [
+            "000001_LoginRequest.json",
+            "000002_LoginReply.json",
+            "000003_BeginRoundRequest.json",
+            "000004_BeginRoundReply.json",
+            "000005_EndFightPush.json",
+            "000007_CardInfoPush.json",
+        ]
+    );
+    assert_eq!(names(&out.join("decoded/undecoded")).len(), 1);
+    assert_eq!(
+        read_json(common.join("000003_BeginRoundRequest.json")),
+        serde_json::to_value(&request).unwrap()
+    );
+    assert_eq!(
+        read_json(common.join("000004_BeginRoundReply.json")),
+        serde_json::to_value(&reply).unwrap()
+    );
+    assert_eq!(
+        read_json(common.join("000005_EndFightPush.json")),
+        serde_json::to_value(&push).unwrap()
+    );
+    let decoded_cards = read_json(common.join("000007_CardInfoPush.json"));
+    assert_eq!(decoded_cards, serde_json::to_value(&cards).unwrap());
+    assert_eq!(decoded_cards["cardGroup"][0]["areaRedOrBlue"], 2);
+    assert_eq!(read_json(common.join("000001_LoginRequest.json")), serde_json::json!({}));
+
+    // The login token is not written anywhere.
+    for path in all_files(&out) {
+        let bytes = fs::read(&path).unwrap();
+        assert!(
+            !bytes.windows(12).any(|window| window == b"SECRET-TOKEN"),
+            "{} holds the token",
+            path.display()
+        );
+    }
+    // Upstream's timeline rule: a 6-digit sequence, then a message name without underscores.
+    for name in names(&common) {
+        let (sequence, message) = name.strip_suffix(".json").unwrap().split_once('_').unwrap();
+        assert!(sequence.len() == 6 && sequence.bytes().all(|b| b.is_ascii_digit()));
+        assert!(!message.is_empty() && !message.contains('_'));
+    }
+    let index = fs::read_to_string(out.join("index.tsv")).unwrap();
+    assert_eq!(index.lines().count(), 1 + 7);
+    assert!(summary.contains("1 TCP, 1 of them game connections"), "{summary}");
+    assert!(summary.contains("unknown commands:     1"), "{summary}");
+
+    let capture = dir.join("session.pcapng");
+    assert!(crate::run(&capture, &out, false).is_err(), "output is not replaced without --force");
+    crate::run(&capture, &out, true).unwrap();
+    assert_eq!(names(&common).len(), 6);
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn starts_in_the_middle_of_a_stream_and_resyncs() {
+    let cards = CardInfoPush {
+        act_point: Some(1),
+        ..Default::default()
+    };
+    let packet = server_packet(CmdId::CardInfoPushCmd as i16, 0, 0, 1, &cards.encode_to_vec());
+    // The capture begins with the last 5 bytes of a packet sent before it started.
+    let mut data = packet[packet.len() - 5..].to_vec();
+    for _ in 0..3 {
+        data.extend(&packet);
+    }
+    let mut file = Pcapng::new();
+    file.tcp(false, 777_000, ACK | PSH, &data);
+
+    let (dir, out, summary) = decode("midstream", &file.bytes);
+    assert_eq!(names(&out.join("decoded/common")).len(), 3);
+    assert!(summary.contains("started after"), "{summary}");
+    assert!(summary.contains("5 bytes skipped in 1 resyncs"), "{summary}");
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn continues_after_data_the_capture_missed() {
+    let push = |act_point| {
+        let body = CardInfoPush {
+            act_point: Some(act_point),
+            ..Default::default()
+        }
+        .encode_to_vec();
+        server_packet(CmdId::CardInfoPushCmd as i16, 0, 0, act_point as u8, &body)
+    };
+    let (first, second, third, fourth) = (push(1), push(2), push(3), push(4));
+    let half = second.len() / 2;
+    let mut rest = second[half..].to_vec();
+    rest.extend(&third);
+    rest.extend(&fourth);
+
+    let isn = 9_000u32;
+    let mut file = Pcapng::new();
+    file.tcp(true, 100, SYN, &[]);
+    file.tcp(false, isn, SYN | ACK, &[]);
+    file.tcp(false, isn + 1, ACK | PSH, &first);
+    // The segment with the first half of `second` is missing from the capture.
+    file.tcp(false, isn + 1 + (first.len() + half) as u32, ACK | PSH, &rest);
+
+    let (dir, out, summary) = decode("gap", &file.bytes);
+    let common = out.join("decoded/common");
+    let points: Vec<i64> = names(&common)
+        .into_iter()
+        .map(|name| read_json(common.join(name))["actPoint"].as_i64().unwrap())
+        .collect();
+    assert_eq!(points, [1, 3, 4]);
+    assert!(summary.contains(&format!("{half} bytes were not captured")), "{summary}");
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn reads_classic_pcap_from_the_loopback_adapter() {
+    let mut bytes = 0xA1B2_C3D4u32.to_le_bytes().to_vec();
+    bytes.extend(2u16.to_le_bytes());
+    bytes.extend(4u16.to_le_bytes());
+    bytes.extend(0i32.to_le_bytes());
+    bytes.extend(0u32.to_le_bytes());
+    bytes.extend(65_535u32.to_le_bytes());
+    bytes.extend(0u32.to_le_bytes()); // linktype 0: BSD loopback
+    let mut record = |secs: u32, ip: Vec<u8>| {
+        let mut data = 2u32.to_le_bytes().to_vec(); // address family: IPv4
+        data.extend(ip);
+        bytes.extend(secs.to_le_bytes());
+        bytes.extend(0u32.to_le_bytes());
+        bytes.extend((data.len() as u32).to_le_bytes());
+        bytes.extend((data.len() as u32).to_le_bytes());
+        bytes.extend(data);
+    };
+    let local: Peer = ([127, 0, 0, 1], 61_000);
+    let game: Peer = ([127, 0, 0, 1], 23_301);
+    let request = BeginRoundRequest {
+        auto_oper: Some(true),
+        ..Default::default()
+    };
+    let up = client_packet(5, CmdId::BeginRoundCmd as i16, 9, &request.encode_to_vec());
+    record(100, ipv4_tcp(local, game, 10, SYN, &[]));
+    record(101, ipv4_tcp(local, game, 11, ACK | PSH, &up));
+
+    let dir = temp_dir("loopback");
+    let capture = dir.join("loopback.pcap");
+    fs::write(&capture, &bytes).unwrap();
+    let out = dir.join("out");
+    crate::run(&capture, &out, false).unwrap();
+    let common = out.join("decoded/common");
+    assert_eq!(names(&common), ["000001_BeginRoundRequest.json"]);
+    assert_eq!(
+        read_json(common.join("000001_BeginRoundRequest.json")),
+        serde_json::to_value(&request).unwrap()
+    );
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn empty_requests_without_a_message_type_are_not_warnings() {
+    let time = CmdId::GetServerTimeCmd as i16;
+    assert_eq!(
+        crate::registry::message_names("GetServerTimeCmd").0,
+        None,
+        "the protocol has no request type for this command"
+    );
+    let request = client_packet(1, time, 1, &[]);
+    let reply = server_packet(time, 0, 1, 1, &[]);
+    let mut file = Pcapng::new();
+    file.tcp(true, 50, SYN, &[]);
+    file.tcp(false, 70, SYN | ACK, &[]);
+    file.tcp(true, 51, ACK | PSH, &request);
+    file.tcp(false, 71, ACK | PSH, &reply);
+
+    let (dir, out, summary) = decode("empty", &file.bytes);
+    assert_eq!(names(&out.join("decoded/common")), ["000002_GetServerTimeReply.json"]);
+    assert!(names(&out.join("decoded/undecoded")).is_empty());
+    assert!(summary.contains("empty, no type needed: 1"), "{summary}");
+    assert!(!summary.contains("warnings:"), "{summary}");
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn maps_commands_to_message_types() {
+    use crate::registry::{MAPPING_STATS, message_names};
+    assert_eq!(
+        message_names("BeginRoundCmd"),
+        (Some("BeginRoundRequest"), Some("BeginRoundReply"))
+    );
+    assert_eq!(message_names("FightEndFightPushCmd"), (None, Some("EndFightPush")));
+    assert_eq!(message_names("CardInfoPushCmd"), (None, Some("CardInfoPush")));
+    let (exact, by_suffix, unmapped) = MAPPING_STATS;
+    eprintln!("mapping: {exact} exact, {by_suffix} by suffix, {unmapped} unmapped");
+    assert!(exact + by_suffix > unmapped);
+}
