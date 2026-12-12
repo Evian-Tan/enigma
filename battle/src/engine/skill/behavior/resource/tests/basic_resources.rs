@@ -205,6 +205,50 @@ fn exact_red_or_blue_behavior_updates_its_registered_carrier() {
 }
 
 #[test]
+fn red_or_blue_count_without_a_counter_does_nothing() {
+    // 梁月 below insight 1 has no 方相传人, so no counter buff; her skills still run
+    // AddRedOrBlueCount under 强梁既出. This used to fail the round and kick the client.
+    crate::test_support::init_config();
+    let fight = Fight {
+        version: Some(7),
+        attacker: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(1),
+                team_type: Some(1),
+                current_hp: Some(1),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let managers = BattleManagers::seeded(&fight);
+    let pool = crate::engine::skill::target::TargetPool::from_fight(&fight);
+    let mut determinism = crate::engine::runtime::determinism::RoundDeterminism::default();
+    let mut modifiers = crate::engine::skill::action::SkillModifiers::default();
+    let mut target = crate::engine::skill::target::TargetContext::default();
+    let behavior = ParsedBehavior::new(60154, "AddRedOrBlueCount", vec![2, 1]);
+
+    let ops = super::super::super::rule_ops(
+        BehaviorOpContext {
+            source_uid: 1,
+            source_team: 1,
+            target_uid: 1,
+            active_skill_id: 0,
+            transfer_count: 1,
+            event: None,
+            managers: &managers,
+            pool: &pool,
+            determinism: &mut determinism,
+            modifiers: &mut modifiers,
+            target: &mut target,
+        },
+        &behavior,
+    );
+    assert_eq!(ops, Some(Vec::new()));
+}
+
+#[test]
 fn exact_buff_owned_charge_adds_caps_and_projects_absolute_state() {
     crate::test_support::init_config();
     let fight = Fight {

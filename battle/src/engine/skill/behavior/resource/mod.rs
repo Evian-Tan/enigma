@@ -573,10 +573,14 @@ pub fn rule_ops(context: BehaviorOpContext<'_>, behavior: &ParsedBehavior) -> Op
             let [color, count] = behavior.args.as_slice() else {
                 return None;
             };
-            let (buff_uid, act_id, _) = context.managers.buff.buff_act_carrier(
+            // The counter belongs to a passive (梁月's 方相传人, from insight 1). Below that the
+            // skills still try to add to it, which officially does nothing.
+            let Some((buff_uid, act_id, _)) = context.managers.buff.buff_act_carrier(
                 context.target_uid,
                 buff_act::registry::BuffActKind::RedOrBlueCount,
-            )?;
+            ) else {
+                return Some(Vec::new());
+            };
             let current = context
                 .managers
                 .buff
