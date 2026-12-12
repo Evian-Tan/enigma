@@ -159,7 +159,13 @@ async fn settle_completion_in_transaction(
         Vec::new()
     };
     let completion_rewards =
-        logic::dungeon::completion_rewards(episode, first_pass, previous_star, star, multiplier);
+        logic::dungeon::completion_rewards_with_drops(
+            episode,
+            first_pass,
+            previous_star,
+            star,
+            multiplier,
+        );
     let rewards = reward::RewardManager::new(player_id)
         .apply_dungeon_in_transaction(tx, completion_rewards.rewards)
         .await?;

@@ -170,6 +170,14 @@ pub(super) fn item_rewards(
         .get(item_id)
         .ok_or(AppError::InvalidRequest)?;
 
+    if let Some(rewards) = random_parcel_rewards(item_id, &item.effect, quantity) {
+        return if rewards.is_empty() {
+            Err(AppError::InvalidRequest)
+        } else {
+            Ok(rewards)
+        };
+    }
+
     let mut rewards =
         if item.sub_type == ItemSubType::EquipmentLevelUp as i32 && target_id == Some(0) {
             reward::parse(&item.effect)

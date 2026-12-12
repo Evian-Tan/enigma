@@ -4,6 +4,7 @@ use std::{
 };
 
 pub mod config;
+pub mod drop_rates;
 pub mod time;
 pub mod types;
 

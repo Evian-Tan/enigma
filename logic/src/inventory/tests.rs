@@ -619,3 +619,41 @@ async fn insight_item_rejects_expired_empty_and_wrong_rarity_items() {
             .unwrap();
     assert_eq!(quantities, vec![1, 0, 1]);
 }
+
+#[test]
+fn random_parcels_open_into_one_pick_per_parcel() {
+    let data_dir = format!("{}/../data/excel2json", env!("CARGO_MANIFEST_DIR"));
+    let _ = config::init(&data_dir);
+    let four_stars = [
+        110104, 110204, 110304, 110404, 110504, 111003, 110604, 110704, 111013, 110804, 110904,
+        111104,
+    ];
+
+    // 特阶秘物包裹 ×3: three random 4★.
+    let rewards = item_rewards(491010, 3, None).unwrap();
+    assert_eq!(rewards.items.iter().map(|(_, count)| *count).sum::<i32>(), 3);
+    assert!(rewards.items.iter().all(|(id, _)| four_stars.contains(id)));
+
+    // 利齿子儿帝国 ×2, also when the client sends target 0.
+    assert_eq!(
+        item_rewards(501013, 2, Some(0)).unwrap().currencies,
+        vec![(3, 1_000_000)]
+    );
+
+    // 高阶秘物包裹 has no reward row here; it draws from 高阶秘物匣子's list.
+    let pool = crate::reward::parse(&config::configs::get().item.get(481007).unwrap().effect);
+    let three_stars = item_rewards(491007, 5, Some(0)).unwrap();
+    assert_eq!(three_stars.items.iter().map(|(_, count)| *count).sum::<i32>(), 5);
+    assert!(
+        three_stars
+            .items
+            .iter()
+            .all(|(id, _)| pool.items.iter().any(|(pool_id, _)| pool_id == id))
+    );
+
+    // 共鸣晶匣·随机: one 5★ resonance crystal.
+    let crystal = item_rewards(491005, 1, None).unwrap();
+    assert!(matches!(crystal.items.as_slice(), [(id, 1)] if (120001..=120004).contains(id)));
+
+    assert!(item_rewards(491010, 10_000, None).is_err());
+}

@@ -124,7 +124,7 @@ pub fn parse_fixed_reward(reward_id: i32, cost: i32) -> RewardSet {
     rewards
 }
 
-fn groups(row: &config::reward::Reward) -> [&str; 8] {
+pub(super) fn groups(row: &config::reward::Reward) -> [&str; 8] {
     [
         &row.reward_group1,
         &row.reward_group2,
@@ -212,7 +212,7 @@ fn collect_reward_group(rewards: &mut RewardSet, group_ref: &str, cost: i32) {
     }
 }
 
-fn collect_reward_group_row(
+pub(super) fn collect_reward_group_row(
     rewards: &mut RewardSet,
     row: &config::reward_group::RewardGroup,
     cost: i32,
@@ -256,7 +256,7 @@ fn collect_reward_group_row(
     }
 }
 
-fn reward_count(value: &str, cost: i32) -> Option<i32> {
+pub(super) fn reward_count(value: &str, cost: i32) -> Option<i32> {
     value.parse().ok().or_else(|| {
         value
             .strip_suffix("*cost")

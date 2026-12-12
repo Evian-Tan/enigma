@@ -559,6 +559,69 @@ pub fn completion_rewards(
     star: i32,
     multiplier: i32,
 ) -> CompletionRewards {
+    completion_rewards_with(
+        episode,
+        first_pass,
+        previous_star,
+        star,
+        multiplier,
+        reward::RewardSet::default(),
+    )
+}
+
+/// A stage clear's payout plus this server's random drops, rolled once for each run.
+pub fn completion_rewards_with_drops(
+    episode: &config::episode::Episode,
+    first_pass: bool,
+    previous_star: i32,
+    star: i32,
+    multiplier: i32,
+) -> CompletionRewards {
+    let drops = roll_stage_drops(
+        episode,
+        multiplier,
+        common::drop_rates::get(),
+        &mut rand::rng(),
+    );
+    if !drops.is_empty() {
+        tracing::info!(
+            episode = episode.id,
+            runs = multiplier,
+            drops = ?drops.material_changes(),
+            "Random stage drops"
+        );
+    }
+    completion_rewards_with(episode, first_pass, previous_star, star, multiplier, drops)
+}
+
+/// The random groups of a stage's bonus and reward rows, rolled once for each run.
+pub fn roll_stage_drops<R: rand::Rng + ?Sized>(
+    episode: &config::episode::Episode,
+    multiplier: i32,
+    rates: &common::drop_rates::DropRates,
+    rng: &mut R,
+) -> reward::RewardSet {
+    let mut drops = reward::RewardSet::default();
+    if !rates.stage_drops {
+        return drops;
+    }
+    let cost = episode_cost_value(episode);
+    let sources = config::configs::get().episode_rewards(episode);
+    for _ in 0..multiplier.max(0) {
+        drops.extend(reward::roll_random_groups(sources.bonus, cost, rates, rng));
+        drops.extend(reward::roll_random_groups(sources.reward, cost, rates, rng));
+    }
+    reward::merged(drops)
+}
+
+fn completion_rewards_with(
+    episode: &config::episode::Episode,
+    first_pass: bool,
+    previous_star: i32,
+    star: i32,
+    multiplier: i32,
+    drops: reward::RewardSet,
+) -> CompletionRewards {
     let tables = config::configs::get();
     let cost = episode_cost_value(episode);
     let sources = tables.episode_rewards(episode);
@@ -568,6 +631,7 @@ pub fn completion_rewards(
         normal_rewards.extend(reward::parse(&episode.reward_list));
     }
     normal_rewards.scale(multiplier);
+    normal_rewards.extend(drops);
     let first_rewards = if first_pass {
         reward::parse_bonus_with_cost(sources.first_bonus, cost)
     } else {

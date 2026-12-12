@@ -457,9 +457,11 @@ impl AppliedRewards {
 }
 mod apply;
 mod parse;
+mod random;
 
 pub(crate) use apply::*;
 pub use parse::*;
+pub use random::*;
 
 #[cfg(test)]
 mod tests;

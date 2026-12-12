@@ -49,7 +49,7 @@ use currency::*;
 #[cfg(test)]
 use item::item_rewards;
 use item::*;
-use item_effect::{target_item_rewards, use_equipment_level_item};
+use item_effect::{random_parcel_rewards, target_item_rewards, use_equipment_level_item};
 use power::*;
 
 #[derive(Clone, Copy, Debug)]

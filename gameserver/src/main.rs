@@ -26,6 +26,15 @@ async fn main() -> anyhow::Result<()> {
     let cfg = load_config()?;
     init_config(cfg.clone());
 
+    let drop_rates_path = common::drop_rates::default_path();
+    let drop_rates = common::drop_rates::load_or_create(&drop_rates_path);
+    info!(
+        "Random drops: {} ({})",
+        drop_rates.summary(),
+        drop_rates_path.display()
+    );
+    common::drop_rates::init(drop_rates);
+
     let db = migrate_or_rescue(&DatabaseSettings {
         db_name: cfg.database.path.to_string_lossy().to_string(),
     })

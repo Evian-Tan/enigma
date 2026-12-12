@@ -408,3 +408,83 @@ fn permanent_clears_use_their_guaranteed_reward_source() {
     }
     assert!(reward::parse_fixed_reward(2130202, 25).is_empty());
 }
+
+#[test]
+fn stage_drops_roll_once_per_run_and_show_with_the_normal_bonus() {
+    let data_dir = format!("{}/../data/excel2json", env!("CARGO_MANIFEST_DIR"));
+    let _ = config::init(&data_dir);
+    // Hard 8-17 (episode 20809): every run gives 盐封曼德拉 or 苦盐簇.
+    let episode = config::configs::get().episode.get(20809).unwrap();
+    let rates = common::drop_rates::DropRates::default();
+    let mut rng = <rand::rngs::StdRng as rand::SeedableRng>::seed_from_u64(5);
+
+    let drops = roll_stage_drops(episode, 4, &rates, &mut rng);
+    let pair = drops
+        .items
+        .iter()
+        .filter(|(id, _)| [110203, 110201].contains(id))
+        .map(|(_, count)| *count)
+        .sum::<i32>();
+    assert_eq!(pair, 4);
+
+    let plain = completion_rewards(episode, false, 2, 2, 4);
+    let with_drops = completion_rewards_with(episode, false, 2, 2, 4, drops.clone());
+    for change in drops.material_changes() {
+        assert!(with_drops.normal_bonus.contains(&change), "{change:?}");
+    }
+    assert_eq!(
+        with_drops.normal_bonus.len(),
+        plain.normal_bonus.len() + drops.material_changes().len()
+    );
+    assert_eq!(with_drops.first_bonus, plain.first_bonus);
+    assert_eq!(with_drops.advanced_bonus, plain.advanced_bonus);
+}
+
+#[test]
+fn switched_off_stage_drops_leave_the_old_payout() {
+    let data_dir = format!("{}/../data/excel2json", env!("CARGO_MANIFEST_DIR"));
+    let _ = config::init(&data_dir);
+    let episode = config::configs::get().episode.get(20809).unwrap();
+    let off = common::drop_rates::DropRates {
+        stage_drops: false,
+        ..Default::default()
+    };
+    let mut rng = <rand::rngs::StdRng as rand::SeedableRng>::seed_from_u64(6);
+
+    assert!(roll_stage_drops(episode, 3, &off, &mut rng).is_empty());
+    // Stages without random groups never roll anything.
+    let story = config::configs::get().episode.get(10101).unwrap();
+    let on = common::drop_rates::DropRates::default();
+    assert!(roll_stage_drops(story, 3, &on, &mut rng).is_empty());
+}
+
+#[test]
+#[ignore = "prints simulated averages for a manual cross-check"]
+fn print_simulated_stage_drop_averages() {
+    let data_dir = format!("{}/../data/excel2json", env!("CARGO_MANIFEST_DIR"));
+    let _ = config::init(&data_dir);
+    let rates = common::drop_rates::DropRates::default();
+    let mut rng = <rand::rngs::StdRng as rand::SeedableRng>::seed_from_u64(7);
+    const RUNS: i32 = 5_000;
+    // Main story chapters 8–13, normal and hard: the only stages with random groups.
+    for episode in config::configs::get()
+        .episode
+        .iter()
+        .filter(|episode| matches!(episode.chapter_id, 108..=113 | 208..=213))
+    {
+        let drops = roll_stage_drops(episode, RUNS, &rates, &mut rng);
+        let mut totals = BTreeMap::new();
+        for (material_type, id, count) in drops.material_changes() {
+            *totals.entry((material_type, id)).or_insert(0i64) += i64::from(count);
+        }
+        for ((material_type, id), total) in totals {
+            println!(
+                "SIM\t{}\t{}\t{}\t{:.5}",
+                episode.id,
+                material_type,
+                id,
+                total as f64 / f64::from(RUNS)
+            );
+        }
+    }
+}
