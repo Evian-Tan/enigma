@@ -16,6 +16,23 @@ fn reward_groups_resolve_cost_based_player_exp_and_currency() {
 }
 
 #[test]
+fn harvest_iv_pays_the_officially_captured_fixed_bonus() {
+    let data_dir = format!("{}/../data/excel2json", env!("CARGO_MANIFEST_DIR"));
+    let _ = config::init(&data_dir);
+
+    // 丰收时令Ⅳ: the data's fixBonus is empty; the official server gave 柯恩宝贝 ×15,
+    // 220 player exp and 220 利齿子儿 (cost 22) in a 2026-12-12 capture.
+    let iv = parse_bonus_with_cost(10010401, 22);
+    assert!(iv.items.contains(&(190007, 15)), "{:?}", iv.items);
+    assert_eq!(iv.player_exp, 220);
+    assert!(iv.currencies.contains(&(3, 220)));
+
+    // Stages with a fixed bonus of their own keep it (丰收时令Ⅲ: ×11).
+    let iii = parse_bonus_with_cost(10010301, 20);
+    assert!(iii.items.contains(&(190007, 11)), "{:?}", iii.items);
+}
+
+#[test]
 fn parses_bp_score_rewards() {
     let rewards = parse("25#14#10000");
 

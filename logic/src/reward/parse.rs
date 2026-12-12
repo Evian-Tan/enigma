@@ -154,6 +154,23 @@ pub fn parse_bonus(bonus_id: i32) -> RewardSet {
     parse_bonus_with_cost(bonus_id, 0)
 }
 
+/// Fixed payouts the client data leaves empty but the official server gives, as seen in an
+/// official capture (2026-12-12). Used only while the data's own value is empty.
+const OFFICIAL_FIX_BONUS: &[(i32, &str)] = &[
+    // 丰收时令Ⅳ (episode 100104): 柯恩宝贝 ×15. Ⅰ–Ⅲ give ×8/×10/×11 in the data.
+    (10010401, "1#190007#15"),
+];
+
+fn fix_bonus_of(bonus_id: i32, data: &str) -> &str {
+    if !data.is_empty() {
+        return data;
+    }
+    OFFICIAL_FIX_BONUS
+        .iter()
+        .find(|(id, _)| *id == bonus_id)
+        .map_or(data, |(_, official)| official)
+}
+
 pub fn parse_bonus_with_cost(bonus_id: i32, cost: i32) -> RewardSet {
     if bonus_id == 0 {
         return RewardSet::default();
@@ -161,7 +178,7 @@ pub fn parse_bonus_with_cost(bonus_id: i32, cost: i32) -> RewardSet {
 
     let mut rewards = parse_reward_id_with_cost(bonus_id, cost);
     if let Some(bonus) = config::configs::get().bonus.get(bonus_id) {
-        rewards.extend(parse(&bonus.fix_bonus));
+        rewards.extend(parse(fix_bonus_of(bonus_id, &bonus.fix_bonus)));
         rewards.player_exp = rewards
             .player_exp
             .saturating_add(reward_count(&bonus.player_exp, cost).unwrap_or_default());
