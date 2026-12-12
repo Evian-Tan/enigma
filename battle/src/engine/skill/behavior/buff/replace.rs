@@ -36,6 +36,49 @@ pub(super) fn change_duration_command(
     }))
 }
 
+/// 强梁既出's left zone: a status of a listed buff type that an actively played left or overlap
+/// card applies lasts its duration bonus longer (除厄 for 2 rounds instead of 1 in the official
+/// capture of 2026-12-12). Emitted right after the grant, on the same target and buff.
+pub(super) fn card_area_duration_command(
+    context: &BehaviorOpContext<'_>,
+    behavior: &ParsedBehavior,
+) -> Option<BuffCommand> {
+    use crate::engine::skill::{action::SkillExecutionMode, buff_act::card_area_red_or_blue};
+
+    let buff_id = behavior.arg(0)?;
+    let target = &*context.target;
+    let active_card = matches!(
+        target.active_skill_mode,
+        SkillExecutionMode::Active | SkillExecutionMode::DirectBig
+    ) && target.direct_skill_body
+        && target.extra_skill_kind == 0
+        && target.active_card_index > 0;
+    if !active_card {
+        return None;
+    }
+    let area = context
+        .managers
+        .card
+        .played()
+        .iter()
+        .find(|played| played.card_index == target.active_card_index)?
+        .card
+        .area_red_or_blue?;
+    let rule = card_area_red_or_blue::active(context.managers, context.source_team)?;
+    let game = config::configs::get();
+    let buff = game.skill_buff.get(buff_id)?;
+    let type_id = if buff.type_id == 0 { buff.id } else { buff.type_id };
+    let category = game.skill_bufftype.get(type_id)?.r#type;
+    let delta = rule.duration_bonus_for(area, category);
+    (delta > 0).then_some(())?;
+    Some(BuffCommand::ChangeDuration(BuffChangeDuration {
+        origin: super::command_origin(behavior)?,
+        target_uid: context.target_uid,
+        selector: BuffDurationSelector::Buff(BuffSelector::IdOrType(buff_id)),
+        delta,
+    }))
+}
+
 pub(super) fn refresh_duration_command(
     target_uid: i64,
     behavior: &ParsedBehavior,

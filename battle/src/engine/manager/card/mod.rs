@@ -88,6 +88,8 @@ pub struct CardManager {
     dealt_hand_limit_bonus: usize,
     refill_floor: usize,
     preserve_deck_count: bool,
+    /// Zone size of an active 强梁既出 (act 896) during the player's card operations.
+    card_area_size: Option<usize>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -189,6 +191,7 @@ impl CardManager {
             dealt_hand_limit_bonus: 0,
             refill_floor: 0,
             preserve_deck_count: false,
+            card_area_size: None,
         }
     }
 
@@ -221,6 +224,7 @@ impl CardManager {
             dealt_hand_limit_bonus: 0,
             refill_floor: 0,
             preserve_deck_count: false,
+            card_area_size: None,
         }
     }
 

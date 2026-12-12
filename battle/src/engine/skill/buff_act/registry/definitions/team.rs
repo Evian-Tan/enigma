@@ -103,6 +103,19 @@ buff_act_definitions! {
     (879, "EmitterCardAllocateChange") => EmitterCardAllocateChange, effect_time_subscription: false,
         supports: buff_act::emitter_card_allocate_change::supports, state_consumer: true, wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(879, "EmitterCardAllocateChange"), &[EffectType::None as i32]));
     (880, "EmitterDamageUp") => EmitterDamageUp, effect_time_subscription: false, state_consumer: true;
+    (896, "CardAreaRedOrBlue") => CardAreaRedOrBlue,
+        event: EventKind::ActionQueueSubmitted,
+        runtime: |context| buff_act::card_area_red_or_blue::rule_ops(context.managers, context.subscriber, context.event?),
+        supports: buff_act::card_area_red_or_blue::supports,
+        wire: (buff_act::wire::BuffActWireDefinition::add(
+            DefinitionKey::new(896, "CardAreaRedOrBlue"),
+            &[EffectType::Cardarearedorblue as i32],
+        ));
+    (899, "ProtectTargetUseSkill") => ProtectTargetUseSkill, effect_time_subscription: false,
+        events: [EventKind::AllyAction, EventKind::BeAttacked, EventKind::RoundEnd],
+        actor: OwnerOrTarget,
+        runtime: |context| buff_act::protect_target_use_skill::rule_ops(context.managers, context.pool, context.subscriber, context.event?),
+        supports: buff_act::protect_target_use_skill::supports;
     (897, "RedOrBlueCount") => RedOrBlueCount, source: Owner, actor: Team,
         runtime: |context| buff_act::red_or_blue_count::rule_ops(context.managers, context.subscriber, context.event?),
         supports: buff_act::red_or_blue_count::supports,

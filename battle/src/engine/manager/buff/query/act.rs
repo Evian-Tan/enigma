@@ -1,5 +1,13 @@
 use super::*;
 
+/// A buff act found on a team: who carries it and its arguments.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TeamBuffAct {
+    pub owner_uid: i64,
+    pub buff_uid: i64,
+    pub args: Vec<i32>,
+}
+
 impl BuffManager {
     pub fn buff_act_state(&self, owner_uid: i64, kind: BuffActKind) -> Option<(i32, &str)> {
         self.buffs
@@ -113,6 +121,27 @@ impl BuffManager {
                     .find(|feature| feature.kind == Some(kind))?;
                 Some((active.buff.uid?, *feature.values.first()?, active.team_type))
                     .filter(|_| active.owner_uid == owner_uid)
+            })
+    }
+
+    /// The first effective buff of team `team_type` whose definition carries a supported `kind`
+    /// feature, with its owner and the feature's arguments (opcode left out).
+    pub fn team_buff_act(&self, team_type: i32, kind: BuffActKind) -> Option<TeamBuffAct> {
+        self.buffs
+            .iter()
+            .filter(|active| active.effective && active.team_type == team_type)
+            .find_map(|active| {
+                let feature = active
+                    .definition
+                    .as_ref()?
+                    .features()
+                    .iter()
+                    .find(|feature| feature.kind == Some(kind) && feature.arguments_supported)?;
+                Some(TeamBuffAct {
+                    owner_uid: active.owner_uid,
+                    buff_uid: active.buff.uid?,
+                    args: feature.values.get(1..)?.to_vec(),
+                })
             })
     }
 

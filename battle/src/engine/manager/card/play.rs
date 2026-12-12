@@ -69,6 +69,11 @@ impl CardManager {
         }
     }
 
+    /// Sets the zone size of 强梁既出 for the card operations that follow (None: no zones).
+    pub fn set_card_area_size(&mut self, size: Option<usize>) {
+        self.card_area_size = size;
+    }
+
     fn take_for_play(
         &mut self,
         card_index: usize,
@@ -115,10 +120,24 @@ impl CardManager {
             PlaySource::Hand(index) => self.hand_anchor(index, caster_uid),
             PlaySource::Team(_) => None,
         };
-        let source = match source {
+        // 强梁既出: the card's zone, from where it sits in the hand when it is taken.
+        let area = match (source, self.card_area_size) {
+            (PlaySource::Hand(index), Some(size)) => Some(
+                crate::engine::skill::buff_act::card_area_red_or_blue::zone(
+                    index,
+                    self.hand().len(),
+                    size,
+                ),
+            ),
+            _ => None,
+        };
+        let mut source = match source {
             PlaySource::Hand(index) => self.deck.take_for_play(index)?,
             PlaySource::Team(index) => self.team_cards.remove(index),
         };
+        if area.is_some() {
+            source.area_red_or_blue = area;
+        }
         let skill_id = if has_choice {
             resolved_skill_id
         } else {

@@ -240,7 +240,8 @@ impl BehaviorHandler for Handler {
                     .map(|command| vec![RuleOp::Command(BattleCommand::Buff(command))])
             }
             BehaviorKind::AddBuff | BehaviorKind::AddBuffPowerUse => {
-                shield_grant_ops(&context, behavior)
+                let zone_duration = card_area_duration_command(&context, behavior);
+                let ops = shield_grant_ops(&context, behavior)
                     .or_else(|| synchronization_cycle_grant_ops(&context, behavior))
                     .or_else(|| heat_scale_snapshot_grant_ops(&context, behavior))
                     .or_else(|| team_energy_snapshot_grant_ops(&context, behavior))
@@ -259,7 +260,14 @@ impl BehaviorHandler for Handler {
                                 stacks_as_copies(command),
                             ))]
                         })
-                    })
+                    });
+                ops.map(|mut ops| {
+                    ops.extend(
+                        zone_duration
+                            .map(|command| RuleOp::Command(BattleCommand::Buff(command))),
+                    );
+                    ops
+                })
             }
             BehaviorKind::RemoveBuffToAddBuff => remove_buff_to_add_buff_ops(&context, behavior),
             _ => None,

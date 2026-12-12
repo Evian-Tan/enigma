@@ -31,7 +31,7 @@ pub fn rule_ops(
     subscriber: &BuffActSubscriber,
     event: &BattleEvent,
 ) -> Option<Vec<RuleOp>> {
-    let BattleEvent::AllyAction(_) = event else {
+    let BattleEvent::AllyAction(action) = event else {
         return None;
     };
     let [threshold, justice_skill, peace_skill, balance_skill] = subscriber.args.as_slice() else {
@@ -40,13 +40,27 @@ pub fn rule_ops(
     let buff = managers
         .buff
         .snapshot(subscriber.owner_uid, subscriber.buff_uid)?;
-    let colors = parse(
-        buff.act_common_params.as_deref(),
-        subscriber.key.definition.opcode,
-    )?;
+    let act_id = subscriber.key.definition.opcode;
+    let mut colors = parse(buff.act_common_params.as_deref(), act_id)?;
+    let mut ops = Vec::new();
+    // 方相传人: an ally's actively played card from a 强梁既出 zone adds its zone's colour once
+    // its action is over (after any colour the skill itself added).
+    if let Some(color) = zone_color(managers, action) {
+        colors.push(color);
+        ops.push(RuleOp::Command(BattleCommand::Buff(BuffCommand::SetStateSnapshot(
+            BuffSetState {
+                origin: super::command_origin(subscriber)?,
+                target_uid: subscriber.owner_uid,
+                buff_uid: subscriber.buff_uid,
+                params: Some(format_state(act_id, &colors)),
+                act_info: None,
+                ex_info: None,
+            },
+        ))));
+    }
     let threshold = usize::try_from(*threshold).ok()?;
     if colors.len() < threshold {
-        return Some(Vec::new());
+        return Some(ops);
     }
 
     let (consumed, remaining) = colors.split_at(threshold);
@@ -63,7 +77,7 @@ pub fn rule_ops(
         format_state(subscriber.key.definition.opcode, remaining)
     };
 
-    Some(vec![
+    ops.extend([
         RuleOp::Command(BattleCommand::Buff(BuffCommand::SetStateSnapshot(
             BuffSetState {
                 origin,
@@ -91,7 +105,32 @@ pub fn rule_ops(
             source_uid: subscriber.owner_uid,
             skill_id,
         })),
-    ])
+    ]);
+    Some(ops)
+}
+
+/// The 强梁既出 zone colour of an action, if it was an actively played card from a zone:
+/// 1 left (安众), 2 right (宣威), 3 both (half of each).
+fn zone_color(
+    managers: &BattleManagers,
+    action: &crate::engine::skill::action::ActionEvent,
+) -> Option<i32> {
+    use crate::engine::skill::action::SkillExecutionMode;
+    let active = matches!(
+        action.mode,
+        SkillExecutionMode::Active | SkillExecutionMode::DirectBig
+    );
+    if !active || action.card_index <= 0 || action.extra_skill_kind != 0 {
+        return None;
+    }
+    let area = managers
+        .card
+        .played()
+        .iter()
+        .find(|played| played.card_index == action.card_index)?
+        .card
+        .area_red_or_blue?;
+    (1..=3).contains(&area).then_some(area)
 }
 
 fn parse(current: Option<&str>, act_id: i32) -> Option<Vec<i32>> {

@@ -145,6 +145,8 @@ pub mod raspberry;
 pub mod real_damage_kill;
 pub mod rebound;
 pub mod record_replace_magic_circle;
+pub mod card_area_red_or_blue;
+pub mod protect_target_use_skill;
 pub mod red_or_blue_count;
 pub mod registry;
 mod repeat_poison;

@@ -29,6 +29,11 @@ pub(super) fn run_player_card_ops(
         context,
     } = battle;
     let mut result = DrainResult::default();
+    // 强梁既出 zones apply to the cards this team plays now.
+    let card_area_size =
+        crate::engine::skill::buff_act::card_area_red_or_blue::active(managers, team)
+            .map(|rule| rule.size);
+    managers.card.set_card_area_size(card_area_size);
     let selections = selection::Selection::from_operations(device_operations);
     let mut skills = Vec::new();
     let mut pending_rewards = Vec::new();
