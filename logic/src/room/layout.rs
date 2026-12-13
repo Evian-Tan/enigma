@@ -3,45 +3,73 @@ use super::plan::room_plan_building_degree;
 use super::*;
 
 impl RoomManager {
+    /// Recomputes the room tasks (task_room) from the live layout.
+    ///
+    /// Placed blocks and buildings count at once, before the edit is confirmed. The
+    /// client settles these tasks at placement time: RoomViewSceneTask claims a task as
+    /// soon as a push marks it finished, and guide 401 expects that reward popup while
+    /// the player is still editing.
     pub async fn sync_room_tasks(
         &self,
         db: &SqlitePool,
         tables: &config::GameDB,
     ) -> Result<Vec<UserTask>, AppError> {
         task_db::ensure_tasks_for_type(db, self.player_id, task_db::TaskType::Room).await?;
-        let (blocks, buildings) = if let Some(committed) =
-            block_packages::committed_room_info(db, self.player_id).await?
-        {
-            (committed.infos, committed.building_infos)
-        } else {
-            (
-                block_packages::get_blocks(db, self.player_id)
-                    .await?
-                    .into_iter()
-                    .map(Into::into)
-                    .collect(),
-                buildings::get_placed_buildings(db, self.player_id)
-                    .await?
-                    .into_iter()
-                    .map(Into::into)
-                    .collect(),
-            )
-        };
+        let blocks: Vec<sonettobuf::BlockInfo> = block_packages::get_blocks(db, self.player_id)
+            .await?
+            .into_iter()
+            .map(Into::into)
+            .collect();
+        let buildings: Vec<sonettobuf::BuildingInfo> =
+            buildings::get_placed_buildings(db, self.player_id)
+                .await?
+                .into_iter()
+                .map(Into::into)
+                .collect();
+        let roads: Vec<RoadInfo> = block_packages::get_roads(db, self.player_id)
+            .await?
+            .into_iter()
+            .map(Into::into)
+            .collect();
         let room_level = block_packages::get_room_state(db, self.player_id)
             .await?
             .room_level;
-        let block_count = blocks
+        let placed: Vec<_> = blocks
             .iter()
             .filter(|block| block.block_id.unwrap_or_default() >= 0)
-            .count() as i32;
+            .collect();
+        let block_count = placed.len() as i32;
         let building_count = buildings.len() as i32;
         let building_degree =
             room_plan_building_degree(db, tables, self.player_id, &blocks, &buildings).await?;
+        let block_resources = tables.room_block_resources();
+        let transport_path: BTreeSet<(i32, i32)> = roads
+            .iter()
+            .flat_map(|road| road.road_points.iter())
+            .map(|point| (point.x.unwrap_or_default(), point.y.unwrap_or_default()))
+            .collect();
+        let blocks_with_resource = |resource: i32| {
+            placed
+                .iter()
+                .filter(|block| {
+                    let point = (block.x.unwrap_or_default(), block.y.unwrap_or_default());
+                    block_resources.has_resource(
+                        block.block_id.unwrap_or_default(),
+                        resource,
+                        transport_path.contains(&point),
+                    )
+                })
+                .count() as i32
+        };
 
         let mut updated = Vec::new();
         for task in tables.online_room_tasks() {
             let progress = match task.listener_type.as_str() {
                 "EditBlockCount" => block_count,
+                "EditHasResBlockCount" => match task.listener_param.trim().parse() {
+                    Ok(resource) => blocks_with_resource(resource),
+                    Err(_) => continue,
+                },
                 "BuildingUseCount" => building_count,
                 "BuildingDegree" => building_degree,
                 "RoomLevel" => room_level,

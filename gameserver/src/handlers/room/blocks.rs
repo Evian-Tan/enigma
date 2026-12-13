@@ -70,6 +70,7 @@ pub async fn on_use_block(ctx: &mut ConnectionContext, req: ClientPacket) -> Res
             msg.y.unwrap_or_default(),
         )
         .await?;
+    settle_room_tasks(ctx).await?;
     ctx.send_reply(CmdId::UseBlockCmd, reply, 0, req.up_tag)
         .await
 }
@@ -81,12 +82,14 @@ pub async fn on_unuse_block(
     let rooms = ctx.player()?.room;
     let msg = UnUseBlockRequest::decode(&req.data[..])?;
     let reply = rooms.unuse_blocks(ctx.state.db, msg.block_ids).await?;
+    settle_room_tasks(ctx).await?;
     ctx.send_reply(CmdId::UnUseBlockCmd, reply, 0, req.up_tag)
         .await
 }
 
 pub async fn on_reset_room(ctx: &mut ConnectionContext, req: ClientPacket) -> Result<(), AppError> {
     let reply = ctx.player()?.room.reset_room(ctx.state.db).await?;
+    settle_room_tasks(ctx).await?;
     ctx.send_reply(CmdId::ResetRoomCmd, reply, 0, req.up_tag)
         .await
 }
@@ -148,6 +151,7 @@ pub async fn on_use_building(
             msg.rotate.unwrap_or_default(),
         )
         .await?;
+    settle_room_tasks(ctx).await?;
     ctx.send_reply(CmdId::UseBuildingCmd, reply, 0, req.up_tag)
         .await
 }
@@ -161,6 +165,7 @@ pub async fn on_unuse_building(
     let reply = rooms
         .unuse_building(ctx.state.db, msg.uid.unwrap_or_default())
         .await?;
+    settle_room_tasks(ctx).await?;
     ctx.send_reply(CmdId::UnUseBuildingCmd, reply, 0, req.up_tag)
         .await
 }

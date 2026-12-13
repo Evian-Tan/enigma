@@ -35,3 +35,13 @@ pub use layout::*;
 pub use plan::*;
 pub use production::*;
 pub use skin::*;
+
+/// Settles the room tasks after the live layout changed and pushes the ones that moved.
+async fn settle_room_tasks(ctx: &mut ConnectionContext) -> Result<(), AppError> {
+    let tasks = ctx
+        .player()?
+        .room
+        .sync_room_tasks(ctx.state.db, ctx.state.tables)
+        .await?;
+    task_events::notify_tasks(ctx, tasks).await
+}

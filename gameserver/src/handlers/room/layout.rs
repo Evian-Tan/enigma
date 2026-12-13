@@ -9,6 +9,7 @@ pub async fn on_generate_road(
     let reply = rooms
         .generate_roads(ctx.state.db, msg.ids, msg.road_infos)
         .await?;
+    settle_room_tasks(ctx).await?;
     ctx.send_reply(CmdId::GenerateRoadCmd, reply, 0, req.up_tag)
         .await
 }
@@ -20,6 +21,7 @@ pub async fn on_delete_road(
     let rooms = ctx.player()?.room;
     let msg = DeleteRoadRequest::decode(&req.data[..])?;
     let reply = rooms.delete_roads(ctx.state.db, msg.ids).await?;
+    settle_room_tasks(ctx).await?;
     ctx.send_reply(CmdId::DeleteRoadCmd, reply, 0, req.up_tag)
         .await
 }
@@ -63,12 +65,8 @@ pub async fn on_room_confirm(
     ctx: &mut ConnectionContext,
     req: ClientPacket,
 ) -> Result<(), AppError> {
-    let rooms = ctx.player()?.room;
-    let reply = rooms.room_confirm(ctx.state.db).await?;
-    let tasks = rooms
-        .sync_room_tasks(ctx.state.db, ctx.state.tables)
-        .await?;
-    task_events::notify_tasks(ctx, tasks).await?;
+    let reply = ctx.player()?.room.room_confirm(ctx.state.db).await?;
+    settle_room_tasks(ctx).await?;
     ctx.send_reply(CmdId::RoomConfirmCmd, reply, 0, req.up_tag)
         .await
 }
@@ -78,6 +76,7 @@ pub async fn on_room_revert(
     req: ClientPacket,
 ) -> Result<(), AppError> {
     let reply = ctx.player()?.room.room_revert(ctx.state.db).await?;
+    settle_room_tasks(ctx).await?;
     ctx.send_reply(CmdId::RoomRevertCmd, reply, 0, req.up_tag)
         .await
 }

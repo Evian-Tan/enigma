@@ -106,6 +106,7 @@ pub async fn on_switch_room_plan(
             msg.id_b.unwrap_or_default(),
         )
         .await?;
+    settle_room_tasks(ctx).await?;
     ctx.send_reply(CmdId::SwitchRoomPlanCmd, reply, 0, req.up_tag)
         .await
 }
@@ -119,6 +120,7 @@ pub async fn on_use_room_plan(
     let reply = rooms
         .use_room_plan(ctx.state.db, ctx.state.tables, msg.id.unwrap_or_default())
         .await?;
+    settle_room_tasks(ctx).await?;
     ctx.send_reply(CmdId::UseRoomPlanCmd, reply, 0, req.up_tag)
         .await
 }

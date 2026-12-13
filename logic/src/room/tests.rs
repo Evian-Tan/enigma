@@ -567,3 +567,119 @@ async fn room_reddot_commands_hide_owned_entries() {
     assert_eq!(dots.len(), 2);
     assert!(dots.iter().all(|dot| dot.value == 0));
 }
+
+async fn place_stored_block(pool: &SqlitePool, user_id: i64, block_id: i32, x: i32) {
+    block_packages::save_block(
+        pool,
+        &StoredBlockInfo {
+            user_id,
+            block_id,
+            x,
+            y: 0,
+            rotate: 0,
+            water_type: -1,
+            block_color: -1,
+        },
+    )
+    .await
+    .unwrap();
+}
+
+async fn room_task_progress(pool: &SqlitePool, user_id: i64, task_id: i32) -> i32 {
+    task_db::list_by_types(pool, user_id, vec![task_db::TaskType::Room.id()])
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|task| task.task_id == task_id)
+        .unwrap()
+        .progress
+}
+
+#[tokio::test]
+async fn river_and_plant_room_tasks_follow_block_resources() {
+    // 60003: 让荒原连接6块带有河流的孤屿; 60004: 让荒原连接10块带有植物的孤屿.
+    const RIVER_TASK: i32 = 60003;
+    const PLANT_TASK: i32 = 60004;
+    let pool = room_test_pool(15, "room-resource-tasks").await;
+    database::db::starter_data::load_all_starter_data(&pool, 15)
+        .await
+        .unwrap();
+    assert!(
+        config::configs::get().room_block_resources().known_blocks() > 0,
+        "the test data needs block.json and block_package_data.json"
+    );
+
+    // Package 6 blocks: 9071 has river edges, 9106 river and plant, 9005 plant, 9098 neither.
+    for (x, block_id) in [(1, 9071), (2, 9106), (3, 9005), (4, 9098)] {
+        place_stored_block(&pool, 15, block_id, x).await;
+    }
+    let rooms = RoomManager::new(15);
+    rooms
+        .sync_room_tasks(&pool, config::configs::get())
+        .await
+        .unwrap();
+    assert_eq!(room_task_progress(&pool, 15, RIVER_TASK).await, 2);
+    assert_eq!(room_task_progress(&pool, 15, PLANT_TASK).await, 2);
+
+    // Under a transport path 9106 still counts as river, and neither counts as plant.
+    block_packages::edit_roads(
+        &pool,
+        15,
+        &[],
+        &[database::models::game::block_packages::RoadInfo {
+            user_id: 15,
+            id: 1,
+            from_type: 0,
+            to_type: 0,
+            road_points: r#"[{"x":2,"y":0},{"x":3,"y":0}]"#.into(),
+            critter_uid: 0,
+            building_uid: 0,
+            building_define_id: 0,
+            skin_id: 0,
+            block_clean_type: 0,
+        }],
+    )
+    .await
+    .unwrap();
+    rooms
+        .sync_room_tasks(&pool, config::configs::get())
+        .await
+        .unwrap();
+    assert_eq!(room_task_progress(&pool, 15, RIVER_TASK).await, 2);
+    assert_eq!(room_task_progress(&pool, 15, PLANT_TASK).await, 0);
+}
+
+#[tokio::test]
+async fn room_tasks_count_placements_before_the_edit_is_confirmed() {
+    let pool = room_test_pool(16, "room-tasks-live").await;
+    database::db::starter_data::load_all_starter_data(&pool, 16)
+        .await
+        .unwrap();
+    let rooms = RoomManager::new(16);
+    for (x, block_id) in [(1, 9006), (2, 9054), (3, 9061), (4, 9038), (5, 9062)] {
+        rooms.use_block(&pool, block_id, 6, 0, x, 0).await.unwrap();
+    }
+    let building = buildings::create_building(&pool, 16, 5002).await.unwrap();
+    rooms
+        .use_building(&pool, building.uid, 0, 0, 0)
+        .await
+        .unwrap();
+    assert!(
+        block_packages::committed_room_info(&pool, 16)
+            .await
+            .unwrap()
+            .is_some(),
+        "the edit is still open"
+    );
+
+    let finished: Vec<_> = rooms
+        .sync_room_tasks(&pool, config::configs::get())
+        .await
+        .unwrap()
+        .into_iter()
+        .filter(|task| task.has_finished)
+        .map(|task| task.task_id)
+        .collect();
+    assert!(finished.contains(&60001), "5 blocks placed: {finished:?}");
+    assert!(finished.contains(&60002), "1 building placed: {finished:?}");
+}

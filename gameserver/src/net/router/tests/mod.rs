@@ -66,6 +66,7 @@ mod exploration;
 mod milestone;
 mod progression;
 mod recommend;
+mod room_tasks;
 mod rouge;
 mod social;
 mod story;
