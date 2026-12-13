@@ -9,6 +9,141 @@ use crate::engine::{
 };
 use sonettobuf::{BuffInfo, Fight, FightEntityInfo, FightTeam};
 
+/// 洛伦兹蝴蝶 (uid 10, the gauge's tag only) and an ally (uid 11): the team has none of 贝丽尔's
+/// cards, so the gauge takes its configured capacity.
+fn lorenz_team(managers: &mut BattleManagers) {
+    let origin = buff_act::feature_command_origin(
+        &managers
+            .buff
+            .active_features(&managers.hp)
+            .into_iter()
+            .find(|feature| buff_act::is_kind(feature, BuffActKind::HeatScaleTag))
+            .unwrap(),
+    )
+    .unwrap();
+    managers
+        .execute_gauge(GaugeCommand::new(
+            origin,
+            key(1),
+            GaugeOperation::Enable { max: Some(750) },
+        ))
+        .unwrap();
+}
+
+fn lorenz_fight() -> Fight {
+    Fight {
+        attacker: Some(FightTeam {
+            entitys: vec![
+                FightEntityInfo {
+                    uid: Some(10),
+                    current_hp: Some(100),
+                    buffs: vec![BuffInfo {
+                        uid: Some(20),
+                        buff_id: Some(31340003),
+                        from_uid: Some(10),
+                        ..Default::default()
+                    }],
+                    ..Default::default()
+                },
+                FightEntityInfo {
+                    uid: Some(11),
+                    current_hp: Some(100),
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        }),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn an_empty_gauge_still_grants_the_team_buff_at_zero() {
+    crate::test_support::init_config();
+    // Officially the team buff 31340007 comes every round start with param 0 while no 余辉 has
+    // been gathered, and the empty gauge sends no change (capture of 2026-12-13).
+    let mut managers = BattleManagers::seeded(&lorenz_fight());
+    lorenz_team(&mut managers);
+
+    let opening = round_start_attribute_rule_ops_for_team(
+        &managers,
+        crate::engine::skill::effect::catalog::global(),
+        1,
+    );
+    let granted = |ops: &[RuleOp]| {
+        ops.iter()
+            .filter_map(|op| match op {
+                RuleOp::Command(BattleCommand::Buff(
+                    BuffCommand::GrantChild(grant) | BuffCommand::RenewTimedChild(grant),
+                )) => Some((
+                    grant.target_uid,
+                    grant.buff_id,
+                    grant.act_info.as_ref().map(|info| info[0].param.clone()),
+                )),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        granted(&opening),
+        vec![
+            (10, 31340007, Some(vec![0])),
+            (11, 31340007, Some(vec![0])),
+        ]
+    );
+    assert!(
+        !opening
+            .iter()
+            .any(|op| matches!(op, RuleOp::Command(BattleCommand::Gauge(_))))
+    );
+
+    let transition = round_transition_attribute_rule_ops_for_team(&managers, 1);
+    assert_eq!(granted(&transition).len(), 2);
+    assert!(
+        !transition
+            .iter()
+            .any(|op| matches!(op, RuleOp::Command(BattleCommand::Gauge(_))))
+    );
+}
+
+#[test]
+fn a_tag_only_team_halves_its_gauge_like_any_other() {
+    crate::test_support::init_config();
+    // Round 2 of the capture: 7.5 余辉 gathered, the team buff carries 3 and the gauge spends 4.
+    let mut managers = BattleManagers::seeded(&lorenz_fight());
+    lorenz_team(&mut managers);
+    let origin = buff_act::feature_command_origin(
+        &managers
+            .buff
+            .active_features(&managers.hp)
+            .into_iter()
+            .find(|feature| buff_act::is_kind(feature, BuffActKind::HeatScaleTag))
+            .unwrap(),
+    )
+    .unwrap();
+    managers
+        .execute_gauge(
+            GaugeCommand::new(origin, key(1), GaugeOperation::ChangeValue { delta: 7 })
+                .with_raw_delta(7_500),
+        )
+        .unwrap();
+
+    let ops = round_transition_attribute_rule_ops_for_team(&managers, 1);
+    assert!(ops.iter().any(|op| matches!(
+        op,
+        RuleOp::Command(BattleCommand::Buff(BuffCommand::GrantChild(grant)))
+            if grant.buff_id == 31340007
+                && grant.act_info.as_ref().is_some_and(|info| info[0].param == [3])
+    )));
+    assert!(ops.iter().any(|op| matches!(
+        op,
+        RuleOp::Command(BattleCommand::Gauge(GaugeCommand {
+            operation: GaugeOperation::ChangeValue { delta: -4 },
+            ..
+        }))
+    )));
+}
+
 #[test]
 fn round_start_bonus_snapshots_remaining_pool_then_depletes_half() {
     crate::test_support::init_config();
@@ -268,7 +403,7 @@ fn activation_counter_floors_raw_progress_and_crystals_keep_separate_owners() {
     let features = vec![tag, card, halo, use_skill, decrement];
     let mut managers = BattleManagers::default();
     let mut runtime = LingeringGlowRuntime::default();
-    let enable = enable_rule_ops(&managers.gauge, &features, &catalog)
+    let enable = enable_rule_ops(&managers.gauge, &features, &catalog, None)
         .pop()
         .unwrap();
     let RuleOp::Command(BattleCommand::Gauge(command)) = enable.output else {
@@ -539,7 +674,7 @@ fn bloodtithe_and_lingering_glow_cannot_both_enable_for_one_team() {
     let pool = crate::engine::skill::target::TargetPool::from_fight(&fight);
 
     let mut glow_first = BattleManagers::seeded(&fight);
-    let enable = enable_rule_ops(&glow_first.gauge, &glow_features, &catalog)
+    let enable = enable_rule_ops(&glow_first.gauge, &glow_features, &catalog, None)
         .pop()
         .unwrap();
     let RuleOp::Command(BattleCommand::Gauge(command)) = enable.output else {
@@ -555,7 +690,7 @@ fn bloodtithe_and_lingering_glow_cannot_both_enable_for_one_team() {
         panic!("gauge command");
     };
     blood_first.execute_gauge(command).unwrap();
-    assert!(enable_rule_ops(&blood_first.gauge, &glow_features, &catalog).is_empty());
+    assert!(enable_rule_ops(&blood_first.gauge, &glow_features, &catalog, None).is_empty());
 }
 
 fn feature(

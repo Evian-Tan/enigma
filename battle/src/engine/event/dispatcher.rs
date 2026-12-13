@@ -733,6 +733,16 @@ fn retain_observing_subscribers(
     }
     if let BattleEvent::EntityDied(death) = event {
         subscribers.skills.retain(|subscriber| {
+            // An observer the same blow has already killed does not react to another death:
+            // officially none of three enemies felled by one AoE answers the others' deaths
+            // (capture of 2026-12-13, 梁月's destiny ultimate). The fallen's own death skills
+            // and side-level observers still run.
+            if subscriber.owner_uid != death.target_uid
+                && pool.entity(subscriber.owner_uid).is_some()
+                && managers.hp.current(subscriber.owner_uid) <= 0
+            {
+                return false;
+            }
             let Some(definition) = crate::engine::skill::condition::registry::find_key(
                 subscriber.key.definition.opcode,
                 subscriber.key.definition.type_name,

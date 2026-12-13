@@ -314,11 +314,14 @@ impl CardManager {
         owner_uid: i64,
         team_type: i32,
         defeated: &[i64],
+        compose: bool,
     ) -> Option<Vec<i64>> {
         if !Side::Attacker.is(team_type) {
             return self.remove_ai_owner_cards(owner_uid, defeated);
         }
-        if !self.cleaned_owners.insert(owner_uid) {
+        // A hero is cleaned once, unless cards reached it after its death
+        // (冷周六's ultimate-round 嘶嘶！ are dealt to her even when she fell).
+        if !self.cleaned_owners.insert(owner_uid) && !self.holds_hand_cards(owner_uid) {
             return None;
         }
         let removed = self.deck.remove_owner_cards(owner_uid);
@@ -327,11 +330,23 @@ impl CardManager {
             self.deck_capacity = self.deck_capacity.saturating_sub(removed.total).max(0);
         }
         self.team_cards.retain(|card| card.uid != Some(owner_uid));
-        Some(Vec::new())
+        // The gap the dead hero's cards leave closes at once, so neighbours
+        // that now match compose right away, as on the official server (a
+        // fallen hero's removal leaves that to the hand settlement after it).
+        Some(if compose {
+            self.deck.compose_adjacent(&self.rank_up)
+        } else {
+            Vec::new()
+        })
     }
 
     pub(crate) fn hand_mut(&mut self) -> &mut [CardInfo] {
         self.deck.hand_mut()
+    }
+
+    /// Whether `owner_uid` has a card in hand.
+    pub(crate) fn holds_hand_cards(&self, owner_uid: i64) -> bool {
+        self.hand().iter().any(|card| card.uid == Some(owner_uid))
     }
 
     pub(crate) fn resync_hand(&mut self, hand: Vec<CardInfo>) {
@@ -691,6 +706,21 @@ impl CardManager {
         let Some(owner_uid) = entity.uid else { return };
         self.register_skill_group(owner_uid, &entity.skill_group1);
         self.register_skill_group(owner_uid, &entity.skill_group2);
+    }
+
+    /// Lets a generated card compose: links `skill_id` to the following skill
+    /// ids as long as each one is the next skillRank.
+    pub(crate) fn register_generated_rank_chain(&mut self, owner_uid: i64, skill_id: i32) {
+        let Some(catalog) = self.deck.catalog() else {
+            return;
+        };
+        let mut current = skill_id;
+        let mut rank = catalog.skill_rank(current);
+        while (1..3).contains(&rank) && catalog.skill_rank(current + 1) == rank + 1 {
+            self.rank_up.entry((owner_uid, current)).or_insert(current + 1);
+            current += 1;
+            rank += 1;
+        }
     }
 
     fn register_skill_group(&mut self, owner_uid: i64, skills: &[i32]) {

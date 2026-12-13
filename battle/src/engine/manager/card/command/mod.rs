@@ -59,6 +59,10 @@ pub struct CardAddGenerated {
     pub skill_id: i32,
     pub hero_id: Option<i32>,
     pub team_type: i32,
+    /// The card composes like a skill group although it is in none: its next
+    /// rank is the next skill id with the next skillRank (冷周六's 嘶嘶！
+    /// 31160101 → 31160102 → 31160103).
+    pub rank_chain: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -538,6 +542,10 @@ pub enum CardCommand {
     RecordAiCast(CardRecordAiCast),
     SetTeamCards(CardSetTeamCards),
     RemoveOwner(CardRemoveOwner),
+    /// Removes a fallen hero's cards and leaves the gap for the hand settlement
+    /// queued right after it, which composes and pays the composition moxie in
+    /// the step where the hero fell, as officially.
+    RemoveFallenOwner(CardRemoveOwner),
     RemoveDefeatedAiOwner {
         owner: CardRemoveOwner,
         defeated: Arc<[i64]>,
@@ -548,6 +556,11 @@ pub enum CardCommand {
     InvalidatePlayed(CardInvalidatePlayed),
     ComposeAdjacent {
         origin: CommandOrigin,
+    },
+    /// Composes adjacent cards except those of the fallen owners.
+    ComposeAdjacentAmongLiving {
+        origin: CommandOrigin,
+        fallen: Vec<i64>,
     },
     ComposeOpeningPair {
         origin: CommandOrigin,

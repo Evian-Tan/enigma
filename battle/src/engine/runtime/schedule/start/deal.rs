@@ -229,10 +229,12 @@ pub fn run_finished_round_transition(
     round: i32,
 ) -> (DrainResult, DrainResult) {
     let mut fight_steps = DrainResult::default();
+    // Officially a version 5/6 battle that is won or lost ends without a round change as well
+    // (captures of 2026-12-12/13: 岔路口 ×12, 3240117 ×2, 100104).
     let advance = match (managers.fight_version(), outcome) {
-        (FightVersion::V6, _) => Some(0),
+        (FightVersion::V6, BattleOutcome::OutOfRounds) => Some(0),
         (FightVersion::V7, BattleOutcome::OutOfRounds) => Some(round),
-        (FightVersion::V7, _) => None,
+        (_, _) => None,
     };
     if let Some(round) = advance {
         push_cue(&mut fight_steps.frames, RoundCue::ChangeRound { round });

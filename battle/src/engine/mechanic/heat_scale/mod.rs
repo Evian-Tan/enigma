@@ -317,7 +317,7 @@ impl HeatScale {
         features: &[ActiveBuffFeature],
         catalog: &SkillEffectCatalog,
     ) -> Vec<HeatScaleCreate> {
-        creation_specs(features, catalog)
+        creation_specs(features, catalog, None)
             .into_iter()
             .filter(|create| self.create(*create))
             .collect()
@@ -464,25 +464,37 @@ pub fn decr_counter_infos(
         .collect()
 }
 
+/// `default_max` is the gauge's configured capacity (fight_jgz_const 1). 洛伦兹蝴蝶 brings the
+/// gauge's tag (31340003) without 贝丽尔's cards, and officially her team still gets a 750-point
+/// gauge from the start of the battle (capture of 2026-12-13). A team that has 贝丽尔's cards keeps
+/// taking the capacity from them, and loses the gauge with them.
 pub fn creation_specs(
     features: &[ActiveBuffFeature],
     catalog: &SkillEffectCatalog,
+    default_max: Option<i32>,
 ) -> Vec<HeatScaleCreate> {
     let mut by_team = HashMap::<i32, HeatScaleCreate>::new();
     for tag in features {
         if tag.team_type == 0 || !tag.owner_alive || !is_kind(tag, BuffActKind::HeatScaleTag) {
             continue;
         }
-        let Some((amount, raw_amount)) = features
-            .iter()
-            .filter(|feature| {
-                feature.team_type == tag.team_type
-                    && feature.owner_alive
-                    && is_kind(feature, BuffActKind::CardNotCalSize)
+        let team_cards = || {
+            features.iter().filter(|feature| {
+                feature.team_type == tag.team_type && is_kind(feature, BuffActKind::CardNotCalSize)
             })
+        };
+        let linked = team_cards()
+            .filter(|feature| feature.owner_alive)
             .filter_map(|feature| linked_heat_scale_amount(feature, catalog))
-            .max_by_key(|(amount, _)| *amount)
-        else {
+            .max_by_key(|(amount, _)| *amount);
+        let without_linked_cards = || {
+            team_cards().all(|feature| linked_heat_scale_amount(feature, catalog).is_none())
+        };
+        let Some((amount, raw_amount)) = linked.or_else(|| {
+            default_max
+                .filter(|_| without_linked_cards())
+                .map(|max| (max, max.saturating_mul(1000)))
+        }) else {
             continue;
         };
         let create = HeatScaleCreate {

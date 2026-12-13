@@ -6,6 +6,7 @@ use crate::engine::{
     },
     skill::{
         action::{SkillInvocation, SkillRequest},
+        condition::extra::ExtraSkillKind,
         rule::output::{BattleCommand, RuleOp},
         subscriber::BuffActSubscriber,
     },
@@ -76,6 +77,13 @@ pub fn rule_ops(
     } else {
         format_state(subscriber.key.definition.opcode, remaining)
     };
+    // 八灵震慴 is an extra action: in the official capture of 2026-12-12 纸信圈儿's force field
+    // spends 2 灵光 on it, the psychube 434211 counts it and it sets off 除厄 on 梁月.
+    let mut eight_spirits = SkillInvocation::from(SkillRequest {
+        source_uid: subscriber.owner_uid,
+        skill_id,
+    });
+    eight_spirits.extra_skill_kind = Some(ExtraSkillKind::ExtraAction);
 
     ops.extend([
         RuleOp::Command(BattleCommand::Buff(BuffCommand::SetStateSnapshot(
@@ -101,10 +109,7 @@ pub fn rule_ops(
                 decimal_half(peace_twice)
             )),
         },
-        RuleOp::Skill(SkillInvocation::from(SkillRequest {
-            source_uid: subscriber.owner_uid,
-            skill_id,
-        })),
+        RuleOp::Skill(eight_spirits),
     ]);
     Some(ops)
 }

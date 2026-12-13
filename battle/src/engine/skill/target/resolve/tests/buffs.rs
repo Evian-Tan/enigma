@@ -383,6 +383,69 @@ fn target_244_selects_the_enemy_with_most_queued_attack_incantations() {
 }
 
 #[test]
+fn target_244_counts_only_cards_tagged_as_attacks() {
+    init_config();
+    // 岔路口 (official captures of 2026-12-13): -3 queues a buff-tagged and a debuff-tagged card
+    // that both deal damage, -2 a buff-tagged one, -1 nothing. 白袍焦点 lands on -1.
+    let fight = Fight {
+        attacker: Some(FightTeam {
+            entitys: vec![entity_at(10, 1)],
+            ..Default::default()
+        }),
+        defender: Some(FightTeam {
+            entitys: vec![entity_at(-1, 1), entity_at(-2, 2), entity_at(-3, 3)],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let pool = TargetPool::from_fight(&fight);
+    let resolve = |cards| {
+        let mut managers = BattleManagers::seeded(&fight);
+        managers
+            .execute_card(crate::engine::manager::card::CardCommand::SetAiQueue(
+                crate::engine::manager::card::CardSetAiQueue {
+                    origin: crate::engine::skill::rule::CommandOrigin {
+                        domain: crate::engine::skill::rule::RuleDomain::Lifecycle,
+                        key: crate::engine::skill::rule::DefinitionKey::new(0, "TestAiQueue"),
+                    },
+                    cards,
+                },
+            ))
+            .unwrap();
+        TargetResolver::resolve(
+            &TargetRequest {
+                code: 244,
+                raw: Vec::new(),
+            },
+            31230101,
+            10,
+            &pool,
+            &mut RoundDeterminism::default(),
+            Some(&managers),
+            TargetContext::default(),
+        )
+    };
+
+    assert_eq!(
+        resolve(vec![
+            queued_card(-3, 104321011),
+            queued_card(-3, 104321021),
+            queued_card(-2, 104320921),
+        ]),
+        vec![-1]
+    );
+    // A mental-damage card counts: -2 wins over two debuff-tagged cards on -3.
+    assert_eq!(
+        resolve(vec![
+            queued_card(-3, 104321021),
+            queued_card(-3, 104321021),
+            queued_card(-2, 103374111),
+        ]),
+        vec![-2]
+    );
+}
+
+#[test]
 fn marked_ally_target_matches_the_exact_buff_id_on_its_own_side() {
     init_config();
     let mark = |uid, position| enemy_with_buff(uid, position, 80, buff(30920104, 30920104));

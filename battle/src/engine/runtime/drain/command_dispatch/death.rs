@@ -204,7 +204,7 @@ pub(super) fn settle(
     let cleanup_parent_path = settlement_action_scope
         .map(Vec::as_slice)
         .unwrap_or(event_scope.as_slice());
-    after_publish.extend(cleanup_deaths.into_iter().filter_map(|death| {
+    after_publish.extend(cleanup_deaths.into_iter().flat_map(|death| {
         queued_defeated_owner_card_cleanup(
             pool,
             managers,

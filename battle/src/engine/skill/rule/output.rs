@@ -174,6 +174,9 @@ pub enum RuleOp {
     SkillLifecycle(SkillLifecycle),
     ActionHandSettlement {
         origin: crate::engine::skill::rule::CommandOrigin,
+        /// Set for the settlement after a fallen hero's cards leave: cards of
+        /// heroes already down stay apart (officially a wipe composes nothing).
+        skip_fallen: bool,
     },
     ImmediateReservePromotion,
     CompleteCombatantSummons(Vec<i64>),

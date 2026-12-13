@@ -27,9 +27,13 @@ pub fn setup_rule_ops(
     let features = managers.buff.active_features(&managers.hp);
     match stage {
         SetupStage::BattleStart => {
-            if heat_scale::creation_specs(&features, catalog)
-                .into_iter()
-                .any(|create| create.team == feature.team_type)
+            if heat_scale::creation_specs(
+                &features,
+                catalog,
+                managers.catalog().lingering_glow_max(),
+            )
+            .into_iter()
+            .any(|create| create.team == feature.team_type)
             {
                 return Some(Vec::new());
             }

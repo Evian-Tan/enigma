@@ -320,6 +320,15 @@ pub(super) fn highest_hp(
         .unwrap_or_default()
 }
 
+/// An "attack-type spell" for 侍奉光明 is a card tagged reality or mental damage. Officially a
+/// card tagged debuff or buff does not count even when it deals damage (captures of 2026-12-12/13:
+/// 16 casts; with only debuff-tagged cards queued the first enemy is chosen).
+fn queued_attack_type(managers: &BattleManagers, skill_id: i32) -> bool {
+    use crate::engine::skill::effect::catalog::SkillEffectTag;
+    let tag = managers.catalog().skill_effect_tag(skill_id);
+    tag == SkillEffectTag::RealityDamage as i32 || tag == SkillEffectTag::MentalDamage as i32
+}
+
 pub(super) fn enemy_with_most_queued_attacks(
     entities: &[TargetEntity],
     managers: Option<&BattleManagers>,
@@ -327,16 +336,19 @@ pub(super) fn enemy_with_most_queued_attacks(
     entities
         .iter()
         .min_by_key(|entity| {
-            let count = managers
-                .into_iter()
-                .flat_map(|managers| managers.card.ai_queue())
-                .filter(|card| {
-                    card.uid == Some(entity.uid)
-                        && card.skill_id.is_some_and(
-                            crate::engine::skill::effect::catalog::configured_is_attack,
-                        )
-                })
-                .count();
+            let count = managers.map_or(0, |managers| {
+                managers
+                    .card
+                    .ai_queue()
+                    .iter()
+                    .filter(|card| {
+                        card.uid == Some(entity.uid)
+                            && card
+                                .skill_id
+                                .is_some_and(|skill_id| queued_attack_type(managers, skill_id))
+                    })
+                    .count()
+            });
             (std::cmp::Reverse(count), entity.position, entity.uid)
         })
         .map(|entity| vec![entity.uid])

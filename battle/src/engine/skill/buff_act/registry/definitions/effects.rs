@@ -90,6 +90,21 @@ buff_act_definitions! {
         source: Owner, scoped_runtime: buff_act::create_temp_card::rule_ops,
         supports: buff_act::create_temp_card::supports, references: references_for_feature,
         wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(724, "CreateTempCard"), &[EffectType::None as i32]));
+    (947, "AddSelfSkill3Card") => AddSelfSkill3Card, source: Owner,
+        runtime: |context| buff_act::cold_saturday::add_self_skill3_card_ops(context.managers, context.subscriber, context.event),
+        supports: buff_act::cold_saturday::supports_add_self_skill3_card,
+        wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(947, "AddSelfSkill3Card"), &[EffectType::None as i32]));
+    (948, "ColdSaturdayHurt") => ColdSaturdayHurt, events: [EventKind::EntityDied], source: Applier,
+        scoped_runtime: |context| buff_act::cold_saturday::cold_saturday_hurt_scoped_ops(context.managers, context.pool, context.determinism, context.subscriber, context.event),
+        supports: buff_act::cold_saturday::supports_cold_saturday_hurt,
+        wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(948, "ColdSaturdayHurt"), &[EffectType::None as i32]));
+    (949, "ColdSaturdayPro") => ColdSaturdayPro, effect_time_subscription: false,
+        supports: buff_act::cold_saturday::supports_cold_saturday_pro, state_consumer: true,
+        wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(949, "ColdSaturdayPro"), &[EffectType::None as i32]));
+    (950, "ConsumeBuffAddSelfSkill3Card") => ConsumeBuffAddSelfSkill3Card, source: Owner,
+        runtime: |context| buff_act::cold_saturday::consume_buff_add_self_skill3_card_ops(context.managers, context.subscriber, context.event),
+        supports: buff_act::cold_saturday::supports_consume_buff_add_self_skill3_card,
+        wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(950, "ConsumeBuffAddSelfSkill3Card"), &[EffectType::None as i32]));
     (755, "AddCardByNoCard") => AddCardByNoCard,
         source: Owner, scoped_runtime: buff_act::add_card_by_no_card::rule_ops,
         supports: buff_act::add_card_by_no_card::supports, references: references_for_feature,
@@ -133,6 +148,9 @@ buff_act_definitions! {
             .without_initial_state_marker());
     (401, "Dizzy") => Dizzy, effect_time_subscription: false,
         supports: |args| args.is_empty(), state_consumer: true, card_block: Every, wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(401, "Dizzy"), &[EffectType::Dizzy as i32]));
+    // 天使娜娜's 魅惑: the holder cannot act (its attack transfer is the buff's 835 feature).
+    (842, "Charm") => Charm, effect_time_subscription: false,
+        supports: |args| args.is_empty(), state_consumer: true, card_block: Every, wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(842, "Charm"), &[EffectType::Charm as i32]));
     (706, "PassiveSkillInvalid") => PassiveSkillInvalid, effect_time_subscription: false,
         supports: |args| args.is_empty(), state_consumer: true, blocks_passive_rules: true, wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(706, "PassiveSkillInvalid"), &[EffectType::Passiveskillinvalid as i32]));
     (402, "Petrified") => Petrified, event: EventKind::TargetAttacked, frame: CausingFrame,

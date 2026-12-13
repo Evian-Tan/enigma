@@ -71,7 +71,9 @@ impl BehaviorHandler for EndHandler {
         let Some(bound_uid) = context.managers.contract.bound_uid(context.source_uid) else {
             return Some(Vec::new());
         };
-        if death.target_uid != bound_uid {
+        // The contract ends when either party dies: the official server clears
+        // both 【缔约】 buffs when 天使娜娜 herself falls as well.
+        if death.target_uid != bound_uid && death.target_uid != context.source_uid {
             return Some(Vec::new());
         }
         let origin = super::command_origin(behavior)?;

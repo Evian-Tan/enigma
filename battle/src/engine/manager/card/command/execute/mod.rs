@@ -96,9 +96,12 @@ pub(in crate::engine::manager::card) fn execute(
         CardCommand::SetAiQueue(set) => ai::set_ai_queue(manager, set),
         CardCommand::RecordAiCast(record) => ai::record_ai_cast(manager, record),
         CardCommand::SetTeamCards(set) => ai::set_team_cards(manager, set),
-        CardCommand::RemoveOwner(remove) => hand::remove_owner(manager, remove, &[])?,
+        CardCommand::RemoveOwner(remove) => hand::remove_owner(manager, remove, &[], true)?,
+        CardCommand::RemoveFallenOwner(remove) => {
+            hand::remove_owner(manager, remove, &[], false)?
+        }
         CardCommand::RemoveDefeatedAiOwner { owner, defeated } => {
-            hand::remove_owner(manager, owner, &defeated)?
+            hand::remove_owner(manager, owner, &defeated, true)?
         }
         CardCommand::InvalidateAiOwner(invalidate) => ai::invalidate_ai_owner(manager, invalidate)?,
         CardCommand::ReplaceOwnerSkills(replace) => {
@@ -109,6 +112,9 @@ pub(in crate::engine::manager::card) fn execute(
         }
         CardCommand::InvalidatePlayed(invalid) => queue::invalidate_played(manager, invalid)?,
         CardCommand::ComposeAdjacent { origin } => hand::compose_adjacent(manager, origin),
+        CardCommand::ComposeAdjacentAmongLiving { origin, fallen } => {
+            hand::compose_adjacent_among_living(manager, origin, &fallen)
+        }
         CardCommand::ComposeOpeningPair { origin } => hand::compose_opening_pair(manager, origin),
         CardCommand::AllocateEnergy(allocation) => energy::allocate_energy(manager, allocation)?,
         CardCommand::ChangeBasicEnergy(change) => energy::change_basic_energy(manager, change)?,

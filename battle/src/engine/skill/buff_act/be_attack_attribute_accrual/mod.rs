@@ -31,9 +31,10 @@ pub fn rule_ops(context: &mut RuntimeContext<'_>) -> Option<Vec<BuffActRuleOp>> 
     if !supports(&subscriber.args) {
         return None;
     }
+    // A landed hit counts even for 0 damage: officially 灰调蓝's finishers under
+    // 【仰望】 deal 0 and still lower the welded enemy's Mental DEF.
     if hit.target_uid != subscriber.owner_uid
         || !subscriber.owner_alive
-        || hit.resolved_damage <= 0
         || hit.typed_attack != Some(DamageKind::Mental)
     {
         return Some(Vec::new());

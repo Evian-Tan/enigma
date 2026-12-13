@@ -1,5 +1,8 @@
 use super::*;
-use crate::engine::skill::{action::ActionPayment, rule::output::BattleCommand};
+use crate::engine::{
+    manager::ex_point::ExPointCommand,
+    skill::{action::ActionPayment, rule::output::BattleCommand},
+};
 
 pub(super) fn settle(
     invocation: &SkillInvocation,
@@ -20,8 +23,26 @@ pub(super) fn settle(
         let RuleOp::SkillLifecycle(lifecycle) = completed.op else {
             unreachable!("a completed phase emits a skill lifecycle")
         };
-        completed.op = RuleOp::BeginSkillAction { lifecycle, cost };
+        if !matches!(cost, ExPointCommand::Spend(_)) {
+            completed.op = RuleOp::BeginSkillAction { lifecycle, cost };
+            ops.push(completed);
+            return ops;
+        }
+        // Officially the cast's own immediate reactions settle before the moxie
+        // is spent: 冷周六's 31160143 +1 at full moxie is lost to the cap, then
+        // the ultimate pays 5. So the action starts first and pays after them.
+        let pay = SkillEmissionOp {
+            op: RuleOp::PaySkillAction {
+                action: invocation.plan,
+                cost,
+            },
+            owner: completed.owner,
+            consequence: completed.consequence,
+            frame_owner: completed.frame_owner.clone(),
+        };
+        completed.op = RuleOp::PaidSkillStarted(lifecycle);
         ops.push(completed);
+        ops.push(pay);
         return ops;
     }
     ops.extend(

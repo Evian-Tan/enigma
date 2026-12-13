@@ -72,6 +72,7 @@ pub fn rule_ops(
                 skill_id,
                 hero_id: Some(hero_id),
                 team_type: subscriber.team_type,
+                rank_chain: false,
             })
         } else {
             CardCommand::AddTemporary(CardAddTemporary {

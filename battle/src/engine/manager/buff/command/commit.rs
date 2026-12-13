@@ -432,10 +432,15 @@ impl BuffManager {
             .map(|(owner_uid, action)| self.commit_consume_action(owner_uid, action))
             .unwrap_or_default();
         let mut planned_removed = plan
-            .excluded_uids
+            .moved_from
             .iter()
-            .flat_map(|uid| self.delete(plan.route.target_uid, *uid))
+            .flat_map(|&(owner_uid, uid)| self.delete(owner_uid, uid))
             .collect::<Vec<_>>();
+        planned_removed.extend(
+            plan.excluded_uids
+                .iter()
+                .flat_map(|uid| self.delete(plan.route.target_uid, *uid)),
+        );
         planned_removed.extend(
             plan.replacement_uids
                 .iter()

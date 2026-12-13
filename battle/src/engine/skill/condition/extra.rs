@@ -67,6 +67,27 @@ pub fn active_action_kinds(_: i32, _: &str, args: &[String]) -> Option<ParsedCon
     })
 }
 
+/// The extra kinds listed one per argument or comma-separated (灰调蓝's
+/// 31350191 writes `626208#1#2#3`): extra action, follow-up and counter.
+pub fn active_action_kind_list(_: i32, _: &str, args: &[String]) -> Option<ParsedConditionKind> {
+    let mut kinds = Vec::new();
+    for arg in args {
+        for value in arg.split(',') {
+            let kind = value.trim().parse::<i32>().ok()?;
+            if !(1..=3).contains(&kind) {
+                return None;
+            }
+            if !kinds.contains(&kind) {
+                kinds.push(kind);
+            }
+        }
+    }
+    (!kinds.is_empty()).then_some(ParsedConditionKind::ExtraAction {
+        mode: ExtraActionConditionMode::ActiveAction,
+        kinds,
+    })
+}
+
 pub fn skill_extra_type(_: i32, _: &str, args: &[String]) -> Option<ParsedConditionKind> {
     let [raw] = args else {
         return None;
@@ -121,5 +142,22 @@ mod tests {
             skill_kind_from_is_extra(5),
             Some(ExtraSkillKind::Reinforced)
         );
+    }
+
+    #[test]
+    fn listed_extra_kinds_accept_one_per_argument_or_a_comma_list() {
+        let kinds = |args: &[&str]| match super::active_action_kind_list(
+            626208,
+            "ActionSkillExtraType",
+            &args.iter().map(|arg| arg.to_string()).collect::<Vec<_>>(),
+        ) {
+            Some(super::ParsedConditionKind::ExtraAction { kinds, .. }) => Some(kinds),
+            _ => None,
+        };
+        assert_eq!(kinds(&["1", "2", "3"]), Some(vec![1, 2, 3]));
+        assert_eq!(kinds(&["1,2"]), Some(vec![1, 2]));
+        assert_eq!(kinds(&["3"]), Some(vec![3]));
+        assert_eq!(kinds(&[]), None);
+        assert_eq!(kinds(&["4"]), None);
     }
 }

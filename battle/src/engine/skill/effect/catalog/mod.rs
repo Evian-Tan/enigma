@@ -800,7 +800,7 @@ mod build;
 mod parse;
 
 pub use parse::{
-    configured_big_skill_point, configured_extra_kind, configured_is_attack,
+    configured_big_skill_point, configured_extra_kind,
     configured_is_big_skill, global,
 };
 #[cfg(test)]

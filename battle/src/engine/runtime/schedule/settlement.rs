@@ -329,6 +329,26 @@ pub fn run_after_ai_round_end(
     Ok(result)
 }
 
+/// The attackers all fell during the AI turn. Officially the fight then ends
+/// without the defenders' round-end settlement (no burn or 石棉鳞片 ticks on the
+/// enemy) or the small round end: only the universal cards clear and the
+/// round-end lifetimes settle (an electric field leaves with its creator).
+pub fn run_after_ai_wipe(
+    managers: &mut BattleManagers,
+    pool: &TargetPool,
+    catalog: &SkillEffectCatalog,
+    determinism: &mut RoundDeterminism,
+    context: TargetContext,
+) -> Result<DrainResult, DrainError> {
+    let mut result = DrainResult::default();
+    push_cue(&mut result.frames, RoundCue::ClearUniversalCard);
+    append(
+        &mut result,
+        run_round_end_final_settlement(managers, pool, catalog, determinism, context, Vec::new())?,
+    );
+    Ok(result)
+}
+
 pub(super) fn defender_round_owner_uids(pool: &TargetPool, managers: &BattleManagers) -> Vec<i64> {
     let mut owners = pool
         .defender_main
@@ -424,6 +444,28 @@ fn run_round_end_transition(
             context,
         )?,
     );
+    // Cards that reached a fallen hero after its death (冷周六's ultimate-round
+    // 嘶嘶！) leave before the universal cards clear, as officially.
+    let fallen = pool
+        .attacker_all
+        .iter()
+        .filter(|entity| managers.hp.current(entity.uid) <= 0)
+        .filter(|entity| managers.card.holds_hand_cards(entity.uid))
+        .map(|entity| entity.uid)
+        .collect::<Vec<_>>();
+    if !fallen.is_empty() {
+        append(
+            &mut result,
+            super::refill::run_entity_card_cleanup(
+                managers,
+                pool,
+                catalog,
+                determinism,
+                context,
+                fallen,
+            )?,
+        );
+    }
     push_cue(&mut result.frames, RoundCue::ClearUniversalCard);
     append(
         &mut result,
@@ -650,7 +692,11 @@ pub fn run_round_end_final_settlement(
     )?;
     let mut result = begin_round_phase(RoundPhase::RoundEndFinalSettlement);
     append_round_phase(&mut result, initial);
-    for command in managers.field.electric_round_end(managers.catalog()) {
+    // The pool no longer lists the fallen; the entity manager still knows them.
+    let electric_round_end = managers.field.electric_round_end(managers.catalog(), |uid| {
+        uid != 0 && managers.entity.model_id(uid).is_some() && managers.hp.current(uid) <= 0
+    });
+    for command in electric_round_end {
         append_round_phase(
             &mut result,
             drain::run_owned_command_group(

@@ -183,65 +183,78 @@ impl BattleRuntime {
                         owner.ex_skill_level.unwrap_or_default(),
                         bound.career?,
                     )?;
-                let owner_buff = self
-                    .managers
-                    .execute_buff(crate::engine::manager::buff::BuffCommand::Grant(
-                        crate::engine::manager::buff::BuffGrant {
-                            origin,
-                            source_uid: owner_uid,
-                            target_uid: owner_uid,
-                            buff_id: owner_buff_id,
-                            amount: None,
-                            occurrences: 1,
-                            child_uid_reservations: 0,
-                        },
-                    ))
-                    .ok()?;
-                let owner_selected = self
-                    .managers
-                    .contract
-                    .execute(
-                        crate::engine::manager::contract::ContractCommand::SelectOwner {
-                            owner_uid,
-                            bound_uid,
-                        },
+                let grant = |target_uid, buff_id| {
+                    crate::engine::skill::rule::output::RuleOp::Command(
+                        crate::engine::skill::rule::output::BattleCommand::Buff(
+                            crate::engine::manager::buff::BuffCommand::Grant(
+                                crate::engine::manager::buff::BuffGrant {
+                                    origin,
+                                    source_uid: owner_uid,
+                                    target_uid,
+                                    buff_id,
+                                    amount: None,
+                                    occurrences: 1,
+                                    child_uid_reservations: 0,
+                                },
+                            ),
+                        ),
                     )
-                    .ok()?;
-                let bound_buff = self
-                    .managers
-                    .execute_buff(crate::engine::manager::buff::BuffCommand::Grant(
-                        crate::engine::manager::buff::BuffGrant {
-                            origin,
-                            source_uid: owner_uid,
-                            target_uid: bound_uid,
-                            buff_id: bound_buff_id,
-                            amount: None,
-                            occurrences: 1,
-                            child_uid_reservations: 0,
-                        },
-                    ))
-                    .ok()?;
-                let bound_selected = self
-                    .managers
-                    .contract
-                    .execute(
-                        crate::engine::manager::contract::ContractCommand::SelectBound {
-                            owner_uid,
-                            bound_uid,
-                        },
+                };
+                let select = |command| {
+                    crate::engine::skill::rule::output::RuleOp::Command(
+                        crate::engine::skill::rule::output::BattleCommand::Contract(command),
                     )
-                    .ok()?;
-                project_changes(
-                    [
-                        change::BattleChange::Buff(Box::new(owner_buff)),
-                        change::BattleChange::Contract(owner_selected),
-                        change::BattleChange::Buff(Box::new(bound_buff)),
-                        change::BattleChange::Contract(bound_selected),
-                    ],
-                    wire,
+                };
+                let pool = crate::engine::skill::target::TargetPool::from_fight_with_catalog(
+                    self.catalog_data
+                        .expect("battle runtime was not constructed with a catalog"),
+                    &self.fight,
                 )
-                .inspect_err(|error| tracing::warn!(%error, "contract selection projection failed"))
-                .ok()?
+                .runtime_view(&self.managers);
+                // Through the drain, so the bound buff's 834 attribute exchange
+                // settles. The official reply attributes this step to the owner,
+                // then resyncs the hand and the deck count.
+                let mut result = drain::run_command_group_as(
+                    &mut self.managers,
+                    &pool,
+                    &self.catalog,
+                    &mut self.determinism,
+                    crate::engine::skill::target::TargetContext {
+                        battle_id: self.fight.battle_id.unwrap_or_default(),
+                        current_round: self.round_state.cur_round,
+                        ..Default::default()
+                    },
+                    record::FrameOwner::EventEffect {
+                        source_uid: owner_uid,
+                        target_uid: 0,
+                    },
+                    [
+                        grant(owner_uid, owner_buff_id),
+                        select(crate::engine::manager::contract::ContractCommand::SelectOwner {
+                            owner_uid,
+                            bound_uid,
+                        }),
+                        grant(bound_uid, bound_buff_id),
+                        select(crate::engine::manager::contract::ContractCommand::SelectBound {
+                            owner_uid,
+                            bound_uid,
+                        }),
+                    ],
+                )
+                .inspect_err(|error| tracing::warn!(?error, "contract selection failed"))
+                .ok()?;
+                result.frames.push(record::SemanticFrame {
+                    owner: record::FrameOwner::Command,
+                    trigger: record::FrameTrigger::Active,
+                    items: vec![record::FrameItem::Change(Box::new(
+                        change::BattleChange::CardStateSnapshot(
+                            self.managers.card.visible_state_snapshot(1),
+                        ),
+                    ))],
+                });
+                project_result(result, wire)
+                    .inspect_err(|error| tracing::warn!(%error, "contract selection projection failed"))
+                    .ok()?
             }
             ClothSkillType::SelectCrystal => self.select_crystal(&request)?,
             ClothSkillType::TwinsSelect => {

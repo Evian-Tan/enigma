@@ -530,6 +530,21 @@ impl BuffManager {
             .unwrap_or_default()
     }
 
+    /// The status one more layer of `buff_id` turns the target's stack into,
+    /// when it reaches the threshold (天使娜娜's third 【倾心】 → 【魅惑】).
+    pub(crate) fn due_stack_replacement(&self, target_uid: i64, buff_id: i32) -> Option<i32> {
+        let (threshold, replacement) =
+            BuffDefinition::configured(self.catalog().game_data(), buff_id)?.stack_transition()?;
+        let layers = self
+            .buffs
+            .iter()
+            .filter(|active| active.owner_uid == target_uid && active.buff.buff_id == Some(buff_id))
+            .map(|active| super::count_or_layer_from(&active.buff, active.definition.as_ref()))
+            .fold(0_i32, i32::saturating_add);
+        (replacement > 0 && threshold > 0 && layers.saturating_add(1) >= threshold)
+            .then_some(replacement)
+    }
+
     pub(super) fn immunity_blocker(
         &self,
         target_uid: i64,

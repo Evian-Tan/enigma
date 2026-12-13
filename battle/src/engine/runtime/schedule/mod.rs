@@ -406,7 +406,13 @@ pub fn run_ai_actions(
         )?,
     );
     for (index, choice) in choices.into_iter().enumerate() {
-        if crate::engine::round::outcome::battle_ended(fight, pool, managers) {
+        // When the enemies all fall during their own turn (艾吉奥's counter chain), officially
+        // each of their remaining cards still comes up as an invalid card that pays its owner's
+        // moxie (capture of 2026-12-13, 岔路口). A fallen player team ends the queue at once.
+        if crate::engine::round::outcome::battle_ended(fight, pool, managers)
+            && (crate::engine::round::outcome::attackers_defeated(pool, managers)
+                || !crate::engine::round::outcome::defenders_defeated(pool, managers))
+        {
             break;
         }
         let current_pool = pool.runtime_view(managers);

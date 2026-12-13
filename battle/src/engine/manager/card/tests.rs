@@ -953,13 +953,13 @@ fn removing_a_player_owner_clears_player_cards_without_touching_ai() {
     manager.set_ai_queue(vec![card(-1, 700)]);
     manager.add_temp_card_for(10, 800, None, 0, 1);
 
-    assert_eq!(manager.remove_owner_cards(10, 1, &[]), Some(Vec::new()));
+    assert_eq!(manager.remove_owner_cards(10, 1, &[], true), Some(Vec::new()));
     assert!(manager.hand().iter().all(|card| card.uid != Some(10)));
     assert!(manager.draw_pile().iter().all(|card| card.uid != Some(10)));
     assert!(manager.generated().iter().all(|card| card.uid != Some(10)));
     assert!(manager.team_cards().iter().all(|card| card.uid != Some(10)));
     assert_eq!(manager.ai_queue(), &[card(-1, 700)]);
-    assert_eq!(manager.remove_owner_cards(10, 1, &[]), None);
+    assert_eq!(manager.remove_owner_cards(10, 1, &[], true), None);
     assert_eq!(manager.deck_num(), 1);
     assert!(manager.deal_opening_cards(&[card(12, 401)], 1));
     assert_eq!(manager.recycle_draw_pile(), Some(2));

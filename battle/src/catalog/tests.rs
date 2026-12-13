@@ -119,6 +119,16 @@ fn normalizes_lingering_glow_attribute_buff() {
 }
 
 #[test]
+fn reads_the_lingering_glow_capacity() {
+    crate::test_support::init_config();
+
+    assert_eq!(
+        BattleCatalog::new(crate::test_support::game_data()).lingering_glow_max(),
+        Some(750)
+    );
+}
+
+#[test]
 fn normalizes_fight_version() {
     crate::test_support::init_config();
     let game_data = crate::test_support::game_data();
@@ -669,6 +679,19 @@ fn normalizes_monster_resistances() {
     );
     assert_eq!(catalog.monster_resistances(-1), None);
     assert_eq!(catalog.monster_resistances(900_016_101), None);
+}
+
+#[test]
+fn resistance_ids_follow_the_act_names_including_the_petrified_typo() {
+    crate::test_support::init_config();
+    let catalog = BattleCatalog::new(crate::test_support::game_data());
+
+    assert_eq!(catalog.resistance_id_for_act("Dizzy"), Some(401));
+    assert_eq!(catalog.resistance_id_for_act("Sleep"), Some(402));
+    // resistances_const writes "Pertrified#403".
+    assert_eq!(catalog.resistance_id_for_act("Petrified"), Some(403));
+    assert_eq!(catalog.resistance_id_for_act("Charm"), Some(411));
+    assert_eq!(catalog.resistance_id_for_act("Pertrified"), None);
 }
 
 #[test]

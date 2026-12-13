@@ -244,6 +244,8 @@ pub enum SkillTrigger {
     AssassinationReward,
     UltimateRepeat,
     RoundEndHeal,
+    /// A cast made by 除厄 (act 899); it never sets off 除厄 again.
+    ProtectTarget,
     Explicit(i32),
 }
 

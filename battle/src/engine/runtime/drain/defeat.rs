@@ -47,16 +47,17 @@ pub(super) fn complete_group(
         result,
         state,
     )?;
-    if managers.hp.is_current_death(death)
-        && let Some(cleanup) = queued_defeated_owner_card_cleanup(
+    if managers.hp.is_current_death(death) {
+        let cleanups = queued_defeated_owner_card_cleanup(
             pool,
             managers,
             transition,
             path,
             state.defender_card_cleanup_owner(),
-        )
-    {
-        queue.push_front(cleanup);
+        );
+        for cleanup in cleanups.into_iter().rev() {
+            queue.push_front(cleanup);
+        }
     }
     Ok(())
 }

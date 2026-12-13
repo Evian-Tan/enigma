@@ -264,14 +264,6 @@ pub(super) const fn requires_behavior(
     metadata
 }
 
-pub(super) const fn requires_event_driver(
-    mut metadata: ConditionMetadata,
-    event: EventKind,
-) -> ConditionMetadata {
-    metadata.required_event_driver = Some(event);
-    metadata
-}
-
 pub(super) const fn behavior_trigger(
     mut metadata: ConditionMetadata,
     behavior: DefinitionKey,

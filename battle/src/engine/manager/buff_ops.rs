@@ -24,31 +24,10 @@ impl BattleManagers {
             | BuffCommand::Accumulate(grant)
             | BuffCommand::GrantUsingChildUid(grant)
             | BuffCommand::GrantUsingNormalUid(grant) => {
-                let chance = self.buff.buff_resistance(grant.target_uid, grant.buff_id);
-                (chance > 0 && chance < 1000).then(|| buff::ResistRoll {
-                    target_uid: grant.target_uid,
-                    buff_id: grant.buff_id,
-                    resisted: determinism.roll_crit(
-                        grant.buff_id,
-                        grant.source_uid,
-                        grant.target_uid,
-                        chance,
-                    ),
-                })
+                self.resist_roll(grant, determinism)
             }
             BuffCommand::GrantSourceRelative(stateful) => {
-                let grant = &stateful.grant;
-                let chance = self.buff.buff_resistance(grant.target_uid, grant.buff_id);
-                (chance > 0 && chance < 1000).then(|| buff::ResistRoll {
-                    target_uid: grant.target_uid,
-                    buff_id: grant.buff_id,
-                    resisted: determinism.roll_crit(
-                        grant.buff_id,
-                        grant.source_uid,
-                        grant.target_uid,
-                        chance,
-                    ),
-                })
+                self.resist_roll(&stateful.grant, determinism)
             }
             _ => None,
         };
@@ -145,6 +124,32 @@ impl BattleManagers {
             plan.add_attr_snapshots(values);
         }
         Ok(plan)
+    }
+
+    /// Rolls the target's resistance to a granted status. A grant without one
+    /// that completes a stack turning into a resisted status (the third
+    /// 【倾心】 → 【魅惑】) rolls for that status, which the transition reads.
+    fn resist_roll(
+        &self,
+        grant: &buff::BuffGrant,
+        determinism: &mut crate::engine::runtime::determinism::RoundDeterminism,
+    ) -> Option<buff::ResistRoll> {
+        let own = self.buff.buff_resistance(grant.target_uid, grant.buff_id);
+        let (buff_id, chance) = match self
+            .buff
+            .due_stack_replacement(grant.target_uid, grant.buff_id)
+        {
+            Some(replacement) if own <= 0 => (
+                replacement,
+                self.buff.buff_resistance(grant.target_uid, replacement),
+            ),
+            _ => (grant.buff_id, own),
+        };
+        (chance > 0 && chance < 1000).then(|| buff::ResistRoll {
+            target_uid: grant.target_uid,
+            buff_id,
+            resisted: determinism.roll_crit(buff_id, grant.source_uid, grant.target_uid, chance),
+        })
     }
 
     pub(crate) fn commit_buff(&mut self, plan: BuffPlan) -> BuffChanges {

@@ -259,7 +259,10 @@ fn paid_action_damage_uses_committed_source_and_target_state() {
                 RuleOp::BeginSkillAction {
                     lifecycle: crate::engine::skill::action::SkillLifecycle::PhaseCompleted(action),
                     ..
-                } if action.phase == SkillPhase::Immediate
+                }
+                | RuleOp::PaidSkillStarted(
+                    crate::engine::skill::action::SkillLifecycle::PhaseCompleted(action),
+                ) if action.phase == SkillPhase::Immediate
             )
         }) {
             managers.buff.add_replacing_excluded_with_layer_specified(

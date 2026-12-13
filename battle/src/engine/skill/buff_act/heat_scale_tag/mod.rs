@@ -33,6 +33,7 @@ pub fn setup_rule_ops(
                 &managers.gauge,
                 &managers.buff.active_features(&managers.hp),
                 catalog,
+                managers.catalog().lingering_glow_max(),
             )
             .into_iter()
             .filter(|enable| enable.create.team == feature.team_type)

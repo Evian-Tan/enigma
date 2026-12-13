@@ -463,8 +463,10 @@ impl BehaviorHandler for Handler {
                         skill_id: *skill_id,
                     }
                     .into();
-                invocation.target =
-                    crate::engine::skill::action::SkillTarget::Explicit(context.target_uid);
+                // 梁月's destiny passive casts her ultimate as an extra action, aimed at the
+                // enemies (official capture of 2026-12-13: 纸信圈儿's force field spends 2 灵光
+                // and adds its per-风速 bonus; the step's target is an enemy, not 梁月).
+                invocation.extra_skill_kind = Some(ExtraSkillKind::ExtraAction);
                 let action = invocation.plan;
                 Some(vec![
                     RuleOp::Skill(invocation),

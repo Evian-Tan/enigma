@@ -90,16 +90,29 @@ pub(super) fn add_generated(
     if add.target_uid == 0 || add.skill_id <= 0 {
         return Err(CardCommandError::InvalidCommand);
     }
-    let card = manager.add_to_hand_for(
-        add.target_uid,
+    if add.rank_chain {
+        manager.register_generated_rank_chain(add.target_uid, add.skill_id);
+    }
+    let card = if add.rank_chain {
+        // The official 嘶嘶！ cards are Skill3 cards (card type 6), which also
+        // lets these ultimate-like cards compose, with every field written.
+        CardInfo {
+            uid: Some(add.target_uid),
+            hero_id: add.hero_id,
+            temp_card: Some(false),
+            card_type: Some(sonettobuf::card_info::CardType::Skill3 as i32),
+            ..crate::engine::manager::card::temp::temp_card(add.skill_id)
+        }
+    } else {
         CardInfo {
             uid: Some(add.target_uid),
             skill_id: Some(add.skill_id),
             hero_id: add.hero_id,
             temp_card: Some(false),
             ..Default::default()
-        },
-    );
+        }
+    };
+    let card = manager.add_to_hand_for(add.target_uid, card);
     let operation = Some(if owned {
         CardChange::OwnedAddHand {
             card: card.clone(),
@@ -244,12 +257,14 @@ pub(super) fn remove_owner(
     manager: &mut CardManager,
     remove: CardRemoveOwner,
     defeated: &[i64],
+    compose: bool,
 ) -> Result<CardChanges, CardCommandError> {
     let mut owner_removal = None;
     if remove.owner_uid == 0 || remove.team_type == 0 {
         return Err(CardCommandError::InvalidCommand);
     }
-    let owners = manager.remove_owner_cards(remove.owner_uid, remove.team_type, defeated);
+    let owners =
+        manager.remove_owner_cards(remove.owner_uid, remove.team_type, defeated, compose);
     if owners.is_some() {
         owner_removal = Some(CardOwnerRemoval {
             owner_uid: remove.owner_uid,
@@ -283,6 +298,20 @@ pub(super) fn replace_owner_skills(
 
 pub(super) fn compose_adjacent(manager: &mut CardManager, origin: CommandOrigin) -> CardChanges {
     let owners = manager.compose_adjacent();
+    CardChanges {
+        composed_owners: owners,
+        ..CardChanges::new(Some(origin), CardChangeKind::Composed)
+    }
+}
+
+pub(super) fn compose_adjacent_among_living(
+    manager: &mut CardManager,
+    origin: CommandOrigin,
+    fallen: &[i64],
+) -> CardChanges {
+    let owners = manager
+        .deck
+        .compose_adjacent_for(&manager.rank_up, |owner_uid| !fallen.contains(&owner_uid));
     CardChanges {
         composed_owners: owners,
         ..CardChanges::new(Some(origin), CardChangeKind::Composed)

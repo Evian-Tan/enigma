@@ -196,6 +196,22 @@ impl BattleCatalog {
             .is_some_and(|skill| skill.hero_id == model_id && self.skill_is_big(skill_id))
     }
 
+    /// A big skill the skill table leaves without a heroId but that sits in
+    /// the hero's skill id range, like 冷周六's 嘶嘶！ cards (31160101...).
+    /// The official server counts casting one as using an ultimate (her
+    /// psychube's "after an ultimate" buff fires on them), but they cost no
+    /// moxie, so only the ultimate conditions use this.
+    pub(crate) fn skill_is_unowned_ultimate_of_model(self, skill_id: i32, model_id: i32) -> bool {
+        model_id > 0
+            && skill_in_model_range(skill_id, model_id)
+            && self
+                .game_data
+                .skill
+                .get(skill_id)
+                .is_some_and(|skill| skill.hero_id == 0)
+            && self.skill_is_big(skill_id)
+    }
+
     pub(crate) fn trial_skill_groups(
         self,
         trial_id: i32,
@@ -334,4 +350,11 @@ fn cloth(
         .cloth_level
         .iter()
         .find(|cloth| cloth.id == cloth_id && cloth.level == 1)
+}
+
+/// Hero skill ids start with the hero id and add at least four digits
+/// (3116 → 31160101, 3123 → 312301311).
+fn skill_in_model_range(skill_id: i32, model_id: i32) -> bool {
+    let (skill, model) = (skill_id.to_string(), model_id.to_string());
+    skill.len() >= model.len() + 4 && skill.starts_with(&model)
 }

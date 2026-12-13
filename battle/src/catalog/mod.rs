@@ -412,6 +412,10 @@ pub(crate) fn damage_target_count_kind(game_data: &config::GameDB, code: i32) ->
     match target_count(game_data, code) {
         1 => 1,
         count if count > 1 => 2,
+        // Single-enemy target rules the target-number table leaves out; the
+        // official server counts their skills as single-target (告死鸟's
+        // 暴力缝合, logic target 245, stacks his psychube's 1-target bonus).
+        _ if matches!(code, 230 | 234 | 235 | 236 | 244 | 245 | 247) => 1,
         _ => 0,
     }
 }

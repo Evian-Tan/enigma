@@ -99,21 +99,27 @@ impl BattleManagers {
             command,
             ex_point::ExPointCommand::Reduce(_) | ex_point::ExPointCommand::Transfer(_)
         );
+        // 天使娜娜's 缔约 moves the bound ally's Moxie gains to her; a bound
+        // ally with another resource (艾吉奥's synchronization) keeps its own.
         let command = match command {
             ex_point::ExPointCommand::Change(mut change) if change.delta > 0 => {
-                if let Some(source_uid) = self.buff.buff_act_source_uid(
-                    change.target_uid,
-                    crate::engine::skill::buff_act::registry::BuffActKind::TransferAddExPoint,
-                ) {
+                if self.holds_common_ex_point(change.target_uid)
+                    && let Some(source_uid) = self.buff.buff_act_source_uid(
+                        change.target_uid,
+                        crate::engine::skill::buff_act::registry::BuffActKind::TransferAddExPoint,
+                    )
+                {
                     change.target_uid = source_uid;
                 }
                 ex_point::ExPointCommand::Change(change)
             }
             ex_point::ExPointCommand::Transfer(mut transfer) => {
-                if let Some(target_uid) = self.buff.buff_act_source_uid(
-                    transfer.to_uid,
-                    crate::engine::skill::buff_act::registry::BuffActKind::TransferAddExPoint,
-                ) {
+                if self.holds_common_ex_point(transfer.to_uid)
+                    && let Some(target_uid) = self.buff.buff_act_source_uid(
+                        transfer.to_uid,
+                        crate::engine::skill::buff_act::registry::BuffActKind::TransferAddExPoint,
+                    )
+                {
                     transfer.to_uid = target_uid;
                 }
                 ex_point::ExPointCommand::Transfer(transfer)

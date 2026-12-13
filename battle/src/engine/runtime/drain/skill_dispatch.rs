@@ -406,7 +406,7 @@ pub(super) fn drain_skill(
     }
     let mut outputs = defeated_owner_card_cleanups
         .into_iter()
-        .filter_map(|death| {
+        .flat_map(|death| {
             queued_defeated_owner_card_cleanup(
                 pool,
                 managers,

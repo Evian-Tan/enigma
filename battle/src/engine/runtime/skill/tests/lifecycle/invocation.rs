@@ -223,6 +223,9 @@ fn assert_moxie_spend(base_cost: i32) {
                     lifecycle: crate::engine::skill::action::SkillLifecycle::PhaseCompleted(action),
                     ..
                 }
+                | RuleOp::PaidSkillStarted(
+                    crate::engine::skill::action::SkillLifecycle::PhaseCompleted(action),
+                )
                 | RuleOp::SkillLifecycle(
                     crate::engine::skill::action::SkillLifecycle::PhaseCompleted(action),
                 ) if action.phase == SkillPhase::Immediate => Some(action.additional_moxie),

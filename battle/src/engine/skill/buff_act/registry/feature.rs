@@ -128,6 +128,11 @@ pub(super) fn references_for_feature(
         | Some(BuffActKind::SpecialCountCastChannel) => {
             add_skill(&mut references, feature.values.get(1).copied())
         }
+        // 除厄 casts its skill at round end; with a destiny stone that skill is
+        // outside the hero's card groups (梁月 rank 4: 31100541 casts 31100531).
+        Some(BuffActKind::ProtectTargetUseSkill) => {
+            add_skill(&mut references, feature.args.first().copied())
+        }
         Some(BuffActKind::AddCardCastChannel) => add_skill(
             &mut references,
             buff_act::add_card_cast_channel::referenced_skill(&feature.args),

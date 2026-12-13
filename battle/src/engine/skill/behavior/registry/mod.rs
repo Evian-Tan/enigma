@@ -950,6 +950,9 @@ behavior_definitions! {
     [60015] "Kill" => super::kill::Handler, Kill, Immediate, destination, super::kill::supports;
     [60018] "Kill" => super::kill::Handler, LethalHpLoss, Immediate, destination, super::kill::supports;
     [60178] "ClearMonsterSub" => super::clear_reserves::Handler, ClearMonsterSub, Immediate, destination;
+    [60194] "ColdSaturdayFIxBuff" => super::cold_saturday::Handler, ColdSaturdayFixBuff, Immediate, destination, super::cold_saturday::supports_arguments;
+    [60230] "FocusShift" => super::focus_shift::Handler, FocusShift, Immediate, destination, super::focus_shift::supports_arguments;
+    [100009] "EzioReuseDead" => super::ezio_reuse_dead::Handler, EzioReuseDead, Immediate, destination, super::ezio_reuse_dead::supports_arguments;
     [60019] "KillTargets" => super::kill::Handler, KillTargets, AfterDamage, destination, super::kill::supports_targets;
     [40006] "MonsterChange" => super::monster_change::Handler, MonsterChange, Immediate, destination, super::monster_change::supports;
     [40008] "MonsterChangeClearSelfCard" => super::monster_change::Handler, MonsterChangeClearSelfCard, Immediate, destination, super::monster_change::supports_clear_self_card;

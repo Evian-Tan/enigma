@@ -441,6 +441,7 @@ fn dissolve_reports_its_own_snapshot_after_an_unrelated_card_operation() {
             skill_id: 200,
             hero_id: None,
             team_type: 0,
+            rank_chain: false,
         }))
         .unwrap();
 
@@ -500,6 +501,7 @@ fn generated_card_keeps_add_hand_semantics() {
             skill_id: 999,
             hero_id: None,
             team_type: 0,
+            rank_chain: false,
         }))
         .unwrap();
 
@@ -524,6 +526,7 @@ fn owned_generated_card_keeps_its_owner_and_team_semantics() {
             skill_id: 999,
             hero_id: Some(3124),
             team_type: 1,
+            rank_chain: false,
         }))
         .unwrap();
 

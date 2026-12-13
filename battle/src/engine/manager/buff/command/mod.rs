@@ -562,7 +562,9 @@ impl BuffPlan {
     pub(in crate::engine::manager) fn removes_on_grant(&self, buff_uid: i64) -> bool {
         match &self.action {
             BuffPlanAction::Grant(plan) => {
-                plan.excluded_uids.contains(&buff_uid) || plan.replacement_uids.contains(&buff_uid)
+                plan.excluded_uids.contains(&buff_uid)
+                    || plan.replacement_uids.contains(&buff_uid)
+                    || plan.moved_from.iter().any(|&(_, uid)| uid == buff_uid)
             }
             _ => false,
         }
@@ -922,6 +924,9 @@ pub(super) struct GrantPlan {
     repeat: i32,
     action: GrantAction,
     excluded_uids: Vec<i64>,
+    /// (owner, uid) of the same type from this source on other targets, for a
+    /// type that one target holds at a time.
+    moved_from: Vec<(i64, i64)>,
     replacement_uids: Vec<i64>,
     capacity_eviction_uids: Vec<i64>,
     stack_trim: Vec<ConsumeAction>,

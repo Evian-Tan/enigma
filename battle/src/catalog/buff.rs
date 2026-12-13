@@ -5,6 +5,21 @@ impl BattleCatalog {
         self.lingering_glow_attribute_buff
     }
 
+    /// The 余辉 (lingering glow) gauge's capacity: fight_jgz_const 1 in raw thousandths
+    /// (750000 = 750 points), the cap the official server gives every team carrying the
+    /// gauge's tag.
+    pub(crate) fn lingering_glow_max(self) -> Option<i32> {
+        let raw = self
+            .game_data
+            .fight_jgz_const
+            .get(1)?
+            .value
+            .trim()
+            .parse::<i32>()
+            .ok()?;
+        (raw >= 1000).then_some(raw / 1000)
+    }
+
     pub(crate) fn impromptu_definition(self) -> Option<ImpromptuDefinition> {
         self.impromptu_definition
     }

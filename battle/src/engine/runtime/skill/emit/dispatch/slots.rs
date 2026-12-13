@@ -239,6 +239,16 @@ pub(super) fn emit(
             pool,
             invocation.plan.source_uid,
         );
+        if slot.condition_target.code == 0
+            && slot.condition_target.raw.is_empty()
+            && crate::engine::skill::condition::registry::conditions_judge_action_targets(
+                &conditions,
+            )
+            && let Some(targets) = selected_event.and_then(active_skill_targets)
+            && !targets.is_empty()
+        {
+            condition_targets = targets.to_vec();
+        }
         let behavior_target_order = if slot.target_from_condition {
             crate::engine::skill::condition::registry::behavior_target_order(&conditions)
         } else {

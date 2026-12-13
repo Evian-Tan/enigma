@@ -400,6 +400,11 @@ impl BehaviorHandler for Handler {
                 if *raw_step <= 0 || *raw_cap < 0 {
                     return None;
                 }
+                // Officially 洛伦兹蝴蝶's 本源创伤 skips a target the hit has just killed
+                // (capture of 2026-12-13, round 000739).
+                if context.managers.hp.current(target_uid) <= 0 {
+                    return Some(Vec::new());
+                }
                 let gauge_raw = context
                     .managers
                     .gauge

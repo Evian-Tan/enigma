@@ -7,6 +7,9 @@ pub(super) enum BuffTypeRule {
     Refuse(&'static [i32]),
     /// A grant replaces a held buff of the same type, whichever rank it is.
     ReplaceRank,
+    /// One target per source: a grant takes the type off the source's other
+    /// targets first.
+    SingleHolder,
     SeparateAttributeGrants,
 }
 
@@ -45,6 +48,11 @@ buff_type_rules! {
     31460111 => BuffTypeRule::ReplaceRank;
     /// Rhiannon Sneaky-Peeky: Max HP +12/13/14% for 3 rounds, one copy across ranks.
     31460121 => BuffTypeRule::ReplaceRank;
+    /// 灰调蓝 【晶体压电】: the opening 31350171 gives way to 31350111 (official capture).
+    31350111 => BuffTypeRule::ReplaceRank;
+    /// 告死鸟 【高温焊合】: "同时只能存在1个"; officially re-casting on another
+    /// enemy removes it from the previous one first.
+    31320113 => BuffTypeRule::SingleHolder;
 }
 
 pub(super) fn refuses(holder_type: i32, incoming_type: i32) -> bool {
@@ -53,6 +61,10 @@ pub(super) fn refuses(holder_type: i32, incoming_type: i32) -> bool {
 
 pub(super) fn replaces_rank(type_id: i32) -> bool {
     rule(type_id) == Some(BuffTypeRule::ReplaceRank)
+}
+
+pub(super) fn single_holder(type_id: i32) -> bool {
+    rule(type_id) == Some(BuffTypeRule::SingleHolder)
 }
 
 pub(super) fn single_grant_rule(definition: &BuffDefinition) -> Option<SingleGrantRule> {

@@ -24,7 +24,11 @@ buff_act_definitions! {
         scoped_runtime: buff_act::be_attack_add_buff::rule_ops,
         supports: buff_act::be_attack_add_buff::supports,
         references: buff_act::be_attack_add_buff::references,
-        effect_route: (209, 0), description_required: true;
+        effect_route: (209, 0), description_required: true,
+        // 告死鸟's 【高温焊合】: the official add writes a None marker per feature.
+        wire: (buff_act::wire::BuffActWireDefinition::add(
+            DefinitionKey::new(1038, "BeAttackAddBuff"), &[EffectType::None as i32])
+            .with_untagged_grant_marker());
     (1153, "NarcissusCounterDamageImmune") => RippleBalance,
         effect_time_subscription: false, supports: buff_act::ripple_balance::supports,
         state_consumer: true, initial_state: ZeroInteger,
@@ -64,7 +68,15 @@ buff_act_definitions! {
         wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(832, "SpExPointMaxAdd"), &[]));
     (833, "TransferAddExPoint") => TransferAddExPoint, effect_time_subscription: false,
         supports: |args| args.is_empty(), state_consumer: true,
-        wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(833, "TransferAddExPoint"), &[]));
+        wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(833, "TransferAddExPoint"), &[EffectType::Transferaddexpoint as i32]));
+    // 天使娜娜's 【缔约】 markers on her (839) and on the bound ally (840); the
+    // contract itself lives in the contract manager.
+    (839, "ContractBuff") => ContractBuff, effect_time_subscription: false,
+        supports: |args| args.is_empty(), state_consumer: true,
+        wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(839, "ContractBuff"), &[EffectType::Contranct as i32]));
+    (840, "BeContractedBuff") => BeContractedBuff, effect_time_subscription: false,
+        supports: |args| args.is_empty(), state_consumer: true,
+        wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(840, "BeContractedBuff"), &[EffectType::Becontrancted as i32]));
     (607, "ExPointCardMove") => ExPointCardMove,
         effect_time_subscription: false, supports: |_| true, state_consumer: true, wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(607, "ExPointCardMove"), &[EffectType::Expointcardmove as i32]));
     (603, "ExPointCantAdd") => ExPointCantAdd,

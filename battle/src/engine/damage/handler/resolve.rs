@@ -312,7 +312,9 @@ fn resolve_row_damage_result(
             request.additional_attack_career,
             target,
         );
-    (damage.amount > 0).then_some(ResolvedRowDamage {
+    // A hit whose might drops to nothing still lands for 0: officially 灰调蓝's
+    // channel finishers under five 【仰望】 deal 0 yet burn and count as attacks.
+    (damage.amount >= 0).then_some(ResolvedRowDamage {
         kind,
         source_uid,
         target_uid,
@@ -722,7 +724,11 @@ pub(super) fn direct_damage(
         } else {
             AttrId::RealityDef
         };
-    let target_defense = attributes.base(target.uid, defense_attr);
+    // Flat defense from buffs (天使娜娜's 缔约 exchange) adds to the base, like
+    // the flat attack above; the official damage matches only with it.
+    let target_defense = attributes
+        .base(target.uid, defense_attr)
+        .saturating_add(buffs.fixed_attribute_delta(target.uid, defense_attr));
     let defense_multiplier =
         (1000 + attributes.get(target.uid, defense_attr) + attribute_delta(target, defense_attr))
             .max(0);

@@ -198,6 +198,9 @@ impl BattleCatalog {
     pub(crate) fn resistance_id_for_act(self, act_type: &str) -> Option<i32> {
         self.game_data.resistances_const.iter().find_map(|row| {
             let (name, id) = row.value.split_once('#')?;
+            // The table spells the Petrified act "Pertrified#403"; officially a
+            // boss still resists 冷周六's 石化 by its petrified resistance.
+            let name = if name == "Pertrified" { "Petrified" } else { name };
             (name == act_type).then(|| id.parse().ok()).flatten()
         })
     }

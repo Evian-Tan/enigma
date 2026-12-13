@@ -112,10 +112,10 @@ buff_act_definitions! {
             &[EffectType::Cardarearedorblue as i32],
         ));
     (899, "ProtectTargetUseSkill") => ProtectTargetUseSkill, effect_time_subscription: false,
-        events: [EventKind::AllyAction, EventKind::BeAttacked, EventKind::RoundEnd],
+        events: [EventKind::AllyAction, EventKind::BeAttacked, EventKind::RoundEndFinalSettlement],
         actor: OwnerOrTarget,
-        runtime: |context| buff_act::protect_target_use_skill::rule_ops(context.managers, context.pool, context.subscriber, context.event?),
-        supports: buff_act::protect_target_use_skill::supports;
+        scoped_runtime: |context| buff_act::protect_target_use_skill::scoped_rule_ops(context.managers, context.pool, context.subscriber, context.event?),
+        supports: buff_act::protect_target_use_skill::supports, references: references_for_feature;
     (897, "RedOrBlueCount") => RedOrBlueCount, source: Owner, actor: Team,
         runtime: |context| buff_act::red_or_blue_count::rule_ops(context.managers, context.subscriber, context.event?),
         supports: buff_act::red_or_blue_count::supports,

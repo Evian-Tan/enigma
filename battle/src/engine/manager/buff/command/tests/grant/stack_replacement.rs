@@ -98,3 +98,66 @@ fn pardon_blocks_only_the_control_created_by_stack_replacement() {
     assert_eq!(replacement.added.unwrap().buff.buff_id, Some(4011));
     assert!(manager.has_buff_id(10, 4011));
 }
+
+#[test]
+fn a_full_infatuation_stack_turns_into_charm_unless_the_target_resists() {
+    crate::test_support::init_config();
+    // 天使娜娜's 【倾心】 (31000112) becomes 【魅惑】 (31000122) at 3 layers; this
+    // boss resists charm 60% of the time.
+    let fight = Fight {
+        version: Some(7),
+        defender: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(-1),
+                model_id: Some(103370111),
+                current_hp: Some(100),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let hp = HpManager::default();
+    let infatuation = || {
+        BuffCommand::Grant(BuffGrant {
+            origin: CommandOrigin {
+                domain: RuleDomain::Behavior,
+                key: DefinitionKey::new(1, "AddBuff"),
+            },
+            source_uid: 10,
+            target_uid: -1,
+            buff_id: 31000112,
+            amount: None,
+            occurrences: 1,
+            child_uid_reservations: 0,
+        })
+    };
+
+    for resisted in [false, true] {
+        let mut manager = BuffManager::default();
+        manager.seed(&fight);
+        assert_eq!(manager.buff_resistance(-1, 31000122), 600);
+        assert_eq!(manager.due_stack_replacement(-1, 31000112), None);
+        manager.execute(&hp, infatuation()).unwrap();
+        manager.execute(&hp, infatuation()).unwrap();
+        assert!(!manager.has_buff_id(-1, 31000122));
+        assert_eq!(manager.due_stack_replacement(-1, 31000112), Some(31000122));
+        let plan = manager
+            .plan_with_source_attack(
+                &hp,
+                infatuation(),
+                GrantInputs {
+                    resist_roll: Some(ResistRoll {
+                        target_uid: -1,
+                        buff_id: 31000122,
+                        resisted,
+                    }),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        manager.commit(&hp, plan);
+        assert!(!manager.has_buff_id(-1, 31000112), "resisted={resisted}");
+        assert_eq!(manager.has_buff_id(-1, 31000122), !resisted, "resisted={resisted}");
+    }
+}

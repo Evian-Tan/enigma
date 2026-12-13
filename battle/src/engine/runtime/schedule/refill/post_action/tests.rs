@@ -396,7 +396,9 @@ fn draw_allowance_survives_defeat_between_refills() {
     };
     for (front, remaining) in [
         ([card(11, 100), card(11, 101), card(11, 102)], 7),
-        ([card(10, 100), card(11, 101), card(10, 100)], 9),
+        // The two 100s close up once 11's card leaves and compose at once,
+        // as the official server does when a hero dies.
+        ([card(10, 100), card(11, 101), card(10, 100)], 8),
     ] {
         let mut managers = BattleManagers::seeded(&fight);
         managers

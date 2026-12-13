@@ -39,21 +39,19 @@ fn completed_effect_tag_route_rejects_malformed_arguments() {
 }
 
 #[test]
-fn buff_absence_for_allied_reactions_requires_an_allied_action_driver() {
+fn buff_absence_for_allied_reactions_drives_on_a_teammates_action() {
     init_config();
     let db = config::configs::get();
-    let condition = DefinitionKey::new(57212, "NoBuffId");
 
-    for raw in ["57212#12520201", "103&57212#12520201"] {
-        assert_eq!(
-            ConditionRoute::compile(&parse_conditions(db, raw), Default::default()),
-            Err(RouteError::MissingConditionDriver {
-                condition,
-                event: EventKind::AllyAction,
-            }),
-            "{raw}"
-        );
-    }
+    // Alone it is the trigger (the 卡邦克鲁 transforms: official capture of 2026-12-13).
+    let route =
+        ConditionRoute::compile(&parse_conditions(db, "57212#12520201"), Default::default())
+            .unwrap();
+    assert_eq!(
+        route.branches[0].driver_key(),
+        Some(DefinitionKey::new(57212, "NoBuffId"))
+    );
+    assert_eq!(route.branches[0].subscriptions()[0].event, EventKind::AllyAction);
 
     let raw = "501212&542212#1251001&25212&57212#12520201";
     let route = ConditionRoute::compile(&parse_conditions(db, raw), Default::default()).unwrap();

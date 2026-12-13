@@ -189,36 +189,46 @@ pub(super) fn queued_defeated_owner_card_cleanup(
     death: crate::engine::manager::hp::DeathTransition,
     parent_path: &[usize],
     owner: DefenderCardCleanupOwner,
-) -> Option<QueuedOp> {
-    let team_type = pool
+) -> Vec<QueuedOp> {
+    use crate::engine::manager::card::{CardCommand, CardRemoveOwner};
+    let Some(team_type) = pool
         .team_type(death.target_uid)
-        .or_else(|| managers.buff.team_type(death.target_uid))?;
+        .or_else(|| managers.buff.team_type(death.target_uid))
+    else {
+        return Vec::new();
+    };
     if !owner.queues_in_drain(team_type)
         || managers
             .entity
             .has_pending_reserve_promotion(death.target_uid, &managers.hp)
     {
-        return None;
+        return Vec::new();
     }
-    Some(QueuedOp {
+    let origin = crate::engine::skill::rule::CommandOrigin {
+        domain: crate::engine::skill::rule::RuleDomain::Lifecycle,
+        key: crate::engine::skill::rule::DefinitionKey::new(0, "EntityCardCleanup"),
+    };
+    let removal = CardRemoveOwner {
+        origin,
+        owner_uid: death.target_uid,
+        team_type,
+    };
+    let hero = crate::engine::fight::rules::Side::Attacker.is(team_type);
+    let trigger = SkillOpTrigger::Event(BattleEvent::EntityDied(
+        crate::engine::event::payload::EntityDiedEvent {
+            source_uid: death.source_uid,
+            target_uid: death.target_uid,
+        },
+    ));
+    let mut ops = vec![QueuedOp {
         op: RuleOp::Command(crate::engine::skill::rule::output::BattleCommand::Card(
-            crate::engine::manager::card::CardCommand::remove_owner(
-                crate::engine::manager::card::CardRemoveOwner {
-                    origin: crate::engine::skill::rule::CommandOrigin {
-                        domain: crate::engine::skill::rule::RuleDomain::Lifecycle,
-                        key: crate::engine::skill::rule::DefinitionKey::new(0, "EntityCardCleanup"),
-                    },
-                    owner_uid: death.target_uid,
-                    team_type,
-                },
-            ),
-        )),
-        trigger: SkillOpTrigger::Event(BattleEvent::EntityDied(
-            crate::engine::event::payload::EntityDiedEvent {
-                source_uid: death.source_uid,
-                target_uid: death.target_uid,
+            if hero {
+                CardCommand::RemoveFallenOwner(removal)
+            } else {
+                CardCommand::remove_owner(removal)
             },
         )),
+        trigger: trigger.clone(),
         skill_execution: None,
         frame_path: None,
         parent_path: Some(parent_path.to_vec()),
@@ -227,7 +237,27 @@ pub(super) fn queued_defeated_owner_card_cleanup(
         frame_owner: Some(FrameOwner::RoundPhase(RoundPhase::EntityCardCleanup)),
         subscriber: None,
         caster_frame: None,
-    })
+    }];
+    if hero {
+        // Officially the hand closes the gap in the step where the hero fell:
+        // matching neighbours compose and pay their composition moxie there.
+        ops.push(QueuedOp {
+            op: RuleOp::ActionHandSettlement {
+                origin,
+                skip_fallen: true,
+            },
+            trigger,
+            skill_execution: None,
+            frame_path: Some(parent_path.to_vec()),
+            parent_path: None,
+            frame_group: None,
+            independent_parent_group: None,
+            frame_owner: None,
+            subscriber: None,
+            caster_frame: None,
+        });
+    }
+    ops
 }
 
 pub(super) fn queued_defeated_entity_halo_cleanup(

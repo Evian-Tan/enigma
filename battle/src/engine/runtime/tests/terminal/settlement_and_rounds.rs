@@ -167,7 +167,8 @@ fn terminal_attacker_settlement_does_not_enter_defender_card_cleanup() {
         .unwrap();
 
     assert_eq!(round.is_finish, Some(true));
-    assert_eq!(round.cur_round, Some(2));
+    // Official version 5/6 battles report the round they ended in (captures of 2026-12-12/13).
+    assert_eq!(round.cur_round, Some(1));
     assert_eq!(runtime.managers.card.hand()[0].energy, Some(0));
     assert_eq!(
         round

@@ -543,6 +543,52 @@ fn hero_round_interval_alternates_from_its_configured_start_round() {
 }
 
 #[test]
+fn hero_range_big_cards_count_as_ultimates_only_when_played() {
+    init_config();
+    let managers = BattleManagers::default();
+    let pool = TargetPool::from_fight(&Fight {
+        attacker: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(10),
+                model_id: Some(3116),
+                ex_skill: Some(31160131),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    });
+    let condition = ParsedCondition {
+        opcode: 25210,
+        type_name: String::new(),
+        kind: ParsedConditionKind::AfterUltimate,
+        raw_args: Vec::new(),
+    };
+    let matches = |active_skill_id, active_skill_mode| {
+        condition_matches(
+            &condition,
+            10,
+            &[10],
+            Some(&managers),
+            &pool,
+            TargetContext {
+                active_skill_id,
+                active_skill_mode,
+                ..Default::default()
+            },
+        )
+    };
+
+    // 冷周六's 嘶嘶！ cards have no heroId in the skill table but are big skills.
+    use crate::engine::skill::action::SkillExecutionMode;
+    assert!(matches(31160101, SkillExecutionMode::Active));
+    assert!(matches(31160102, SkillExecutionMode::Active));
+    assert!(matches(31160131, SkillExecutionMode::Nested));
+    assert!(!matches(31160101, SkillExecutionMode::Nested));
+    assert!(!matches(31160111, SkillExecutionMode::Active));
+}
+
+#[test]
 fn use_ex_skill_checks_the_active_skill_payload() {
     init_config();
     let managers = BattleManagers::default();

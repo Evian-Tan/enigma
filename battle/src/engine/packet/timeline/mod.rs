@@ -330,12 +330,12 @@ fn project_change(
             origin.key.opcode,
             candidates,
         )],
+        // The 【缔约】 markers come from the contract buffs' 839/840 features,
+        // in feature order, as the official server writes them.
         BattleChange::Contract(
-            crate::engine::manager::contract::ContractChange::OwnerSelected { owner_uid, .. },
-        ) => vec![EffectPacket::contract_owner(*owner_uid)],
-        BattleChange::Contract(
-            crate::engine::manager::contract::ContractChange::BoundSelected { bound_uid, .. },
-        ) => vec![EffectPacket::contract_bound(*bound_uid)],
+            crate::engine::manager::contract::ContractChange::OwnerSelected { .. }
+            | crate::engine::manager::contract::ContractChange::BoundSelected { .. },
+        ) => Vec::new(),
         BattleChange::Contract(crate::engine::manager::contract::ContractChange::Cleared {
             ..
         }) => Vec::new(),

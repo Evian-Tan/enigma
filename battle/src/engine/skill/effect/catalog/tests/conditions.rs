@@ -288,6 +288,24 @@ fn liang_yue_poison_scaling_compiles_as_an_active_modifier() {
 }
 
 #[test]
+fn carbuncle_transform_drives_itself_on_a_teammates_action() {
+    init_config();
+    let catalog = SkillEffectCatalog::from_game_db(config::configs::get());
+
+    // "57212#1011" alone: after a teammate acts, if the owner has lost its 坚固 (type 1011),
+    // it turns into a weak 卡邦克鲁群 (official capture of 2026-12-13, 岔路口).
+    for skill_id in [104320841, 104320941, 104321041] {
+        assert!(
+            catalog.issues(skill_id).is_empty(),
+            "{skill_id}: {:?}",
+            catalog.issues(skill_id)
+        );
+    }
+    // Beside 25212 the merged route still compiles.
+    assert!(catalog.issues(303072010).iter().all(|issue| issue.opcode != Some(57212)));
+}
+
+#[test]
 fn crucible_arsenal_compiles_each_bullet_type_modifier() {
     init_config();
     let catalog = SkillEffectCatalog::from_game_db(config::configs::get());

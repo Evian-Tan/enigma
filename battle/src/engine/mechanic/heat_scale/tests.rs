@@ -393,6 +393,80 @@ fn creates_heat_scale_from_card_not_cal_size_linked_skill() {
 }
 
 #[test]
+fn a_tag_without_linked_cards_takes_the_configured_capacity() {
+    let catalog = SkillEffectCatalog::default();
+    // 洛伦兹蝴蝶's passive gives her the gauge's tag; her team has none of 贝丽尔's cards.
+    let tag = ActiveBuffFeature {
+        owner_uid: 10,
+        source_uid: 10,
+        buff_uid: 21,
+        buff_id: 31340003,
+        amount: 1,
+        team_type: 1,
+        owner_alive: true,
+        act_type: "HeatScaleTag".to_owned(),
+        effect_time: 103,
+        effect_condition: 0,
+        raw: "1052".to_owned(),
+        values: vec![1052],
+    };
+
+    assert_eq!(
+        creation_specs(std::slice::from_ref(&tag), &catalog, Some(750)),
+        vec![HeatScaleCreate {
+            team: 1,
+            amount: 750,
+            raw_amount: 750_000,
+            source_buff_id: 31340003,
+        }]
+    );
+    assert!(creation_specs(std::slice::from_ref(&tag), &catalog, None).is_empty());
+}
+
+#[test]
+fn a_team_whose_linked_cards_fell_gets_no_default_capacity() {
+    let mut catalog = SkillEffectCatalog::default();
+    catalog.insert(ParsedSkillEffect {
+        skill_id: 31340163,
+        slots: vec![SkillEffectSlot::new(
+            ParsedBehavior::from_spec(
+                BehaviorSpec::new(60246, "HeatScaleUseSkillAddCount"),
+                vec![75000],
+                vec!["75000".to_owned()],
+            ),
+            TargetRequest::self_only(),
+        )],
+    });
+    let fallen_card = ActiveBuffFeature {
+        owner_uid: 10,
+        source_uid: 10,
+        buff_uid: 20,
+        buff_id: 31340008,
+        amount: 1,
+        team_type: 1,
+        owner_alive: false,
+        act_type: "CardNotCalSize".to_owned(),
+        effect_time: 0,
+        effect_condition: 0,
+        raw: "951#31340161#31340163".to_owned(),
+        values: vec![951, 31340161, 31340163],
+    };
+    let living_tag = ActiveBuffFeature {
+        owner_uid: 11,
+        buff_uid: 21,
+        buff_id: 31340003,
+        owner_alive: true,
+        act_type: "HeatScaleTag".to_owned(),
+        effect_time: 103,
+        raw: "1052".to_owned(),
+        values: vec![1052],
+        ..fallen_card.clone()
+    };
+
+    assert!(creation_specs(&[living_tag, fallen_card], &catalog, Some(750)).is_empty());
+}
+
+#[test]
 fn halo_addition_increases_lingering_glow() {
     let mut heat_scale = HeatScale::default();
     assert!(heat_scale.create(HeatScaleCreate {

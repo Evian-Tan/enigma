@@ -536,14 +536,25 @@ impl BattleRuntime {
                 schedule::sync_cycle_roster(&mut self.fight, &mut self.managers, &mut pool, &ai);
                 fight_steps.extend(project_result(ai, wire)?);
             }
-            let after_ai_round_end = schedule::run_after_ai_round_end(
-                &mut self.managers,
-                &pool,
-                catalog,
-                &mut self.determinism,
-                settlement_context,
-            )
-            .map_err(|error| format!("{error:?}"))?;
+            let after_ai_round_end =
+                if crate::engine::round::outcome::attackers_defeated(&pool, &self.managers) {
+                    schedule::run_after_ai_wipe(
+                        &mut self.managers,
+                        &pool,
+                        catalog,
+                        &mut self.determinism,
+                        settlement_context,
+                    )
+                } else {
+                    schedule::run_after_ai_round_end(
+                        &mut self.managers,
+                        &pool,
+                        catalog,
+                        &mut self.determinism,
+                        settlement_context,
+                    )
+                }
+                .map_err(|error| format!("{error:?}"))?;
             fight_steps.extend(project_result(after_ai_round_end, wire)?);
         }
         let mut wave_entering_uids = Vec::new();
@@ -821,8 +832,9 @@ impl BattleRuntime {
 
         self.managers.sync_entities(&mut self.fight);
         self.managers.sync_roster(&self.fight);
-        if fight_version == FightVersion::V7
-            && self.round_state.is_finish
+        // A battle that ends this round reports the round it ended in, in either fight version
+        // (official version 6 battles do too).
+        if self.round_state.is_finish
             && !terminal_during_next_round_preparation
             && !round_limit_reached(&self.fight, &self.managers)
         {

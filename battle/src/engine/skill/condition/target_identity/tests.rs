@@ -99,6 +99,26 @@ fn ezio_roster_gate_requires_the_listed_hero_on_the_team() {
         )
         .is_none()
     );
+    // 阿利克西欧斯's 31220148: mode 2 asks for the hero to be absent.
+    assert_eq!(
+        team_model_presence(
+            643212,
+            "HasConditionTarget",
+            &["6".into(), "3124".into(), "0".into(), "2".into()]
+        ),
+        Some(ParsedConditionKind::TeamModelPresence {
+            model_ids: vec![3124],
+            present: false,
+        })
+    );
+    assert!(
+        team_model_presence(
+            643212,
+            "HasConditionTarget",
+            &["6".into(), "3124".into(), "0".into(), "3".into()]
+        )
+        .is_none()
+    );
 }
 
 #[test]

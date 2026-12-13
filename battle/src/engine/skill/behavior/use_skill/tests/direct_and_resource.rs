@@ -556,9 +556,12 @@ fn per_consume_ex_point_direct_use_skill_casts_before_spending_common_moxie() {
             }
         ] if *action == invocation.plan && invocation.plan.source_uid == 10
             && invocation.plan.skill_id == 31100521
+            // Officially the destiny passive's ultimate is an extra action aimed at the
+            // enemies by the skill's own targeting, not at the passive's target.
             && invocation.target
-                == crate::engine::skill::action::SkillTarget::Explicit(-1)
-            && invocation.extra_skill_kind.is_none()
+                == crate::engine::skill::action::SkillTarget::Configured
+            && invocation.extra_skill_kind
+                == Some(crate::engine::skill::condition::extra::ExtraSkillKind::ExtraAction)
             && invocation.mode == crate::engine::skill::action::SkillExecutionMode::Nested
             && *config_effect == 0
             && *effect_type == sonettobuf::effect_type_enum::EffectType::Expointchange as i32

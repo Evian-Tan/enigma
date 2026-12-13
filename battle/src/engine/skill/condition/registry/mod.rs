@@ -57,7 +57,7 @@ use metadata::{
     enemy_buff_family_self_grant, group_reaction_v7, late_round_start_card, moxie_spend_targets,
     opens_field_level_grant, per_owned_passive_v7, phased_predicate, qualifies_driver,
     reads_psychube_target_at_action_start, released_target_hit, requires_behavior,
-    requires_event_driver, self_origin_damage_targets, shares_limit_with_equal_threshold,
+    self_origin_damage_targets, shares_limit_with_equal_threshold,
     shows_empty_cast, strict_arguments, team_buff_layer_reward, timed_array_deployment,
     uses_inherited_skill_targets, with_attacker_setup_override, with_defender_companion_setup,
 };
@@ -574,6 +574,18 @@ pub fn conditions_use_active_skill_targets(
             definition
                 .behavior_target_source
                 .uses_active_skill_targets(inherits_action_targets)
+        })
+    })
+    .is_some()
+}
+
+/// Conditions that judge each of the action's targets (a passive's condition
+/// target 0 then means every target of the action, not only the chosen one).
+pub fn conditions_judge_action_targets(conditions: &[ParsedCondition]) -> bool {
+    super::query::find(conditions, &|condition| {
+        find_key(condition.opcode, &condition.type_name).is_some_and(|definition| {
+            definition.filters_behavior_targets
+                && definition.behavior_target_source == BehaviorTargetSource::ActiveSkillTargets
         })
     })
     .is_some()

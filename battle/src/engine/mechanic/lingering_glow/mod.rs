@@ -79,8 +79,9 @@ pub fn enable_rule_ops(
     gauges: &GaugeManager,
     features: &[ActiveBuffFeature],
     catalog: &SkillEffectCatalog,
+    default_max: Option<i32>,
 ) -> Vec<LingeringGlowEnable> {
-    heat_scale::creation_specs(features, catalog)
+    heat_scale::creation_specs(features, catalog, default_max)
         .into_iter()
         .filter(|create| gauges.get(key(create.team)).is_none())
         .filter(|create| gauges.get(bloodtithe::rule::key(create.team)).is_none())
@@ -116,7 +117,7 @@ pub fn round_start_attribute_rule_ops_for_team(
     team: i32,
 ) -> Vec<RuleOp> {
     let features = managers.buff.active_features(&managers.hp);
-    if !heat_scale::creation_specs(&features, catalog)
+    if !heat_scale::creation_specs(&features, catalog, managers.catalog().lingering_glow_max())
         .into_iter()
         .any(|create| create.team == team)
     {
@@ -168,9 +169,8 @@ fn attribute_snapshot_rule_ops_for_team(
     };
     let buff_id = attribute_buff.buff_id;
     let act_id = attribute_buff.origin.key.opcode;
-    if state.current <= 0 {
-        return Vec::new();
-    }
+    // The team buff comes every round start even with no 余辉 (param 0); only a non-empty gauge
+    // spends half of itself (official capture of 2026-12-13, 洛伦兹蝴蝶's team).
     let buff_origin = attribute_buff.origin;
     let remaining = state.current / 2;
     let depleted = state.current - remaining;
@@ -213,6 +213,9 @@ fn attribute_snapshot_rule_ops_for_team(
         .raw_value(gauge_key)
         .unwrap_or_else(|| state.current.saturating_mul(1000));
     let depleted_raw = raw_current - raw_current / 2;
+    if depleted <= 0 && depleted_raw <= 0 {
+        return outputs;
+    }
     outputs.push(RuleOp::Command(BattleCommand::Gauge(
         GaugeCommand::new(
             origin,

@@ -33,7 +33,10 @@ impl BehaviorHandler for Handler {
                             card: selected_precast_card(ally.uid, ally.model_id, skill_id),
                             team_type: context.source_team,
                         })),
-                        RuleOp::ActionHandSettlement { origin },
+                        RuleOp::ActionHandSettlement {
+                            origin,
+                            skip_fallen: false,
+                        },
                     ]
                 })
                 .collect(),

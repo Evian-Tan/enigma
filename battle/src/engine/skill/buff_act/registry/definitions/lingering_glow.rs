@@ -43,7 +43,8 @@ buff_act_definitions! {
         supports: buff_act::consume_buff_layer_cast_channel::supports,
         parser: buff_act::consume_buff_layer_cast_channel::parse,
         references: references_for_feature,
-        wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(1054, "ConsumeBuffLayerCastChannel"), &[]));
+        // The official add writes a None marker (灰调蓝's 31350122).
+        wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(1054, "ConsumeBuffLayerCastChannel"), &[EffectType::None as i32]));
     (1062, "HeatScaleDecrCounter") => HeatScaleDecrCounter, effect_time_subscription: false,
         supports: |args| matches!(args, [50 | 100]), state_consumer: true,
         wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(1062, "HeatScaleDecrCounter"), &[EffectType::None as i32]));

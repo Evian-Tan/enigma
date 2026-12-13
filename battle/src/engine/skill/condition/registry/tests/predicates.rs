@@ -795,10 +795,15 @@ fn damaging_skill_post_hit_gate_keeps_its_exact_lane() {
 }
 
 #[test]
-fn ally_action_buff_absence_is_a_gate_without_its_own_subscription() {
+fn ally_action_buff_absence_triggers_on_a_teammates_action() {
     let definition = find_key(57212, "NoBuffId").unwrap();
-    assert_eq!(definition.role, ConditionRole::Predicate);
-    assert!(definition.dependencies.is_empty());
+    assert_eq!(
+        definition.role,
+        ConditionRole::Trigger {
+            event: EventKind::AllyAction,
+            phase: None,
+        }
+    );
     assert_eq!(
         parse(57212, "NoBuffId", &["4001,4002".into()]),
         Some(ParsedConditionKind::BuffId {

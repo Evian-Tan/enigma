@@ -398,7 +398,10 @@ pub(super) fn prepare<'a>(
         && let Some(origin) = invocation.action_hand_settlement.take()
     {
         outputs.push(SkillEmissionOp {
-            op: RuleOp::ActionHandSettlement { origin },
+            op: RuleOp::ActionHandSettlement {
+                origin,
+                skip_fallen: false,
+            },
             owner: behavior::registry::OutputOwner::Skill,
             consequence: ConsequencePolicy::Default,
             frame_owner: None,

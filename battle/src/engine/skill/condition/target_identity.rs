@@ -83,17 +83,20 @@ pub fn team_model_presence(_: i32, _: &str, args: &[String]) -> Option<ParsedCon
     if entity_type != "6" || scope != "0" {
         return None;
     }
-    // Master Assassin: "If there are other [Assassination] characters on the team".
-    if mode != "1" {
-        return None;
-    }
+    // Master Assassin: "If there are other [Assassination] characters on the team"
+    // (mode 1); 阿利克西欧斯's 31220148 also gates on one being absent (mode 2).
+    let present = match mode.as_str() {
+        "1" => true,
+        "2" => false,
+        _ => return None,
+    };
     let model_ids = model_ids
         .split(',')
         .map(|value| value.trim().parse().ok())
         .collect::<Option<Vec<_>>>()?;
     (!model_ids.is_empty()).then_some(ParsedConditionKind::TeamModelPresence {
         model_ids,
-        present: true,
+        present,
     })
 }
 

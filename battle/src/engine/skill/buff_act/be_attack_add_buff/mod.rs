@@ -47,7 +47,8 @@ pub fn rule_ops(context: &mut RuntimeContext<'_>) -> Option<Vec<BuffActRuleOp>> 
     if !supports(&subscriber.args) {
         return None;
     }
-    if hit.target_uid != subscriber.owner_uid || hit.resolved_damage <= 0 {
+    // 0-damage hits count too (officially 告死鸟 gains 【电弧光】 from them).
+    if hit.target_uid != subscriber.owner_uid {
         return Some(Vec::new());
     }
     let amount = match hit.typed_attack {

@@ -20,10 +20,6 @@ pub fn configured_is_big_skill(skill_id: i32) -> bool {
     crate::catalog::BattleCatalog::global().skill_is_big(skill_id)
 }
 
-pub fn configured_is_attack(skill_id: i32) -> bool {
-    crate::catalog::BattleCatalog::global().skill_is_attack(skill_id)
-}
-
 pub(super) fn rule_issue(db: &GameDB, effect_id: i32, slot: u8, raw: &str) -> RuleIssue {
     let opcode = parse_parts(raw)
         .first()
@@ -174,6 +170,7 @@ pub(super) fn parse_slot(db: &GameDB, raw: RawSlot<'_>) -> Result<SkillEffectSlo
     let round_limit = crate::engine::skill::condition::lifecycle::team_entity_exit_limit(
         &conditions,
     )
+    .or_else(|| crate::engine::skill::behavior::ezio_reuse_dead::round_limit(&behavior))
     .map_or(round_limit, |condition_limit| {
         if round_limit > 0 {
             round_limit.min(condition_limit)
@@ -259,7 +256,11 @@ pub(super) fn parse_slot(db: &GameDB, raw: RawSlot<'_>) -> Result<SkillEffectSlo
     {
         return Err(target_error(target));
     }
-    let target_from_condition = parsed_target.code == 999;
+    // Behavior target 5 under condition target 5 (only 天使娜娜's psychube
+    // 433611~433615) names the ally its 656212 condition matched: the bound
+    // ally who acted, not every ally.
+    let target_from_condition =
+        parsed_target.code == 999 || (parsed_target.code == 5 && parsed_condition_target.code == 5);
     let target = match parsed_target {
         target if target.code == 999 && parsed_condition_target.code != 0 => {
             parsed_condition_target.clone()

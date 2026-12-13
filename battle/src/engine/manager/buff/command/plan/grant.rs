@@ -138,7 +138,9 @@ impl BuffManager {
         let blocker = configured_blocker
             .map(BuffRejection::Blocked)
             .or_else(|| immunity.as_ref().map(|(reason, _, _)| *reason));
-        let resisted = !force_instance
+        // A status a full stack turns into is still resisted (an enemy can
+        // resist 天使娜娜's 【魅惑】 even though the 【倾心】 landed).
+        let resisted = checks_immunity
             && semantic_grant_allowed
             && blocker.is_none()
             && match self.resistance(request.target_uid, &definition) {
@@ -158,6 +160,22 @@ impl BuffManager {
             Vec::new()
         } else {
             self.exclusion_uids(request.target_uid, &policy)
+        };
+        let moved_from = if blocked
+            || force_instance
+            || !super::super::super::type_rule::single_holder(definition.effective_type_id())
+        {
+            Vec::new()
+        } else {
+            self.buffs
+                .iter()
+                .filter(|active| {
+                    active.owner_uid != request.target_uid
+                        && active.type_id == definition.effective_type_id()
+                        && active.buff.from_uid == Some(request.source_uid)
+                })
+                .filter_map(|active| Some((active.owner_uid, active.buff.uid?)))
+                .collect()
         };
         let stack_layer = self.grant_layer(route, &definition, args);
         let repeated_stack = !self.uses_shared_uid_lane()
@@ -217,10 +235,10 @@ impl BuffManager {
             GrantAction::KeepExisting
         } else if let Some(blocker) = blocker {
             GrantAction::Reject(blocker)
-        } else if force_instance {
-            GrantAction::Add
         } else if resisted {
             GrantAction::Reject(BuffRejection::Resisted)
+        } else if force_instance {
+            GrantAction::Add
         } else {
             let action =
                 self.resolve_grant_action(route, &definition, &policy, args, repeat, stack_layer);
@@ -687,6 +705,7 @@ impl BuffManager {
             repeat,
             action,
             excluded_uids,
+            moved_from,
             replacement_uids,
             capacity_eviction_uids,
             stack_trim,
@@ -734,21 +753,25 @@ impl BuffManager {
         {
             let mut projected = self.clone();
             projected.commit_grant_plan(hp, plan.clone());
+            // Copies kept apart (different remaining rounds) count together:
+            // 天使娜娜's third 【倾心】 turns the target's copies into 【魅惑】.
             let reached = plan.transition_progress.map_or_else(
                 || {
                     projected
                         .buffs
                         .iter()
-                        .find(|active| {
+                        .filter(|active| {
                             active.owner_uid == route.target_uid
                                 && active.buff.buff_id == Some(route.buff_id)
                         })
-                        .is_some_and(|active| {
+                        .map(|active| {
                             super::super::count_or_layer_from(
                                 &active.buff,
                                 active.definition.as_ref(),
-                            ) >= threshold
+                            )
                         })
+                        .fold(0_i32, i32::saturating_add)
+                        >= threshold
                 },
                 |progress| progress >= threshold,
             );

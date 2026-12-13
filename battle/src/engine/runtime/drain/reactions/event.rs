@@ -162,7 +162,10 @@ pub(super) fn route_skill_start_settlement(
     let Some(reaction) = reaction else {
         let reuse_path = reuse_path?;
         return Some(QueuedOp {
-            op: RuleOp::ActionHandSettlement { origin },
+            op: RuleOp::ActionHandSettlement {
+                origin,
+                skip_fallen: false,
+            },
             trigger: SkillOpTrigger::Event(event.clone()),
             skill_execution: None,
             frame_path: Some(reuse_path.to_vec()),
@@ -459,6 +462,7 @@ fn dispatch_event_batch_inner(
                         _ => None,
                     })
                     .collect::<Vec<_>>();
+                let waves = damage_waves(attack_events, *target_uid);
                 for (feature, op) in
                     crate::engine::skill::buff_act::be_attacked_consumption_rule_ops(
                         managers,
@@ -471,6 +475,7 @@ fn dispatch_event_batch_inner(
                     if state.settled_defeating_charges.contains(&feature.buff_uid) {
                         continue;
                     }
+                    let op = per_wave_charge(&feature, op, waves);
                     reactions.after_publish.push(queued_buff_act_feature_op(
                         feature,
                         op,
@@ -530,6 +535,47 @@ fn dispatch_event_batch_inner(
     Ok(reactions)
 }
 
+/// The damage waves one action landed on a target: its own hit, then each additional-damage
+/// source in turn (纸信圈儿's field, 卡珊德拉's mark), told apart by origin, source and kind.
+fn damage_waves(events: &[BattleEvent], target_uid: i64) -> i32 {
+    let mut waves = Vec::new();
+    for event in events {
+        let BattleEvent::Hit(hit) = event else {
+            continue;
+        };
+        let wave = (hit.origin, hit.source_uid, hit.damage_from);
+        if hit.target_uid == target_uid && !waves.contains(&wave) {
+            waves.push(wave);
+        }
+    }
+    i32::try_from(waves.len()).unwrap_or(i32::MAX).max(1)
+}
+
+/// 坚固 (act 112) loses one count per damage wave, not per action: officially 纸信圈儿's hit and
+/// its follow-up take two counts, 卡珊德拉's hit and two follow-ups take three (capture of
+/// 2026-12-13, 岔路口), which empties the 卡邦克鲁 so it transforms on its team's next action.
+fn per_wave_charge(
+    feature: &crate::engine::manager::buff::ActiveBuffFeature,
+    op: crate::engine::skill::rule::output::RuleOp,
+    waves: i32,
+) -> crate::engine::skill::rule::output::RuleOp {
+    use crate::engine::manager::buff::BuffCommand;
+    use crate::engine::skill::rule::output::{BattleCommand, RuleOp};
+    if waves <= 1
+        || crate::engine::skill::buff_act::feature_kind(feature)
+            != Some(crate::engine::skill::buff_act::registry::BuffActKind::AttrOnlyCalDamageBeAttacked)
+    {
+        return op;
+    }
+    match op {
+        RuleOp::Command(BattleCommand::Buff(BuffCommand::ConsumeAttackCharge(mut consume))) => {
+            consume.amount = consume.amount.saturating_mul(waves);
+            RuleOp::Command(BattleCommand::Buff(BuffCommand::ConsumeAttackCharge(consume)))
+        }
+        op => op,
+    }
+}
+
 pub(in crate::engine::runtime::drain) fn ordered_hit_entities(
     events: &[BattleEvent],
     select: impl Fn(&crate::engine::event::payload::HitEvent) -> i64,
@@ -545,4 +591,109 @@ pub(in crate::engine::runtime::drain) fn ordered_hit_entities(
         }
     }
     entities
+}
+
+#[cfg(test)]
+mod wave_tests {
+    use super::*;
+    use crate::engine::{
+        event::payload::HitEvent,
+        manager::{
+            buff::{ActiveBuffFeature, BuffCommand, BuffConsume, BuffSelector, DepletedBuff},
+            hp::HurtDamageFromType,
+        },
+        skill::rule::{
+            CommandOrigin, DefinitionKey, RuleDomain,
+            output::{BattleCommand, RuleOp},
+        },
+    };
+
+    fn origin(opcode: i32, name: &'static str) -> CommandOrigin {
+        CommandOrigin {
+            domain: RuleDomain::BuffAct,
+            key: DefinitionKey::new(opcode, name),
+        }
+    }
+
+    fn hit(source_uid: i64, target_uid: i64, origin: CommandOrigin, from: HurtDamageFromType) -> BattleEvent {
+        BattleEvent::Hit(HitEvent {
+            origin,
+            source_uid,
+            target_uid,
+            skill_id: 1,
+            amount: 1,
+            resolved_damage: 1,
+            shield_absorbed: 0,
+            career_restraint: false,
+            damage_from: from,
+            typed_attack: None,
+            share_count: 0,
+            received_share_count: 0,
+            defeat: None,
+            assassinate: false,
+            ignore_riposte: false,
+        })
+    }
+
+    fn sturdiness(act_type: &str) -> ActiveBuffFeature {
+        ActiveBuffFeature {
+            owner_uid: -2,
+            source_uid: -2,
+            buff_uid: 7,
+            buff_id: 302,
+            amount: 5,
+            team_type: 2,
+            owner_alive: true,
+            act_type: act_type.to_owned(),
+            effect_time: 0,
+            effect_condition: 0,
+            raw: "112#206#250#1".to_owned(),
+            values: vec![112, 206, 250, 1],
+        }
+    }
+
+    fn consume(amount: i32) -> RuleOp {
+        RuleOp::Command(BattleCommand::Buff(BuffCommand::ConsumeAttackCharge(BuffConsume {
+            origin: origin(112, "AttrOnlyCalDamageBeAttacked"),
+            target_uid: -2,
+            selector: BuffSelector::Uid(7),
+            amount,
+            depleted: DepletedBuff::Remove,
+        })))
+    }
+
+    #[test]
+    fn each_damage_wave_on_a_target_counts_once() {
+        // 卡珊德拉's hit, her mark's follow-up and 纸信圈儿's field follow-up on -2; the mark's
+        // follow-up also strikes -3 (official capture of 2026-12-13, 岔路口).
+        let skill = origin(0, "Damage");
+        let mark = origin(863, "CreateAdditionalDamage");
+        let events = [
+            hit(20, -2, skill, HurtDamageFromType::Skill),
+            hit(20, -3, skill, HurtDamageFromType::Skill),
+            hit(20, -2, mark, HurtDamageFromType::Additional),
+            hit(20, -3, mark, HurtDamageFromType::Additional),
+            hit(30, -2, mark, HurtDamageFromType::Additional),
+        ];
+        assert_eq!(damage_waves(&events, -2), 3);
+        assert_eq!(damage_waves(&events, -3), 2);
+        assert_eq!(damage_waves(&events, -1), 1);
+    }
+
+    #[test]
+    fn sturdiness_spends_one_count_per_wave() {
+        assert_eq!(
+            per_wave_charge(&sturdiness("AttrOnlyCalDamageBeAttacked"), consume(1), 3),
+            consume(3)
+        );
+        assert_eq!(
+            per_wave_charge(&sturdiness("AttrOnlyCalDamageBeAttacked"), consume(1), 1),
+            consume(1)
+        );
+        // Other charge-consuming acts keep one charge per action.
+        assert_eq!(
+            per_wave_charge(&sturdiness("AttrOnlyCalDamageBeAttackedType"), consume(1), 3),
+            consume(1)
+        );
+    }
 }

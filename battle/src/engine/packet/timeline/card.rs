@@ -108,11 +108,24 @@ pub(super) fn project_card(
             effects.push(EffectPacket::hero_upgrade(owner_uid, 0, entity.clone()));
             effects
         }
-        CardChangeKind::AiOwnerRemoved => changes
-            .owner_removal
-            .map(|removal| EffectPacket::remove_entity_cards(removal.owner_uid, removal.team_type))
-            .into_iter()
-            .collect(),
+        CardChangeKind::AiOwnerRemoved => {
+            let mut effects = changes
+                .owner_removal
+                .map(|removal| {
+                    EffectPacket::remove_entity_cards(removal.owner_uid, removal.team_type)
+                })
+                .into_iter()
+                .collect::<Vec<_>>();
+            // A fallen hero's cards leaving can bring matching cards together;
+            // they compose at once and the client is told, as officially.
+            if changes.owner_removal.is_some_and(|removal| {
+                crate::engine::fight::rules::Side::Attacker.is(removal.team_type)
+            }) && !changes.composed_owners.is_empty()
+            {
+                effects.push(CardPacket::cards_compose(Vec::new()));
+            }
+            effects
+        }
         CardChangeKind::AiCardsInvalidated => changes
             .ai_invalidations
             .iter()

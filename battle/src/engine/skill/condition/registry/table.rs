@@ -74,7 +74,7 @@ condition_definitions! {
     [19102] "HasBuffId" => buff::buff_present, filters_behavior_targets(setup_route(SetupStage::RoundStartCondition, 102, &[]));
     [18201] "HasBuff" => buff::primary_status_present, predicate(&[EventKind::BuffChanged]);
     [18202] "HasBuff" => buff::any_status_present, incoming_attack_modifier(event_trigger(EventKind::SkillAction, None));
-    [18203] "HasBuff" => buff::attack_status_present, predicate(&[EventKind::BuffChanged]);
+    [18203] "HasBuff" => buff::attack_status_present, behavior_trigger(predicate(&[EventKind::BuffChanged]), DefinitionKey::new(1, "AddBuff"), EventKind::SkillAction, SkillPhase::Immediate);
     [18208] "HasBuff" => buff::any_status_present, filters_behavior_targets(event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage)));
     [18301] "HasBuff" => buff::first_status_present, filters_behavior_targets(event_trigger(EventKind::SmallRoundEnd, None));
     [18302] "HasBuff" => buff::first_status_present, event_trigger(EventKind::RoundEnd, None);
@@ -126,7 +126,9 @@ condition_definitions! {
     [57101] "NoBuffId" => buff::buff_absent, filters_behavior_targets(setup_route(SetupStage::RoundStartCondition, 101, &[]));
     [57102] "NoBuffId" => buff::single_buff_absent, filters_behavior_targets(setup_route(SetupStage::RoundStartCondition, 102, &[]));
     [57104] "NoBuffId" => buff::buff_absent, filters_behavior_targets(predicate(&[EventKind::RoundStart]));
-    [57212] "NoBuffId" => buff::buff_list_absent, requires_event_driver(strict_arguments(predicate(&[])), EventKind::AllyAction);
+    // The 卡邦克鲁 transforms (104320841/941, 104321041) use it alone: after a teammate acts,
+    // if the owner has lost its 坚固 (type 1011). Beside 25212 the merged route keeps 25212.
+    [57212] "NoBuffId" => buff::buff_list_absent, strict_arguments(event_trigger(EventKind::AllyAction, None));
     [57213] "NoBuffId" => buff::buff_absent, filters_behavior_targets(event_trigger(EventKind::SkillAction, Some(SkillPhase::HitPassives)));
     [57301] "NoBuffId" => buff::buff_absent, filters_behavior_targets(event_trigger(EventKind::SmallRoundEnd, None));
     [57302] "NoBuffId" => buff::positive_buff_absent, filters_behavior_targets(event_trigger(EventKind::RoundEnd, None));
@@ -136,8 +138,12 @@ condition_definitions! {
     [539301] "PerSelfTeamTypeType2BuffTypeIdNum" => buff::per_field_ally_status_type_count, event_trigger(EventKind::SmallRoundEnd, None);
     [51201] "HasTypeIdBuffMoreThan" => buff::buff_type_at_least, reads_action_start(event_trigger(EventKind::SkillAction, Some(SkillPhase::Immediate)));
     [51402] "HasTypeIdBuffMoreThan" => buff::buff_type_at_least, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit));
-    [51203] "HasTypeIdBuffMoreThan" => buff::buff_type_at_least, event_trigger(EventKind::SkillAction, Some(SkillPhase::Immediate));
+    // Judges each target of the action: officially 冷周六's 31160143 fires on
+    // her mass ultimate when any enemy it hits carries 石棉鳞片, and gives
+    // 【僵硬】 to those enemies only.
+    [51203] "HasTypeIdBuffMoreThan" => buff::buff_type_at_least, filters_behavior_targets(uses_active_skill_targets(event_trigger(EventKind::SkillAction, Some(SkillPhase::Immediate))));
     [51210] "HasTypeIdBuffMoreThan" => buff::buff_type_at_least, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit));
+    [51208] "HasTypeIdBuffMoreThan" => buff::buff_type_at_least, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage));
     [51212] "HasTypeIdBuffMoreThan" => buff::buff_type_at_least, predicate(&[]);
     [51213] "HasTypeIdBuffMoreThan" => buff::buff_type_at_least, predicate(&[]);
     [51301] "HasTypeIdBuffMoreThan" => buff::buff_type_at_least, event_trigger(EventKind::SmallRoundEnd, None);
@@ -163,6 +169,7 @@ condition_definitions! {
     [536208] "TypeIdBuffCountLessThan" => buff::buff_type_at_most, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage));
     [536201] "TypeIdBuffCountLessThan" => buff::buff_type_at_most, event_trigger(EventKind::SkillAction, Some(SkillPhase::Immediate));
     [536210] "TypeIdBuffCountLessThan" => buff::buff_type_at_most, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit));
+    [82201] "HasTypeIdBuffLessThan" => buff::buff_type_at_most, reads_action_start(event_trigger(EventKind::SkillAction, Some(SkillPhase::Immediate)));
     [512032, 51004] "HasTypeIdBuffMoreThan" => buff::buff_type_at_least, predicate(&[EventKind::BuffChanged]);
     [51002] "HasTypeIdBuffMoreThan" => buff::buff_type_at_least, setup_route(SetupStage::EnterFight, 0, &[]);
     [51102] "HasTypeIdBuffMoreThan" => buff::buff_type_at_least, setup_route(SetupStage::RoundStartCondition, 102, &[]);
@@ -294,6 +301,8 @@ condition_definitions! {
     [595210] "TargetIncludeHero" => target_identity::positive_active_skill_source_model, predicate(&[]);
     [1000212] "TeamContainHero" => target_identity::team_contains_model, predicate(&[]);
     [643004] "HasConditionTarget" => target_identity::team_model_presence, predicate(&[]);
+    // 阿利克西欧斯's 31220148 gates its 【刺杀】 reaction on Ezio/Kassandra.
+    [643212] "HasConditionTarget" => target_identity::team_model_presence, predicate(&[]);
     [585208] "TargetIsSelf" => target_identity::target_is_self, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage));
     [586208] "TargetIsTeamNoMe" => target_identity::target_is_ally_not_self, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage));
     [16002] "TargetCareer" => career::target_career, filters_behavior_targets(setup_route(SetupStage::EnterFight, 0, &[]));
@@ -397,9 +406,11 @@ condition_definitions! {
     [403203] "SkillExtraType" => extra::active_action, event_trigger(EventKind::SkillEffectStarted, Some(SkillPhase::Immediate));
     [403210] "SkillExtraType" => extra::active_action, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit));
     [626210] "ActionSkillExtraType" => extra::active_action_kinds, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit));
+    // 灰调蓝's 真实淬炼: an extra action's hit marks the target twice more.
+    [626208] "ActionSkillExtraType" => extra::active_action_kind_list, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage));
     [403212] "SkillExtraType" => extra::skill_extra_type, event_trigger(EventKind::AllyAction, None);
     [626212] "ActionSkillExtraType" => extra::action_skill_extra_type, event_trigger(EventKind::AllyAction, None);
-    [656212] "SelfBuffTypeTargetBuffTypes" => buff::self_buff_type_target_buff_types, event_trigger(EventKind::AllyAction, None);
+    [656212] "SelfBuffTypeTargetBuffTypes" => buff::self_buff_type_target_buff_types, filters_behavior_targets(event_trigger(EventKind::AllyAction, None));
     [180203] "PowerCompare" => resource::power_compare, event_trigger(EventKind::SkillEffectStarted, Some(SkillPhase::Immediate));
     [180208] "PowerCompare" => resource::power_compare, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage));
     [180210] "PowerCompare" => resource::power_compare, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit));
@@ -423,6 +434,8 @@ condition_definitions! {
     [542210] "InMagicCircleId" => magic_circle::present, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit));
     [542402] "InMagicCircleId" => magic_circle::present, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit));
     [542004] "InMagicCircleId" => magic_circle::present, predicate(&[EventKind::FieldChanged]);
+    // 05 = entering the fight, like 544005 NotInMagicCircleId (告死鸟's passive).
+    [542005] "InMagicCircleId" => magic_circle::present, setup_route(SetupStage::EnterFight, 0, &[]);
     [542212] "InMagicCircleId" => magic_circle::active, strict_arguments(predicate(&[EventKind::AllyAction]));
     [542301] "InMagicCircleId" => magic_circle::present, reaction_targets_owner(event_trigger(EventKind::SmallRoundEnd, None));
     [542304] "InMagicCircleId" => magic_circle::present, reaction_targets_owner(event_trigger(EventKind::RoundEndAfterSettlement, None));
@@ -435,6 +448,7 @@ condition_definitions! {
     [510] "MultiHpXIn" => parse::multi_hp_segment, predicate(&[]);
     [552017] "Random" => parse::random, predicate(&[]);
     [552203] "Random" => parse::random, predicate(&[]);
+    [552212] "Random" => parse::random, predicate(&[]);
     [552210 as AFTER_HIT_RANDOM_KEY] "Random" => parse::random, predicate(&[]);
     [34201] "UseSkillEffectTag" => active_skill::effect_tags, event_trigger(EventKind::SkillAction, Some(SkillPhase::Immediate));
     [34208] "UseSkillEffectTag" => active_skill::strict_effect_tags, strict_arguments(event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage)));

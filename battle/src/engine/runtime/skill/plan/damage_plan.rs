@@ -92,8 +92,14 @@ pub(in super::super) fn damage_ops(
         .filter(|targets| !targets.is_empty())
         .cloned()
         .unwrap_or_else(|| targets.clone());
-    let additional_main_target =
-        additional_damage_main_target(invocation, &additional_target_order);
+    // A cast that names an enemy apart from the one it strikes keeps that enemy as its main
+    // target (洛佩拉's round-end 找准靶心: 纸信圈儿's follow-up on the struck enemy is secondary).
+    let additional_main_target = invocation
+        .frame_target
+        .filter(|uid| {
+            *uid != 0 && pool.source_is_attacker(*uid) != pool.source_is_attacker(source_uid)
+        })
+        .or_else(|| additional_damage_main_target(invocation, &additional_target_order));
     execution.record_targets(targets.iter().copied());
     let passive_skills = pool
         .entity(source_uid)

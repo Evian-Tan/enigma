@@ -6,6 +6,14 @@
 //! round off the buff's remaining time, a failed one does not. In the official capture of
 //! 2026-12-12 the cast is a nested step under the buff and the buff is removed as soon as its
 //! last round is spent.
+//!
+//! The official captures of 2026-12-12/13 (ten casts) also show:
+//! - "round end" is the end of the whole round: after the enemies act and the universal cards
+//!   clear, just before the round number changes; never at the end of the player's turn;
+//! - the cast is an extra action: 纸信圈儿's force field spends 2 灵光 on it and the memory
+//!   psychube 434211 counts it;
+//! - the holder's extra actions are attacks too (梁月's own 八灵震慴 sets it off), but 除厄's
+//!   own casts never set off 除厄 again.
 
 use crate::engine::{
     event::{kind::EventKind, payload::BattleEvent},
@@ -17,10 +25,11 @@ use crate::engine::{
         },
     },
     skill::{
-        action::{SkillExecutionMode, SkillInvocation, SkillRequest, SkillTarget},
+        action::{SkillInvocation, SkillRequest, SkillTarget, SkillTrigger},
+        condition::extra::ExtraSkillKind,
         rule::output::{BattleCommand, RuleOp},
         subscriber::BuffActSubscriber,
-        target::TargetPool,
+        target::{TargetPool, TargetResolver},
     },
 };
 
@@ -44,16 +53,11 @@ pub fn rule_ops(
     }
     let is_enemy = |uid: i64| uid != 0 && pool.source_is_attacker(uid) != pool.source_is_attacker(holder);
     let target = match event {
-        // The holder's own attack: an actively used card or ultimate, not a triggered cast
-        // (this buff's own follow-up included).
+        // The holder's own attack, extra actions included, but not a cast made by 除厄.
         BattleEvent::AllyAction(action)
             if action.source_uid == holder
                 && action.is_attack
-                && action.extra_skill_kind == 0
-                && matches!(
-                    action.mode,
-                    SkillExecutionMode::Active | SkillExecutionMode::DirectBig
-                ) =>
+                && action.trigger != SkillTrigger::ProtectTarget =>
         {
             action
                 .attack_target_uid
@@ -63,21 +67,40 @@ pub fn rule_ops(
         BattleEvent::Hit(hit) if hit.target_uid == holder && is_enemy(hit.source_uid) => {
             hit.source_uid
         }
-        BattleEvent::Kind(EventKind::RoundEnd) => pool
-            .entities()
-            .map(|entity| entity.uid)
-            .filter(|uid| is_enemy(*uid) && managers.hp.current(*uid) > 0)
-            .min_by_key(|uid| managers.hp.current(*uid))?,
+        BattleEvent::BuffsSettled(_) | BattleEvent::Kind(EventKind::RoundEndFinalSettlement) => {
+            match pool
+                .entities()
+                .map(|entity| entity.uid)
+                .filter(|uid| is_enemy(*uid) && managers.hp.current(*uid) > 0)
+                .min_by_key(|uid| managers.hp.current(*uid))
+            {
+                Some(weakest) => weakest,
+                // No enemy left to strike: nothing happens and the buff keeps its time.
+                None => return Some(Vec::new()),
+            }
+        }
         _ => return Some(Vec::new()),
+    };
+    // A target the attack has just killed hands the cast on like a played card's target
+    // (official capture of 2026-12-13: 洛伦兹蝴蝶's finisher on -1, 除厄 strikes -2).
+    let target = if managers.hp.current(target) > 0 {
+        target
+    } else {
+        match TargetResolver::retarget_stale_explicit(caster, target, pool, managers) {
+            Some(replacement) => replacement,
+            None => return Some(Vec::new()),
+        }
     };
     if !is_enemy(target) || managers.hp.current(target) <= 0 {
         return Some(Vec::new());
     }
-    let remaining = managers
+    let Some(remaining) = managers
         .buff
-        .snapshot(holder, subscriber.buff_uid)?
-        .duration
-        .unwrap_or_default();
+        .snapshot(holder, subscriber.buff_uid)
+        .map(|buff| buff.duration.unwrap_or_default())
+    else {
+        return Some(Vec::new());
+    };
     if remaining <= 0 {
         return Some(Vec::new());
     }
@@ -88,6 +111,8 @@ pub fn rule_ops(
     }
     .into();
     cast.target = SkillTarget::Explicit(target);
+    cast.extra_skill_kind = Some(ExtraSkillKind::ExtraAction);
+    cast.trigger = SkillTrigger::ProtectTarget;
     let origin = super::command_origin(subscriber)?;
     let spend = if remaining <= 1 {
         BuffCommand::RemoveAfterTrigger(BuffRemove {
@@ -107,6 +132,28 @@ pub fn rule_ops(
         RuleOp::Skill(cast),
         RuleOp::Command(BattleCommand::Buff(spend)),
     ])
+}
+
+/// The cast and the time it costs, as framed officially: both steps come from 梁月 (the buff's
+/// applier) to the holder, and the duration change is a sibling step after the cast's own.
+pub fn scoped_rule_ops(
+    managers: &BattleManagers,
+    pool: &TargetPool,
+    subscriber: &BuffActSubscriber,
+    event: &BattleEvent,
+) -> Option<Vec<super::BuffActRuleOp>> {
+    Some(
+        rule_ops(managers, pool, subscriber, event)?
+            .into_iter()
+            .map(|op| {
+                let separate = matches!(op, RuleOp::Command(_));
+                super::BuffActRuleOp {
+                    group_with_siblings: !separate,
+                    ..super::BuffActRuleOp::subscriber_from_applier(op)
+                }
+            })
+            .collect(),
+    )
 }
 
 #[cfg(test)]

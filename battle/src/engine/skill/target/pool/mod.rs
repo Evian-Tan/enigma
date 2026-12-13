@@ -512,6 +512,11 @@ impl TargetPool {
         self.boss_model_ids.contains(&model_id)
     }
 
+    pub(crate) fn is_boss_enemy(&self, uid: i64) -> bool {
+        self.entity(uid)
+            .is_some_and(|entity| self.is_boss_model(entity.model_id))
+    }
+
     pub fn assist_boss(&self, source_uid: i64) -> Vec<i64> {
         self.team_type(source_uid)
             .and_then(|team| self.assist_bosses.get(&team))

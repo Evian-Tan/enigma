@@ -218,14 +218,28 @@ fn card_ultimate(
 ) -> bool {
     pool.entity(action_owner(source_uid, context))
         .is_some_and(|source| {
-            managers.is_some_and(|managers| {
-                crate::engine::mechanic::card::CardMechanic.is_ultimate_skill(
-                    managers,
-                    context.active_skill_id,
-                    source,
-                )
-            })
+            managers.is_some_and(|managers| counts_as_ultimate(managers, source, context))
         })
+}
+
+/// Whether the active cast counts as `caster`'s ultimate for the ultimate
+/// conditions. Besides its ultimate, a played big card in the hero's own id
+/// range counts: the official server counts 冷周六's 嘶嘶！ for her psychube
+/// and for teammates' "an ally casts an ultimate" (嚼嚼松果's 友谊徽标).
+/// Paying for ultimates is unaffected.
+pub(super) fn counts_as_ultimate(
+    managers: &BattleManagers,
+    caster: &TargetEntity,
+    context: TargetContext,
+) -> bool {
+    crate::engine::mechanic::card::CardMechanic.is_ultimate_skill(
+        managers,
+        context.active_skill_id,
+        caster,
+    ) || (context.active_skill_mode == crate::engine::skill::action::SkillExecutionMode::Active
+        && managers
+            .catalog()
+            .skill_is_unowned_ultimate_of_model(context.active_skill_id, caster.model_id))
 }
 
 fn card_anchor_matches(

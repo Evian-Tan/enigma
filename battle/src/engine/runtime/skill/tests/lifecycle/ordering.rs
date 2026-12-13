@@ -153,13 +153,34 @@ fn source_opening_and_pre_effect_reactions_precede_action_cost() {
         &SkillOpTrigger::Active,
     )
     .unwrap();
-    assert!(immediate.ops.iter().any(|emission| matches!(
-        &emission.op,
-        RuleOp::BeginSkillAction {
-            lifecycle: crate::engine::skill::action::SkillLifecycle::PhaseCompleted(action),
-            cost: crate::engine::manager::ex_point::ExPointCommand::Spend(change),
-        } if action.phase == SkillPhase::Immediate && change.delta == -5
-    )));
+    // The action starts, its immediate reactions settle, and only then is the
+    // ultimate paid (officially a moxie gain at full moxie is lost to the cap).
+    let started = immediate
+        .ops
+        .iter()
+        .position(|emission| {
+            matches!(
+                &emission.op,
+                RuleOp::PaidSkillStarted(
+                    crate::engine::skill::action::SkillLifecycle::PhaseCompleted(action),
+                ) if action.phase == SkillPhase::Immediate
+            )
+        })
+        .expect("the immediate phase starts the action");
+    let paid = immediate
+        .ops
+        .iter()
+        .position(|emission| {
+            matches!(
+                &emission.op,
+                RuleOp::PaySkillAction {
+                    cost: crate::engine::manager::ex_point::ExPointCommand::Spend(change),
+                    ..
+                } if change.delta == -5
+            )
+        })
+        .expect("the ultimate is paid");
+    assert!(started < paid);
     assert_eq!(execution.moxie_spent, 5);
 }
 
@@ -259,14 +280,26 @@ fn paid_skill_prepares_effects_between_immediate_commands_and_payment() {
         .position(|emission| {
             matches!(
                 &emission.op,
-                RuleOp::BeginSkillAction {
-                    lifecycle: crate::engine::skill::action::SkillLifecycle::PhaseCompleted(action),
-                    cost: crate::engine::manager::ex_point::ExPointCommand::Spend(change),
-                } if action.phase == SkillPhase::Immediate && change.delta == -5
+                RuleOp::PaidSkillStarted(
+                    crate::engine::skill::action::SkillLifecycle::PhaseCompleted(action),
+                ) if action.phase == SkillPhase::Immediate
             )
         })
         .unwrap();
-    assert!(command < prepared && prepared < lifecycle);
+    let payment = emission
+        .ops
+        .iter()
+        .position(|emission| {
+            matches!(
+                &emission.op,
+                RuleOp::PaySkillAction {
+                    cost: crate::engine::manager::ex_point::ExPointCommand::Spend(change),
+                    ..
+                } if change.delta == -5
+            )
+        })
+        .unwrap();
+    assert!(command < prepared && prepared < lifecycle && lifecycle < payment);
 
     let continuation = emission.continuation.expect("Immediate phase continuation");
     let continuation_emission = emit_ops(

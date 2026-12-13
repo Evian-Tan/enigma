@@ -182,3 +182,53 @@ fn terminal_v7_winner_completes_the_allied_round_skill() {
         assert_eq!(managers.terminal_outcome(), Some(BattleOutcome::Victory));
     }
 }
+
+#[test]
+fn a_version_six_battle_that_is_won_or_lost_sends_no_round_change() {
+    init_config();
+    // Officially a version 5/6 battle ends in the round it is decided, with no round change
+    // (captures of 2026-12-12/13: 岔路口 ×12, 3240117 ×2, 100104); running out of rounds keeps
+    // the legacy change to 0.
+    let fight = Fight {
+        version: Some(6),
+        attacker: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(10),
+                team_type: Some(1),
+                current_hp: Some(100),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        defender: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(-1),
+                team_type: Some(2),
+                current_hp: Some(0),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let managers = BattleManagers::seeded(&fight);
+    let round_changes = |outcome| {
+        let (round_start, _) =
+            crate::engine::runtime::schedule::run_finished_round_transition(&managers, outcome, 3);
+        round_start
+            .frames
+            .iter()
+            .flat_map(|frame| frame.items.iter())
+            .filter_map(|item| match item {
+                crate::engine::runtime::record::FrameItem::Cue(RoundCue::ChangeRound { round }) => {
+                    Some(*round)
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+
+    assert!(round_changes(BattleOutcome::Victory).is_empty());
+    assert!(round_changes(BattleOutcome::Defeat).is_empty());
+    assert_eq!(round_changes(BattleOutcome::OutOfRounds), vec![0]);
+}

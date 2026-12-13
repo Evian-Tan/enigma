@@ -146,6 +146,7 @@ pub mod real_damage_kill;
 pub mod rebound;
 pub mod record_replace_magic_circle;
 pub mod card_area_red_or_blue;
+pub mod cold_saturday;
 pub mod protect_target_use_skill;
 pub mod red_or_blue_count;
 pub mod registry;
@@ -585,7 +586,7 @@ pub fn try_rule_ops(
     } else if let Some(handler) = definition.runtime.fallible_scoped_handler {
         handler(&mut context)?
     } else {
-        let Some(ops) = registry::linked_rule_ops(
+        let Some(mut ops) = registry::linked_rule_ops(
             subscriber.owner_uid,
             subscriber.key.definition.opcode,
             &subscriber.act_type,
@@ -593,6 +594,16 @@ pub fn try_rule_ops(
         ) else {
             return Ok(None);
         };
+        if definition.kind == registry::BuffActKind::ConsumeBuffContinueChannel
+            && let Some(aim) =
+                selected_enemy_target(context.managers, context.pool, subscriber.owner_uid)
+        {
+            for op in &mut ops {
+                if let RuleOp::Skill(invocation) = op {
+                    invocation.frame_target.get_or_insert(aim);
+                }
+            }
+        }
         scoped_rule_ops(
             definition.runtime.frame_scope,
             definition.runtime.frame_source,
@@ -602,6 +613,26 @@ pub fn try_rule_ops(
     Ok(Some(with_runtime_marker(
         definition, subscriber, event, ops,
     )))
+}
+
+/// The enemy the player last aimed a card at this round, while it lives. Officially a channel
+/// that picks its own victim at round end (洛佩拉's 找准靶心 strikes the enemy with the most
+/// burn) still names this enemy as its target, and it is the main target for follow-up damage
+/// (capture of 2026-12-13, 岔路口: aimed -3, struck -1; aimed -2, struck -3).
+fn selected_enemy_target(
+    managers: &crate::engine::manager::BattleManagers,
+    pool: &crate::engine::skill::target::TargetPool,
+    owner_uid: i64,
+) -> Option<i64> {
+    let owner_attacker = pool.source_is_attacker(owner_uid);
+    let aimed = managers
+        .card
+        .played()
+        .iter()
+        .rev()
+        .filter_map(|played| played.target_uid)
+        .find(|uid| *uid != 0 && pool.source_is_attacker(*uid) != owner_attacker)?;
+    (managers.hp.current(aimed) > 0).then_some(aimed)
 }
 
 fn event_source_uid(event: &BattleEvent) -> Option<i64> {

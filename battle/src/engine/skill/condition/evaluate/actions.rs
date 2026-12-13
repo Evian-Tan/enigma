@@ -227,13 +227,7 @@ pub(super) fn teammate_use_ex_skill(
     pool.allies(source_uid).iter().any(|ally| {
         ally.uid == caster_uid
             && ally.ex_skill != 0
-            && managers.is_some_and(|managers| {
-                crate::engine::mechanic::card::CardMechanic.is_ultimate_skill(
-                    managers,
-                    context.active_skill_id,
-                    ally,
-                )
-            })
+            && managers.is_some_and(|managers| super::counts_as_ultimate(managers, ally, context))
     }) || active_assist_ultimate(caster_uid, managers, pool, context)
         && pool.team_type(caster_uid) == pool.team_type(source_uid)
 }

@@ -438,10 +438,26 @@ pub(crate) fn execute_rule_op(
             managers.execute_entity_skill(command)?;
             Ok(RuleOutcome::StateChanged)
         }
-        RuleOp::ActionHandSettlement { origin } => {
-            let composition = managers.execute_card(
-                crate::engine::manager::card::CardCommand::ComposeAdjacent { origin },
-            )?;
+        RuleOp::ActionHandSettlement {
+            origin,
+            skip_fallen,
+        } => {
+            let command = if skip_fallen {
+                let fallen = managers
+                    .card
+                    .hand()
+                    .iter()
+                    .filter_map(|card| card.uid)
+                    .filter(|uid| managers.hp.current(*uid) <= 0)
+                    .collect();
+                crate::engine::manager::card::CardCommand::ComposeAdjacentAmongLiving {
+                    origin,
+                    fallen,
+                }
+            } else {
+                crate::engine::manager::card::CardCommand::ComposeAdjacent { origin }
+            };
+            let composition = managers.execute_card(command)?;
             for event in composition.events() {
                 events.push(event);
             }
@@ -758,6 +774,9 @@ pub(crate) fn execute_rule_op(
             else {
                 return Err(RuleExecutionError::UnexpectedSkill);
             };
+            managers
+                .hp
+                .capture_action_start(action.source_uid, action.skill_id);
             events.push(crate::engine::event::payload::BattleEvent::SkillAction(
                 action.clone(),
             ));
