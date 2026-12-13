@@ -8,6 +8,13 @@ use sonettobuf::{
 
 type CritKey = (i32, i64, i64);
 
+/// Buff acts whose periodic genesis damage is written as Origindamage/Origincrit.
+const ORIGIN_DAMAGE_KINDS: &[BuffActKind] = &[
+    BuffActKind::TidalTempoSettlement,
+    // 冷周六's 石棉鳞片 tick.
+    BuffActKind::ColdSaturdayHurt,
+];
+
 pub(super) fn choices(game_data: &config::GameDB, round: &FightRound) -> Vec<(CritKey, bool)> {
     let mut observed = HashMap::new();
     for step in &round.fight_step {
@@ -48,11 +55,11 @@ fn identify(
         return None;
     }
     let effect_type = effect.effect_type?;
-    let (kind, is_crit) = match EffectType::try_from(effect_type).ok()? {
-        EffectType::Origindamage => (BuffActKind::TidalTempoSettlement, false),
-        EffectType::Origincrit => (BuffActKind::TidalTempoSettlement, true),
-        EffectType::Deadlypoisonorigindamage => (BuffActKind::DeadlyPoison, false),
-        EffectType::Deadlypoisonorigincrit => (BuffActKind::DeadlyPoison, true),
+    let (kinds, is_crit): (&[BuffActKind], bool) = match EffectType::try_from(effect_type).ok()? {
+        EffectType::Origindamage => (ORIGIN_DAMAGE_KINDS, false),
+        EffectType::Origincrit => (ORIGIN_DAMAGE_KINDS, true),
+        EffectType::Deadlypoisonorigindamage => (&[BuffActKind::DeadlyPoison], false),
+        EffectType::Deadlypoisonorigincrit => (&[BuffActKind::DeadlyPoison], true),
         _ => return None,
     };
     let carrier_id = step.act_id?;
@@ -74,7 +81,7 @@ fn identify(
         resolve_feature(Some(game_data), raw).is_some_and(|feature| {
             feature.arguments_supported
                 && feature.act_id == Some(act_id)
-                && feature.kind == Some(kind)
+                && feature.kind.is_some_and(|kind| kinds.contains(&kind))
         })
     });
     matches.then_some(((carrier_id, source_uid, target_uid), is_crit))
