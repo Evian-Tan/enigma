@@ -39,6 +39,7 @@ pub use hero::CharacterVoiceType;
 mod player;
 mod reward_query;
 mod room;
+pub use room::{ROOM_RESOURCE_NONE, ROOM_RESOURCE_RIVER, RoomBlockResources};
 mod scene;
 mod skill_query;
 mod summon_query;

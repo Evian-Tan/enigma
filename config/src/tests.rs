@@ -1,4 +1,5 @@
 mod exploration;
+mod room_blocks;
 
 #[test]
 fn character_voice_types_distinguish_summon_from_skin_unlocks() {

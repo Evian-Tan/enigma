@@ -201,7 +201,9 @@ pub mod atomic_talent;
 pub mod autochess_task;
 pub mod battle;
 pub mod bgm_switch;
+pub mod block;
 pub mod block_package;
+pub mod block_package_data;
 pub mod bonus;
 pub mod bp;
 pub mod bp_des;
@@ -669,7 +671,9 @@ pub struct GameDB {
     pub autochess_task: autochess_task::AutochessTaskTable,
     pub battle: battle::BattleTable,
     pub bgm_switch: bgm_switch::BgmSwitchTable,
+    pub block: block::BlockTable,
     pub block_package: block_package::BlockPackageTable,
+    pub block_package_data: block_package_data::BlockPackageDataTable,
     pub bonus: bonus::BonusTable,
     pub bp: bp::BpTable,
     pub bp_des: bp_des::BpDesTable,
@@ -1541,9 +1545,15 @@ impl GameDB {
         let bgm_switch = bgm_switch::BgmSwitchTable::load(
             &format!("{}/bgm_switch.json", data_dir)
         ).map_err(|e| anyhow::anyhow!("Failed to load bgm_switch.json: {}", e))?;
+        let block = block::BlockTable::load(
+            &format!("{}/block.json", data_dir)
+        ).map_err(|e| anyhow::anyhow!("Failed to load block.json: {}", e))?;
         let block_package = block_package::BlockPackageTable::load(
             &format!("{}/block_package.json", data_dir)
         ).map_err(|e| anyhow::anyhow!("Failed to load block_package.json: {}", e))?;
+        let block_package_data = block_package_data::BlockPackageDataTable::load(
+            &format!("{}/block_package_data.json", data_dir)
+        ).map_err(|e| anyhow::anyhow!("Failed to load block_package_data.json: {}", e))?;
         let bonus = bonus::BonusTable::load(
             &format!("{}/bonus.json", data_dir)
         ).map_err(|e| anyhow::anyhow!("Failed to load bonus.json: {}", e))?;
@@ -2535,7 +2545,9 @@ impl GameDB {
             autochess_task,
             battle,
             bgm_switch,
+            block,
             block_package,
+            block_package_data,
             bonus,
             bp,
             bp_des,

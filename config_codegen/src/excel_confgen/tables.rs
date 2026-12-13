@@ -166,6 +166,8 @@ pub const FILTER_TABLES: &[&str] = &[
     "production_line",
     "production_line_level",
     "block_package",
+    "block",
+    "block_package_data",
     "room_building",
     "manufacture_const",
     "room_character_interaction",

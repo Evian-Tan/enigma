@@ -47,6 +47,19 @@ async fn main() -> anyhow::Result<()> {
     config::configs::init(excel_data_directory().to_str().unwrap())?;
     let tables = config::configs::get();
     info!("Game data loaded");
+    let room_blocks = tables.room_block_resources().known_blocks();
+    if room_blocks == 0 {
+        tracing::warn!(
+            "Room blocks: block.json / block_package_data.json are empty, so river and plant room tasks cannot progress"
+        );
+    } else {
+        info!(
+            "Room blocks: {} blocks in {} packages, {} defines",
+            room_blocks,
+            tables.block_package_data.len(),
+            tables.block.len()
+        );
+    }
 
     let state: &'static AppState = Box::leak(Box::new(AppState::new(db, tables)));
     if common::muip_gm_enabled() {
