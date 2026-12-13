@@ -86,6 +86,15 @@ pub async fn on_equip_break(
     push::send_currency_change_push(ctx, player_id, changed_currencies).await?;
     push::send_item_change_push(ctx, player_id, changed_items, Vec::new(), Vec::new()).await?;
     push::send_equip_update_push(ctx, player_id, changed_uids).await?;
+    task_events::notify(
+        ctx,
+        player_id,
+        TaskEvent::DoneCount {
+            name: "EquipBreakLv1",
+            count: 1,
+        },
+    )
+    .await?;
     ctx.send_reply(CmdId::EquipBreakCmd, reply, 0, req.up_tag)
         .await
 }
@@ -99,6 +108,21 @@ pub async fn on_equip_refine(
     let inventory = player.inventory;
     let msg = EquipRefineRequest::decode(&req.data[..])?;
     let target_uid = msg.target_uid.ok_or(AppError::InvalidRequest)?;
+    // 饕餮 and 贪欲 are the sp refine materials (equip isSpRefine).
+    let mut sp_refine = false;
+    for uid in &msg.eat_uids {
+        if let Ok(equip) =
+            database::db::game::equipment::get_equipment_by_uid(ctx.state.db, player_id, *uid)
+                .await
+        {
+            sp_refine |= ctx
+                .state
+                .tables
+                .equip
+                .get(equip.equip_id)
+                .is_some_and(|row| row.is_sp_refine != 0);
+        }
+    }
     let (reply, changed_uids, delete_uids) = inventory
         .refine_equip(ctx.state.db, target_uid, msg.eat_uids)
         .await?;
@@ -111,6 +135,17 @@ pub async fn on_equip_refine(
         .await?;
     }
     push::send_equip_update_push(ctx, player_id, changed_uids).await?;
+    if sp_refine {
+        task_events::notify(
+            ctx,
+            player_id,
+            TaskEvent::DoneCount {
+                name: "EquipSpRefineLv",
+                count: 1,
+            },
+        )
+        .await?;
+    }
     ctx.send_reply(CmdId::EquipRefineCmd, reply, 0, req.up_tag)
         .await
 }

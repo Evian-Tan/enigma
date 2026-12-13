@@ -7,6 +7,7 @@ use super::battle_pass;
 pub mod act128;
 mod activity;
 mod event;
+mod novice;
 mod weekwalk;
 
 pub use activity::{
@@ -17,6 +18,7 @@ pub use event::{
     ProductionLineAction, TaskEvent, sync_event_tasks, sync_event_tasks_in_transaction,
     sync_hero_invitation_claims_in_transaction,
 };
+pub use novice::{NoviceHero, NoviceState, novice_state};
 pub use weekwalk::sync_weekwalk_tasks;
 pub(crate) use weekwalk::sync_weekwalk_tasks_in_transaction;
 

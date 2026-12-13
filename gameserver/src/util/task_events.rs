@@ -176,5 +176,14 @@ pub async fn notify(
         crate::util::push::send_player_card_info_push(ctx, player_id).await?;
     }
 
-    Ok(())
+    refresh_novice_tasks(ctx).await
+}
+
+/// Novice tasks mostly read account state (levels, stars, psychubes, the
+/// Wilderness...), so they are recomputed after anything that may change it and
+/// the ones that moved are pushed.
+pub async fn refresh_novice_tasks(ctx: &mut ConnectionContext) -> Result<(), AppError> {
+    let db = ctx.state.db;
+    let tasks = ctx.player_mut()?.tasks.sync_novice(db).await?;
+    notify_tasks(ctx, tasks).await
 }

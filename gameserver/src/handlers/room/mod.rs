@@ -43,5 +43,6 @@ async fn settle_room_tasks(ctx: &mut ConnectionContext) -> Result<(), AppError> 
         .room
         .sync_room_tasks(ctx.state.db, ctx.state.tables)
         .await?;
-    task_events::notify_tasks(ctx, tasks).await
+    task_events::notify_tasks(ctx, tasks).await?;
+    task_events::refresh_novice_tasks(ctx).await
 }

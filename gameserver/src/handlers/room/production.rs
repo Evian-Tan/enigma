@@ -140,6 +140,7 @@ pub async fn on_room_level_up(
         .sync_room_tasks(ctx.state.db, ctx.state.tables)
         .await?;
     task_events::notify_tasks(ctx, tasks).await?;
+    task_events::refresh_novice_tasks(ctx).await?;
     ctx.send_reply(CmdId::RoomLevelUpCmd, reply.reply, 0, req.up_tag)
         .await
 }

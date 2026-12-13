@@ -9,6 +9,7 @@ use sonettobuf::{
 use sqlx::SqlitePool;
 use std::collections::HashMap;
 
+mod novice;
 mod rewards;
 
 #[cfg(test)]
@@ -52,6 +53,13 @@ impl TaskManager {
         Ok(tasks)
     }
 
+    /// Recomputes the novice tasks from the save and returns the ones that moved.
+    pub async fn sync_novice(&mut self, db: &SqlitePool) -> Result<Vec<UserTask>, AppError> {
+        let tasks = novice::sync_novice_tasks(db, config::configs::get(), self.player_id).await?;
+        self.cache_tasks(&tasks);
+        Ok(tasks)
+    }
+
     pub async fn activity_info(&self, db: &SqlitePool) -> Result<Vec<TaskActivityInfo>, AppError> {
         Ok(task_db::list_activity(db, self.player_id, Vec::new())
             .await?
@@ -81,6 +89,9 @@ impl TaskManager {
         if db_type_ids.is_empty() || db_type_ids.contains(&task_db::TaskType::WeekWalk.id()) {
             task_db::sync_weekwalk_tasks(db, self.player_id).await?;
         }
+        if db_type_ids.is_empty() || db_type_ids.contains(&task_db::TaskType::Novice.id()) {
+            novice::sync_novice_tasks(db, config::configs::get(), self.player_id).await?;
+        }
         let tasks = task_db::list_by_types(db, self.player_id, db_type_ids.clone()).await?;
         self.cache_tasks(&tasks);
         let activity = task_db::list_activity(db, self.player_id, db_type_ids)
@@ -106,9 +117,18 @@ impl TaskManager {
                 .sync_room_tasks(db, config::configs::get())
                 .await?;
         }
+        if config::configs::get().task_guide.get(task_id).is_some() {
+            novice::sync_novice_tasks(db, config::configs::get(), self.player_id).await?;
+        }
         let mut task = task_db::get_by_id(db, self.player_id, task_id)
             .await?
             .ok_or(AppError::InvalidRequest)?;
+        if task.type_id == task_db::TaskType::Novice.id() {
+            let claimed = self.claimed_novice_tasks(db).await?;
+            if !self.novice_open(task_id, &claimed) {
+                return Err(AppError::InvalidRequest);
+            }
+        }
         if task.type_id == task_db::TaskType::Turnback.id() {
             crate::turnback::validate_task_claims(db, self.player_id, &[task_id]).await?;
             task = task_db::get_by_id(db, self.player_id, task_id)
@@ -162,7 +182,10 @@ impl TaskManager {
         if type_id == task_db::TaskType::Turnback.id() {
             crate::turnback::validate_task_claims(db, self.player_id, &task_ids).await?;
         }
-        let claimable = task_db::claimable_tasks(
+        if type_id == task_db::TaskType::Novice.id() {
+            novice::sync_novice_tasks(db, config::configs::get(), self.player_id).await?;
+        }
+        let mut claimable = task_db::claimable_tasks(
             db,
             self.player_id,
             type_id,
@@ -171,6 +194,10 @@ impl TaskManager {
             task_ids.clone(),
         )
         .await?;
+        if type_id == task_db::TaskType::Novice.id() {
+            let claimed = self.claimed_novice_tasks(db).await?;
+            claimable.retain(|task| self.novice_open(task.task_id, &claimed));
+        }
         if type_id == task_db::TaskType::Turnback.id() && task_ids.is_empty() {
             let ids = claimable
                 .iter()
@@ -321,6 +348,29 @@ impl TaskManager {
 
     pub fn record_updates(&mut self, tasks: &[UserTask]) {
         self.cache_tasks(tasks);
+    }
+
+    async fn claimed_novice_tasks(
+        &self,
+        db: &SqlitePool,
+    ) -> Result<std::collections::HashSet<i32>, AppError> {
+        Ok(
+            task_db::list_by_types(db, self.player_id, vec![task_db::TaskType::Novice.id()])
+                .await?
+                .into_iter()
+                .filter(|task| task.finish_count > 0)
+                .map(|task| task.task_id)
+                .collect(),
+        )
+    }
+
+    /// A novice task can be claimed once all its prepose tasks are claimed; until
+    /// then the client does not show it.
+    fn novice_open(&self, task_id: i32, claimed: &std::collections::HashSet<i32>) -> bool {
+        config::configs::get()
+            .task_guide
+            .get(task_id)
+            .is_none_or(|row| novice::novice_task_open(&row.prepose, |id| claimed.contains(&id)))
     }
 
     fn cache_tasks(&mut self, tasks: &[UserTask]) {

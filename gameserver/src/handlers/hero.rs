@@ -380,6 +380,7 @@ pub async fn on_hero_rank_up(
 
     push::send_cost_pushes(ctx, player_id, consumed.item_ids, consumed.currency_ids).await?;
     push::send_hero_updates(ctx, player_id, vec![hero_info]).await?;
+    task_events::refresh_novice_tasks(ctx).await?;
     ctx.send_reply(CmdId::HeroRankUpCmd, reply, 0, req.up_tag)
         .await
 }

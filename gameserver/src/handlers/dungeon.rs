@@ -227,6 +227,15 @@ pub async fn on_use_cloth_skill(
     if let Some(redeal) = redeal {
         ctx.notify(CmdId::RedealCardInfoPushCmd, redeal).await?;
     }
+    task_events::notify(
+        ctx,
+        player_id,
+        TaskEvent::DoneCount {
+            name: "UseClothSkill",
+            count: 1,
+        },
+    )
+    .await?;
     ctx.send_reply(CmdId::UseClothSkillCmd, reply, 0, req.up_tag)
         .await
 }

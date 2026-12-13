@@ -236,3 +236,68 @@ fn battle_pass_selection_excludes_blank_only_windows() {
 
     assert_eq!(pick_current_battle_pass_id(candidates), Some(26));
 }
+
+#[test]
+fn novice_listeners_count_the_matching_events() {
+    assert_eq!(
+        TaskEvent::DungeonPass { chapter_type: 2, count: 1 }.novice_increment("DungeonPassTotal", "2"),
+        Some(1)
+    );
+    assert_eq!(
+        TaskEvent::DungeonPass { chapter_type: 6, count: 1 }.novice_increment("DungeonPassTotal", "2"),
+        None
+    );
+    assert_eq!(
+        TaskEvent::EpisodeFinish { episode_id: 70203 }
+            .novice_increment("EpisodePassCount", "70103#70203#70303#70403"),
+        Some(1)
+    );
+    assert_eq!(
+        TaskEvent::StoreGoodsBought { store_id: 172 }
+            .novice_increment("BuyStoreGoodsTotal", "171#172#173"),
+        Some(1)
+    );
+    assert_eq!(
+        TaskEvent::DoneCount { name: "UseClothSkill", count: 1 }
+            .novice_increment("DoneCountTotal", "UseClothSkill"),
+        Some(1)
+    );
+    assert_eq!(
+        TaskEvent::ProductionLine { action: ProductionLineAction::Create, count: 3 }
+            .novice_increment("DoneCountTotal", "ProductionLine2"),
+        Some(3)
+    );
+    assert_eq!(
+        TaskEvent::ProductionLine { action: ProductionLineAction::Gather, count: 3 }
+            .novice_increment("DoneCountTotal", "ProductionLine2"),
+        None
+    );
+    assert_eq!(
+        TaskEvent::CurrencyDec { currency_id: 10, amount: 60 }
+            .novice_increment("CurrencyDecTotal", "10"),
+        Some(60)
+    );
+}
+
+#[tokio::test]
+async fn hard_story_clears_count_toward_the_novice_task() {
+    // 40024: 在故事中完成5次厄险章节 (DungeonPassTotal 2, max 5).
+    let pool = test_pool().await;
+    for _ in 0..2 {
+        sync_event_tasks(
+            &pool,
+            1,
+            TaskEvent::DungeonPass {
+                chapter_type: 2,
+                count: 1,
+            },
+        )
+        .await
+        .unwrap();
+    }
+    let task = get_by_type_and_id(&pool, 1, TaskType::Novice.id(), 40024)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!((task.progress, task.has_finished), (2, false));
+}

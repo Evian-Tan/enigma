@@ -182,6 +182,43 @@ impl TaskEvent {
         }
     }
 
+    /// Progress a novice task (task_guide) gains from this event.
+    ///
+    /// Only the listeners that count actions are fed here; the ones that read
+    /// account state (levels, stars, placed blocks...) are recalculated by the
+    /// logic crate.
+    pub fn novice_increment(self, listener_type: &str, listener_param: &str) -> Option<i32> {
+        match self {
+            Self::DungeonPass {
+                chapter_type,
+                count,
+            } if listener_type == "DungeonPassTotal"
+                && contains_i32_param(listener_param, chapter_type) =>
+            {
+                Some(count.max(1))
+            }
+            Self::EpisodeFinish { episode_id }
+                if listener_type == "EpisodePassCount"
+                    && contains_i32_param(listener_param, episode_id) =>
+            {
+                Some(1)
+            }
+            Self::StoreGoodsBought { store_id }
+                if listener_type == "BuyStoreGoodsTotal"
+                    && contains_i32_param(listener_param, store_id) =>
+            {
+                Some(1)
+            }
+            Self::ProductionLine {
+                action: ProductionLineAction::Create,
+                count,
+            } if listener_type == "DoneCountTotal" && listener_param == "ProductionLine2" => {
+                Some(count.max(1))
+            }
+            _ => self.achievement_increment(listener_type, listener_param),
+        }
+    }
+
     pub fn progress(self, listener_type: &str, listener_param: &str) -> Option<i32> {
         self.matches(listener_type, listener_param)
             .then(|| self.count())
@@ -273,6 +310,32 @@ pub async fn sync_event_tasks_in_transaction(
             target.task_id,
             event.count(),
             target.max_progress,
+        )
+        .await?
+        {
+            updated.push(task);
+        }
+    }
+
+    let novice: Vec<_> = config::configs::get()
+        .online_guide_tasks()
+        .filter_map(|task| {
+            event
+                .novice_increment(&task.listener_type, &task.listener_param)
+                .map(|delta| (task.id, delta, task.max_progress))
+        })
+        .collect();
+    if !novice.is_empty() {
+        ensure_tasks_for_type_in_transaction(tx, user_id, TaskType::Novice).await?;
+    }
+    for (task_id, delta, max_progress) in novice {
+        if let Some(task) = add_progress_in_transaction(
+            tx,
+            user_id,
+            TaskType::Novice.id(),
+            task_id,
+            delta,
+            max_progress,
         )
         .await?
         {

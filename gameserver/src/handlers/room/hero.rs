@@ -2,7 +2,7 @@ use crate::{
     error::AppError,
     net::{context::ConnectionContext, packet::ClientPacket},
     types::{material_get_approach::MaterialGetApproach, red_dot_id::RedDotId},
-    util::push,
+    util::{push, task_events},
 };
 use prost::Message;
 use sonettobuf::{CmdId, GainRoomHeroFaithRequest, UpdateRoomHeroDataRequest};
@@ -28,6 +28,7 @@ pub async fn on_update_room_hero_data(
         true,
     )
     .await?;
+    task_events::refresh_novice_tasks(ctx).await?;
     ctx.send_reply(CmdId::UpdateRoomHeroDataCmd, reply, 0, req.up_tag)
         .await
 }
@@ -56,6 +57,7 @@ pub async fn on_gain_room_hero_faith(
         false,
     )
     .await?;
+    task_events::refresh_novice_tasks(ctx).await?;
     ctx.send_reply(CmdId::GainRoomHeroFaithCmd, gain.reply, 0, req.up_tag)
         .await
 }
