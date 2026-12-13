@@ -296,6 +296,41 @@ fn decodes_a_session_into_upstreams_timeline_layout() {
 }
 
 #[test]
+fn reads_a_connection_opened_before_the_capture_the_right_way_round() {
+    // The server speaks first in the capture, so the stream tracker takes it for
+    // the client. The client's sequence numbers put a known command where a
+    // reply keeps its own, so a few requests also read as replies; the reading
+    // that frames everything has to win.
+    let time = CmdId::GetServerTimeCmd as i16;
+    let reply = sonettobuf::GetServerTimeReply {
+        server_time: Some(1_797_141_306_904),
+        offset_time: Some(-18_000_000),
+    }
+    .encode_to_vec();
+    let mut down = Vec::new();
+    for tag in 0..8u8 {
+        down.extend(server_packet(time, 0, 0, tag, &reply));
+    }
+    let mut up = Vec::new();
+    for n in 0..4 {
+        up.extend(client_packet((i32::from(time) << 16) | n, time, 0, &[]));
+    }
+    let half = down.len() / 2;
+    let mut file = Pcapng::new();
+    file.tcp(false, 900_000, ACK | PSH, &down[..half]);
+    file.tcp(true, 400_000, ACK | PSH, &up);
+    file.tcp(false, 900_000 + half as u32, ACK | PSH, &down[half..]);
+
+    let (dir, out, summary) = decode("opened_before", &file.bytes);
+    let common = names(&out.join("decoded/common"));
+    let count = |suffix: &str| common.iter().filter(|name| name.ends_with(suffix)).count();
+    assert_eq!(count("_GetServerTimeRequest.json"), 4, "{summary}");
+    assert_eq!(count("_GetServerTimeReply.json"), 8, "{summary}");
+    assert!(summary.contains("0 bytes skipped in 0 resyncs"), "{summary}");
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
 fn starts_in_the_middle_of_a_stream_and_resyncs() {
     let cards = CardInfoPush {
         act_point: Some(1),

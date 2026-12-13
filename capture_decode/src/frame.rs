@@ -115,12 +115,40 @@ fn orientation(connection: &Connection) -> Option<bool> {
             .take(3)
             .any(|run| looks_like_game(run, side, connection.handshake_seen))
     };
-    if parses(&connection.upstream, Side::Client) || parses(&connection.downstream, Side::Server) {
-        return Some(false);
+    let as_seen =
+        parses(&connection.upstream, Side::Client) || parses(&connection.downstream, Side::Server);
+    if connection.handshake_seen {
+        return as_seen.then_some(false);
     }
     let swapped = parses(&connection.downstream, Side::Client)
         || parses(&connection.upstream, Side::Server);
-    (!connection.handshake_seen && swapped).then_some(true)
+    match (as_seen, swapped) {
+        (false, false) => None,
+        (true, false) => Some(false),
+        (false, true) => Some(true),
+        // Without the handshake a few packets can read either way (a connection
+        // opened before the capture once came out as 6 packets the wrong way
+        // round), so keep the reading that frames more of the data.
+        (true, true) => Some(framed(connection, true) > framed(connection, false)),
+    }
+}
+
+/// How many packets the connection splits into, read as seen or swapped.
+fn framed(connection: &Connection, swapped: bool) -> usize {
+    let (up, down) = if swapped {
+        (&connection.downstream, &connection.upstream)
+    } else {
+        (&connection.upstream, &connection.downstream)
+    };
+    let mut frames = Vec::new();
+    let mut stats = SideStats::default();
+    for run in &up.runs {
+        split(connection.id, run, Side::Client, &mut frames, &mut stats);
+    }
+    for run in &down.runs {
+        split(connection.id, run, Side::Server, &mut frames, &mut stats);
+    }
+    frames.len()
 }
 
 /// Total length and command of the packet at `pos`, if its header is plausible.
