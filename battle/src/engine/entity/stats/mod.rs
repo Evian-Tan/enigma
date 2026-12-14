@@ -443,7 +443,7 @@ pub(crate) fn configured_monster_stats(
     })
 }
 
-#[cfg(test)]
+/// The insight rank an accumulated hero level belongs to (3063: 30 → 1, 31 → 2).
 pub fn rank_from_level(hero_id: i32, level: i32) -> i32 {
     configured_rank(
         crate::catalog::BattleCatalog::global().game_data(),

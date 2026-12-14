@@ -11,7 +11,7 @@ pub mod entity {
     pub use crate::engine::entity::{
         builder::EntityBuilder,
         input::{EquipmentBuildInput, HeroBuildInput},
-        stats::{BattleBalance, Stats},
+        stats::{BattleBalance, Stats, rank_from_level},
     };
 }
 

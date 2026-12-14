@@ -2,7 +2,7 @@ use std::{collections::HashMap, path::Path};
 
 use battle::tooling::{
     damage_tracing_enabled,
-    entity::{EntityBuilder, HeroBuildInput, Stats},
+    entity::{EntityBuilder, HeroBuildInput, Stats, rank_from_level},
 };
 use sonettobuf::{Fight, FightEntityInfo, HeroExAttribute, HeroInfo, HeroSpAttribute};
 
@@ -122,10 +122,36 @@ pub fn preview_attributes(
                 "attribute preview has invalid equipment metadata uid={uid} hero={model_id}",
             )
         })?;
-        let stats = battle_balance.map_or_else(
+        let mut stats = battle_balance.map_or_else(
             || Stats::build_for_captured_loadout(&build, &equips),
             |balance| balance.stats_for(&build, &equips),
         );
+        // A recorded fight (StartDungeon useRecord) can field a hero as it was when the
+        // record was made: in the 2026-12-13 01:32 capture 北方哨歌 (3077) starts at level 1
+        // with 636 attack while the roster has her at 180 with resonance. When the
+        // roster's build misses the captured attributes but a build of that level with
+        // no insight or resonance hits them, the hero carries none of the roster's extras.
+        if battle_balance.is_none() && !matches_captured(&stats, entity) {
+            let bare = HeroBuildInput {
+                rank: rank_from_level(model_id, build.level),
+                talent: 0,
+                talent_style: 0,
+                talent_placements: Vec::new(),
+                destiny_rank: 0,
+                destiny_stone: 0,
+                ..build.clone()
+            };
+            let bare_stats = Stats::build_for_captured_loadout(&bare, &equips);
+            if matches_captured(&bare_stats, entity) {
+                if damage_tracing_enabled() {
+                    eprintln!(
+                        "attribute preview uid={uid} hero={model_id} source=bare-level-{} (roster build misses the captured attributes)",
+                        bare.level,
+                    );
+                }
+                stats = bare_stats;
+            }
+        }
 
         if damage_tracing_enabled() {
             eprintln!(
@@ -219,6 +245,17 @@ pub fn build_metadata_source(battle_path: &Path) -> anyhow::Result<&'static str>
 #[cfg(test)]
 fn battle_build_metadata(path: &Path) -> anyhow::Result<HashMap<i64, HeroInfo>> {
     Ok(resolve_build_metadata(path, None)?.0.heroes)
+}
+
+/// Whether built stats give the base attributes the captured fight carries.
+fn matches_captured(stats: &Stats, entity: &FightEntityInfo) -> bool {
+    let Some(attr) = entity.base_attr.as_ref().or(entity.attr.as_ref()) else {
+        return false;
+    };
+    attr.attack == Some(stats.atk)
+        && attr.defense == Some(stats.def)
+        && attr.mdefense == Some(stats.mdef)
+        && attr.hp == Some(stats.hp)
 }
 
 fn preview_build_input(
