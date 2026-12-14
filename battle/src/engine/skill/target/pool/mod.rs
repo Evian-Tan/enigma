@@ -10,6 +10,11 @@ use crate::engine::{
 
 mod buff;
 
+/// `TargetPool::skill_slot` for a cast the official server does not count as actively using
+/// a skill: an incantation 加护 (1138) replaced while it waited in the queue, or the special
+/// skill a 1139 charge releases. Readers of slots 1-3 see it as outside the groups (-1).
+pub const NOT_ACTIVE_SKILL_SLOT: i32 = -2;
+
 use buff::TargetBuff;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -448,6 +453,23 @@ impl TargetPool {
             return -1;
         };
         let effect_id = managers.catalog().skill_effect_id(skill_id);
+        let in_group = |group: &[i32]| group.contains(&skill_id) || group.contains(&effect_id);
+        // While 加护 (1138) is active its forms are the entity's incantations, and the ones it
+        // replaced are not: officially an incantation 加护 replaced while it waited in the
+        // queue no longer counts as actively cast (capture of 2026-12-13 19:15, 5 casts).
+        if let Some((base, replacement)) =
+            crate::engine::skill::buff_act::bendith::active_skill_groups(managers, source_uid)
+        {
+            if in_group(&replacement.group1) {
+                return 1;
+            }
+            if in_group(&replacement.group2) {
+                return 2;
+            }
+            if in_group(&base.group1) || in_group(&base.group2) {
+                return NOT_ACTIVE_SKILL_SLOT;
+            }
+        }
         if source.skill_group1.contains(&skill_id) || source.skill_group1.contains(&effect_id) {
             1
         } else if source.skill_group2.contains(&skill_id)
@@ -458,6 +480,10 @@ impl TargetPool {
             .is_ultimate_skill(managers, skill_id, source)
         {
             3
+        } else if crate::engine::mechanic::extra_round::releases(managers, source_uid, skill_id) {
+            // The special skill a 1139 charge releases in an extra round (小瑞安侬's
+            // 虫虫黑莓唤回术): officially not an active use (same capture, 5 casts).
+            NOT_ACTIVE_SKILL_SLOT
         } else {
             -1
         }

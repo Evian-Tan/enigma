@@ -370,3 +370,86 @@ fn runtime_view_keeps_a_replacement_before_its_defeated_event_subject() {
         vec![-1, -5, -4]
     );
 }
+
+fn little_rhiannon(buffs: Vec<sonettobuf::BuffInfo>) -> sonettobuf::Fight {
+    sonettobuf::Fight {
+        attacker: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(10),
+                model_id: Some(3146),
+                team_type: Some(1),
+                position: Some(1),
+                current_hp: Some(10_000),
+                attr: Some(HeroAttribute {
+                    hp: Some(10_000),
+                    attack: Some(1_000),
+                    ..Default::default()
+                }),
+                skill_group1: vec![31460111, 31460112, 31460113],
+                skill_group2: vec![31460121, 31460122, 31460123],
+                ex_skill: Some(31460131),
+                buffs,
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        defender: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(-1),
+                team_type: Some(2),
+                position: Some(1),
+                current_hp: Some(10_000),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    }
+}
+
+fn buff_on_rhiannon(uid: i64, buff_id: i32) -> sonettobuf::BuffInfo {
+    sonettobuf::BuffInfo {
+        uid: Some(uid),
+        buff_id: Some(buff_id),
+        from_uid: Some(10),
+        duration: Some(4),
+        ..Default::default()
+    }
+}
+
+// 加护 31460133 (1138) replaces her incantations: its forms take slots 1 and 2, and the
+// replaced ones no longer count as actively cast (capture of 2026-12-13 19:15).
+#[test]
+fn skill_group_replacement_moves_the_incantation_slots() {
+    crate::test_support::init_config();
+    let plain = little_rhiannon(Vec::new());
+    let managers = crate::engine::manager::BattleManagers::seeded(&plain);
+    let pool = TargetPool::from_fight(&plain);
+    assert_eq!(pool.skill_slot(&managers, 10, 31460121), 2);
+    assert_eq!(pool.skill_slot(&managers, 10, 31460221), -1);
+
+    let blessed = little_rhiannon(vec![buff_on_rhiannon(1, 31460133)]);
+    let managers = crate::engine::manager::BattleManagers::seeded(&blessed);
+    let pool = TargetPool::from_fight(&blessed);
+    assert_eq!(pool.skill_slot(&managers, 10, 31460211), 1);
+    assert_eq!(pool.skill_slot(&managers, 10, 31460222), 2);
+    assert_eq!(pool.skill_slot(&managers, 10, 31460121), NOT_ACTIVE_SKILL_SLOT);
+    assert_eq!(pool.skill_slot(&managers, 10, 31460112), NOT_ACTIVE_SKILL_SLOT);
+    assert_eq!(pool.skill_slot(&managers, 10, 31460131), 3);
+}
+
+// The special skill her 1139 charge (使役通感 31460141) releases is not an active use.
+#[test]
+fn a_charge_released_special_skill_is_not_an_active_use() {
+    crate::test_support::init_config();
+    let fight = little_rhiannon(vec![buff_on_rhiannon(1, 31460141)]);
+    let managers = crate::engine::manager::BattleManagers::seeded(&fight);
+    let pool = TargetPool::from_fight(&fight);
+    assert_eq!(pool.skill_slot(&managers, 10, 31460181), NOT_ACTIVE_SKILL_SLOT);
+    assert_eq!(pool.skill_slot(&managers, 10, 31460121), 2);
+
+    let without = little_rhiannon(Vec::new());
+    let managers = crate::engine::manager::BattleManagers::seeded(&without);
+    let pool = TargetPool::from_fight(&without);
+    assert_eq!(pool.skill_slot(&managers, 10, 31460181), -1);
+}

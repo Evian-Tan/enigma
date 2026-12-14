@@ -50,10 +50,15 @@ pub(super) fn active_use_skill(
 }
 
 // Arg 4 is "Incantation 1, Incantation 2, or a Conduit skill" (Resonance Energy), i.e. any
-// non-Ultimate slot.
+// non-Ultimate slot. Arg 0 is any skill, except the casts the official server does not
+// count as using one (NOT_ACTIVE_SKILL_SLOT; capture of 2026-12-13 19:15: 小瑞安侬's
+// psychube and an enemy's "when actively attacked" passive never fired on them, 10 casts).
+// Other cards outside the groups still count: 冷周六's 嘶嘶！ fired 109380003 five times.
 fn active_use_slot_matches(slot: i32, active_slot: i32) -> bool {
+    use crate::engine::skill::target::NOT_ACTIVE_SKILL_SLOT;
+
     match slot {
-        0 => true,
+        0 => active_slot != NOT_ACTIVE_SKILL_SLOT,
         4 => matches!(active_slot, 1 | 2),
         slot => active_slot == slot,
     }

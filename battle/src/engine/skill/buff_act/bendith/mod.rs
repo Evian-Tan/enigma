@@ -125,6 +125,32 @@ pub fn replace_entity_skill_group_transaction(
         .collect()
 }
 
+/// The owner's skill groups while a 1138 grant (小瑞安侬's 加护) is active: the groups it
+/// replaced, then the ones it put in their place.
+pub fn active_skill_groups(
+    managers: &BattleManagers,
+    owner_uid: i64,
+) -> Option<(SkillGroupMapping, SkillGroupMapping)> {
+    if !managers
+        .buff
+        .has_buff_act_kind(owner_uid, BuffActKind::ReplaceEntitySkillGroup)
+    {
+        return None;
+    }
+    managers
+        .buff
+        .active_features_where(&managers.hp, |act_id, _, _| act_id == Some(1138))
+        .into_iter()
+        .filter(|feature| {
+            feature.owner_uid == owner_uid
+                && super::is_kind(feature, BuffActKind::ReplaceEntitySkillGroup)
+        })
+        .find_map(|feature| {
+            let replacement = parse_skill_group_mapping(&feature.raw)?;
+            Some((base_skill_groups(managers, &replacement)?, replacement))
+        })
+}
+
 fn base_skill_groups(
     managers: &BattleManagers,
     replacement: &SkillGroupMapping,

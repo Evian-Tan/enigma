@@ -1219,3 +1219,45 @@ fn resonance_energy_active_use_matches_non_ultimate_slots_only() {
     assert!(matches(2));
     assert!(!matches(3));
 }
+
+#[test]
+fn any_skill_active_use_skips_casts_that_are_not_an_active_use() {
+    init_config();
+    let fight = Fight {
+        attacker: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(10),
+                current_hp: Some(1),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let pool = TargetPool::from_fight(&fight);
+    let condition = exact_condition(502210, "ActiveUseSkill", &["0"]);
+    let matches = |active_skill_slot| {
+        condition_matches(
+            &condition,
+            10,
+            &[10],
+            None,
+            &pool,
+            TargetContext {
+                active_skill_source_uid: 10,
+                active_skill_mode: crate::engine::skill::action::SkillExecutionMode::Active,
+                active_skill_slot,
+                direct_skill_body: true,
+                ..Default::default()
+            },
+        )
+    };
+
+    assert!(matches(1));
+    assert!(matches(2));
+    assert!(matches(3));
+    // Cards outside the groups still count (冷周六's 嘶嘶！ fired 109380003 officially) ...
+    assert!(matches(-1));
+    // ... but not an incantation 加护 replaced in the queue or a 1139 special skill.
+    assert!(!matches(crate::engine::skill::target::NOT_ACTIVE_SKILL_SLOT));
+}

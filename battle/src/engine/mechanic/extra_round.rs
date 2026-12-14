@@ -18,6 +18,22 @@ pub struct ExtraRoundGranted {
     pub deck_count: i32,
 }
 
+/// Whether `skill_id` is the special skill the owner's 1139 charge releases.
+pub(crate) fn releases(managers: &BattleManagers, owner_uid: i64, skill_id: i32) -> bool {
+    managers
+        .buff
+        .has_buff_act_kind(owner_uid, BuffActKind::BuffOwnedCharge)
+        && managers
+            .buff
+            .active_features(&managers.hp)
+            .into_iter()
+            .any(|feature| {
+                feature.owner_uid == owner_uid
+                    && buff_act::is_kind(&feature, BuffActKind::BuffOwnedCharge)
+                    && matches!(feature.values.get(1..), Some([_, _, linked]) if *linked == skill_id)
+            })
+}
+
 pub fn grant(managers: &mut BattleManagers, owner_uid: i64) -> Option<ExtraRoundGranted> {
     let feature = managers
         .buff

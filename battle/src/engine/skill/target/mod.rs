@@ -4,7 +4,7 @@ pub mod request;
 pub mod resolve;
 
 pub(crate) use card_selection::CardSelectionResolver;
-pub use pool::{EntityDamageType, TargetContext, TargetEntity, TargetPool};
+pub use pool::{EntityDamageType, NOT_ACTIVE_SKILL_SLOT, TargetContext, TargetEntity, TargetPool};
 pub use request::TargetRequest;
 pub use resolve::{TargetResolver, is_mapped_target_code, is_supported_target, targets_enemy};
 
