@@ -351,6 +351,7 @@ fn invalid_temporary_card_does_not_mutate_the_hand() {
         reserve_id: 0,
         team_type: 1,
         kind: TemporaryCardKind::ConfiguredSkill,
+        cast_skill_id: 0,
     }));
 
     assert_eq!(result, Err(CardCommandError::InvalidCommand));
@@ -516,4 +517,124 @@ fn around_rank_change_records_success_and_rank_floor_failure_in_order() {
         CardRankResult::Failed(failure)
             if failure.card_index == 7 && failure.card.skill_id == Some(31080121)
     ));
+}
+
+fn energy_manager(hand: Vec<CardInfo>, draw_pile: Vec<CardInfo>) -> CardManager {
+    let mut manager = CardManager::with_draw_pile(hand, draw_pile);
+    manager.deck = manager.deck.clone().with_catalog(crate::catalog::BattleCatalog::new(
+        crate::test_support::game_data(),
+    ));
+    manager
+}
+
+fn energy_card(uid: i64, skill_id: i32) -> CardInfo {
+    CardInfo {
+        uid: Some(uid),
+        skill_id: Some(skill_id),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn a_tuning_swap_discards_one_energy_card_and_draws_the_chosen_one() {
+    crate::test_support::init_config();
+    // 0132 capture: 30010701 on the 7th card (31446011) drew 3145's 31450181.
+    let mut manager = energy_manager(
+        vec![energy_card(1, 31_460_111), energy_card(2, 31_446_011), energy_card(3, 31_446_022)],
+        vec![energy_card(4, 31_446_062), energy_card(5, 31_450_181)],
+    );
+    let changes = manager
+        .execute_command(CardCommand::SwapEnergy {
+            origin: ORIGIN,
+            index: 1,
+            skill_id: 30_010_701,
+            team_type: 1,
+            draw: Some(energy_card(5, 31_450_181)),
+        })
+        .unwrap();
+    assert_eq!(changes.kind, CardChangeKind::EnergySwapped);
+    assert_eq!(changes.consumed_indices, vec![1]);
+    assert_eq!(
+        changes.after.iter().map(|card| card.skill_id.unwrap()).collect::<Vec<_>>(),
+        vec![31_460_111, 31_446_022, 31_450_181]
+    );
+    assert_eq!(manager.draw_pile().len(), 1);
+}
+
+#[test]
+fn a_tuning_swap_needs_an_energy_card_and_a_card_to_draw() {
+    crate::test_support::init_config();
+    let hand = || vec![energy_card(1, 31_460_111), energy_card(2, 31_446_011)];
+    let pile = || vec![energy_card(4, 31_446_062)];
+    let swap = |index, draw| CardCommand::SwapEnergy {
+        origin: ORIGIN,
+        index,
+        skill_id: 30_010_701,
+        team_type: 1,
+        draw,
+    };
+    // 31460111 is not a 交感能量 card (effect tag 2, not Device 14).
+    let mut manager = energy_manager(hand(), pile());
+    assert!(manager.execute_command(swap(0, Some(energy_card(4, 31_446_062)))).is_err());
+    // The drawn card must still be in the draw pile.
+    assert!(manager.execute_command(swap(1, Some(energy_card(9, 31_446_012)))).is_err());
+    assert!(manager.execute_command(swap(1, None)).is_err());
+    assert_eq!(manager.hand().len(), 2);
+    assert_eq!(manager.draw_pile().len(), 1);
+}
+
+#[test]
+fn a_tuning_swap_projects_a_discard_then_the_drawn_card() {
+    crate::test_support::init_config();
+    let mut manager = energy_manager(
+        vec![energy_card(1, 31_460_111), energy_card(2, 31_446_011)],
+        vec![energy_card(5, 31_450_181)],
+    );
+    let changes = manager
+        .execute_command(CardCommand::SwapEnergy {
+            origin: ORIGIN,
+            index: 1,
+            skill_id: 30_010_701,
+            team_type: 1,
+            draw: Some(energy_card(5, 31_450_181)),
+        })
+        .unwrap();
+
+    let effects = crate::engine::packet::timeline::project_change_for_test(
+        &crate::engine::runtime::change::BattleChange::Card(Box::new(changes)),
+    )
+    .unwrap();
+
+    use sonettobuf::effect_type_enum::EffectType;
+    assert_eq!(effects.len(), 2);
+    assert_eq!(effects[0].effect_type, Some(EffectType::Cardremove as i32));
+    assert_eq!(effects[0].effect_num, Some(1));
+    assert_eq!(effects[0].reserve_str.as_deref(), Some("2"));
+    assert_eq!(effects[1].effect_type, Some(EffectType::Addhandcard as i32));
+    assert_eq!(effects[1].effect_num, Some(30_010_701));
+    assert_eq!(effects[1].target_id, Some(0));
+    assert_eq!(
+        effects[1].card_info.as_ref().and_then(|card| card.skill_id),
+        Some(31_450_181)
+    );
+}
+
+#[test]
+fn a_special_energy_card_may_be_discarded_too() {
+    crate::test_support::init_config();
+    // 31450181 is a special 交感能量 card (isSpecialCard 1) but still tagged Device.
+    let mut manager = energy_manager(
+        vec![energy_card(5, 31_450_181)],
+        vec![energy_card(2, 31_446_011)],
+    );
+    let changes = manager
+        .execute_command(CardCommand::SwapEnergy {
+            origin: ORIGIN,
+            index: 0,
+            skill_id: 30_010_701,
+            team_type: 1,
+            draw: Some(energy_card(2, 31_446_011)),
+        })
+        .unwrap();
+    assert_eq!(changes.after[0].skill_id, Some(31_446_011));
 }

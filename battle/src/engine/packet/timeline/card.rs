@@ -287,6 +287,15 @@ pub(super) fn project_card(
                 CardRemoval::Standard,
             )],
         },
+        // Officially: Cardremove (type 1, the 1-based index), then Addhandcard naming
+        // the tuning skill with the drawn card (capture of 2026-12-13 01:32).
+        CardChangeKind::EnergySwapped => match changes.operation.clone() {
+            Some(operation @ crate::engine::manager::card::CardChange::EnergySwap { index, .. }) => vec![
+                EffectPacket::card_remove(&[index], CardRemoval::Discard),
+                CardPacket::from_change(operation),
+            ],
+            _ => Vec::new(),
+        },
         CardChangeKind::GeneratedAdded
         | CardChangeKind::OwnedGeneratedAdded
         | CardChangeKind::TuningRemoved
@@ -364,6 +373,18 @@ pub(super) fn project_card(
             temporary.config_effect = Some(config_effect);
             vec![added, temporary]
         }
+        // Officially Addsphandcard naming the skill and carrying the card (30010702,
+        // capture of 2026-12-13 01:32); the cloth reply then pushes the hand.
+        CardChangeKind::SidePrecastAdded => changes
+            .operation
+            .clone()
+            .map(|operation| {
+                let mut effect = CardPacket::from_change(operation);
+                effect.config_effect = changes.origin.map(|origin| origin.key.opcode);
+                effect
+            })
+            .into_iter()
+            .collect(),
         CardChangeKind::TemporaryAdded | CardChangeKind::TemporaryChanged => {
             let operation = changes
                 .operation

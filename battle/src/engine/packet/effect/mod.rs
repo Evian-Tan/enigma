@@ -31,6 +31,8 @@ pub struct EffectPacket;
 
 pub(crate) enum CardRemoval {
     Standard,
+    /// Discarded by a tuning skill (30010701).
+    Discard,
     Hedone,
 }
 
@@ -101,6 +103,7 @@ impl EffectPacket {
     pub(crate) fn card_remove(indices: &[usize], removal: CardRemoval) -> ActEffect {
         let remove_type = match removal {
             CardRemoval::Standard => 0,
+            CardRemoval::Discard => 1,
             CardRemoval::Hedone => 2,
         };
         ActEffect {

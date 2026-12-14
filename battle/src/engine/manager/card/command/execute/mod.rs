@@ -63,6 +63,13 @@ pub(in crate::engine::manager::card) fn execute(
             index,
             team_type,
         } => hand::remove_by_tuning(manager, origin, index, team_type)?,
+        CardCommand::SwapEnergy {
+            origin,
+            index,
+            skill_id,
+            team_type,
+            draw,
+        } => hand::swap_energy(manager, origin, index, skill_id, team_type, draw)?,
         CardCommand::RedealKeepRanks { .. } => return Err(CardCommandError::InvalidCommand),
         CardCommand::ApplyRedealKeepRanks(redeal) => {
             draw::apply_redeal_keep_ranks(manager, redeal)?

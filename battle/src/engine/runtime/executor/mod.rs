@@ -541,6 +541,9 @@ pub(crate) fn execute_rule_op(
             if let crate::engine::manager::card::CardCommand::RankUpDeckRange(rank) = &mut command {
                 rank.draw_order = managers.card.plan_deck_order(rank, determinism)?;
             }
+            if let crate::engine::manager::card::CardCommand::SwapEnergy { draw, .. } = &mut command {
+                *draw = determinism.draw_cards(managers.card.draw_pile(), 1).pop();
+            }
             let changes = managers.execute_card(command)?;
             for event in changes.events() {
                 events.push(event);

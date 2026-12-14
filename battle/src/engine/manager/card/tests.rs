@@ -27,6 +27,7 @@ fn opening_deal_uses_the_layout_for_round_start_temporary_grants() {
         reserve_id: 0,
         team_type: 1,
         kind: TemporaryCardKind::RoundStartSkill3,
+        cast_skill_id: 0,
     };
     for (layout, separately_granted) in [(FightVersion::V6, false), (FightVersion::V7, true)] {
         let mut manager = CardManager::new(vec![initial.clone()]);

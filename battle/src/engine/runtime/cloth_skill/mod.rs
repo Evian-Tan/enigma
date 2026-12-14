@@ -12,6 +12,10 @@ use super::{BattleRuntime, change, drain, executor, project_result, record};
 mod crystal;
 mod upgrade;
 
+/// 3.7主角技-1 "弃置一张交感能量，获得一张交感能量": its skill effect has no behavior,
+/// the server does it. `toId` is the 1-based index of the discarded card.
+const SWAP_ENERGY_SKILL: i32 = 30_010_701;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(i32)]
 pub enum ClothSkillType {
@@ -100,24 +104,53 @@ impl BattleRuntime {
                     }
                 }
                 self.managers.begin_cloth_sequence();
-                let mut result = drain::run_skill(
-                    &mut self.managers,
-                    &pool,
-                    &self.catalog,
-                    &mut self.determinism,
-                    crate::engine::skill::target::TargetContext {
-                        battle_id: self.fight.battle_id.unwrap_or_default(),
-                        current_round: self.round_state.cur_round,
-                        runtime_target_uid: target_uid,
-                        ..Default::default()
-                    },
-                    crate::engine::skill::action::SkillRequest {
-                        source_uid,
-                        skill_id,
-                    }
-                    .into(),
-                    crate::engine::skill::action::SkillModifiers::default(),
-                )
+                let context = crate::engine::skill::target::TargetContext {
+                    battle_id: self.fight.battle_id.unwrap_or_default(),
+                    current_round: self.round_state.cur_round,
+                    runtime_target_uid: target_uid,
+                    ..Default::default()
+                };
+                let mut result = if skill_id == SWAP_ENERGY_SKILL {
+                    let index = usize::try_from(target_uid.checked_sub(1)?).ok()?;
+                    drain::run(
+                        &mut self.managers,
+                        &pool,
+                        &self.catalog,
+                        &mut self.determinism,
+                        context,
+                        [crate::engine::skill::rule::output::RuleOp::Command(
+                            crate::engine::skill::rule::output::BattleCommand::Card(
+                                crate::engine::manager::card::CardCommand::SwapEnergy {
+                                    origin: crate::engine::skill::rule::CommandOrigin {
+                                        domain: crate::engine::skill::rule::RuleDomain::Skill,
+                                        key: crate::engine::skill::rule::DefinitionKey::new(
+                                            SWAP_ENERGY_SKILL,
+                                            "SwapEnergy",
+                                        ),
+                                    },
+                                    index,
+                                    skill_id,
+                                    team_type: 1,
+                                    draw: None,
+                                },
+                            ),
+                        )],
+                    )
+                } else {
+                    drain::run_skill(
+                        &mut self.managers,
+                        &pool,
+                        &self.catalog,
+                        &mut self.determinism,
+                        context,
+                        crate::engine::skill::action::SkillRequest {
+                            source_uid,
+                            skill_id,
+                        }
+                        .into(),
+                        crate::engine::skill::action::SkillModifiers::default(),
+                    )
+                }
                 .inspect_err(|error| tracing::warn!(?error, "cloth skill execution failed"))
                 .ok()?;
                 self.managers.player.pay(cost)?;
@@ -147,7 +180,7 @@ impl BattleRuntime {
                         if redeal.is_some()
                             || result.outcomes.iter().any(|outcome| {
                                 matches!(outcome, executor::RuleOutcome::Card(changes)
-                                    if matches!(changes.kind, CardChangeKind::UniversalAdded | CardChangeKind::TuningRemoved | CardChangeKind::TuningPrecastAdded))
+                                    if matches!(changes.kind, CardChangeKind::UniversalAdded | CardChangeKind::TuningRemoved | CardChangeKind::EnergySwapped | CardChangeKind::SidePrecastAdded | CardChangeKind::TuningPrecastAdded))
                             })
                         {
                             let snapshot = self.managers.card.visible_state_snapshot(1);

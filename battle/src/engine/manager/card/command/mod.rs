@@ -50,6 +50,8 @@ pub struct CardAddTemporary {
     pub reserve_id: i64,
     pub team_type: i32,
     pub kind: TemporaryCardKind,
+    /// The skill whose behavior made the card, when one did (0 otherwise).
+    pub cast_skill_id: i32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -505,6 +507,15 @@ pub enum CardCommand {
         index: usize,
         team_type: i32,
     },
+    /// Discards the 交感能量 card at `index` and draws one card in its stead;
+    /// the executor picks `draw` from the draw pile through the round's draws.
+    SwapEnergy {
+        origin: CommandOrigin,
+        index: usize,
+        skill_id: i32,
+        team_type: i32,
+        draw: Option<CardInfo>,
+    },
     RedealKeepRanks {
         origin: CommandOrigin,
     },
@@ -641,10 +652,14 @@ pub enum CardChangeKind {
     HedoneAdded,
     UniversalAdded,
     TuningRemoved,
+    EnergySwapped,
     TuningPrecastAdded,
     RedealtKeepRanks,
     GenericTemporaryAdded,
     TemporaryAdded,
+    /// A 预备 card the player's side (not a hero) creates, such as 30010702's
+    /// 混沌交感能量Ⅱ: written as Addsphandcard carrying the card.
+    SidePrecastAdded,
     ConfiguredSkill3Added,
     HeroTemporaryAdded,
     CrystalAdded,

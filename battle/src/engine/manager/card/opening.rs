@@ -62,7 +62,10 @@ impl OpeningDeal {
                     self.record(card);
                 }
             }
-            CardChangeKind::OpeningDrawn | CardChangeKind::Drawn | CardChangeKind::Refilled => {
+            CardChangeKind::OpeningDrawn
+            | CardChangeKind::Drawn
+            | CardChangeKind::Refilled
+            | CardChangeKind::EnergySwapped => {
                 for card in drawn {
                     self.record(card);
                 }

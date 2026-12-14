@@ -67,6 +67,7 @@ pub fn rule_op(feature: &ActiveBuffFeature, target_uid: i64, reserve_id: i64) ->
             reserve_id,
             team_type: feature.team_type,
             kind: TemporaryCardKind::ConfiguredSkill,
+            cast_skill_id: 0,
         }),
     )))
 }
@@ -204,6 +205,7 @@ fn temporary_cards(
                 reserve_id,
                 team_type: subscriber.team_type,
                 kind,
+                cast_skill_id: 0,
             }),
         )))
     }));

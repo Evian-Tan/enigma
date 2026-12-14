@@ -83,6 +83,7 @@ pub fn rule_ops(
                 reserve_id: 0,
                 team_type: subscriber.team_type,
                 kind: TemporaryCardKind::RoundStartSkill3,
+                cast_skill_id: 0,
             })
         })));
     }

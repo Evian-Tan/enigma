@@ -854,6 +854,10 @@ fn replay_cloth_input(
             if let Some(cards) = captured_cloth_redeal(captured) {
                 seed_observed_redeal(runtime, &cards).map_err(io::Error::other)?;
             }
+            let drawn = captured_cloth_draws(captured, request.skill_id.unwrap_or_default());
+            if !drawn.is_empty() {
+                runtime.seed_card_draws(drawn);
+            }
         }
         let generated = DamageExport::phase(
             export,
@@ -907,6 +911,22 @@ fn captured_cloth_round(path: &Path) -> anyhow::Result<FightRound> {
     reply
         .round
         .ok_or_else(|| anyhow::anyhow!("{} has no cloth round", path.display()))
+}
+
+/// Cards a tuning skill drew, as the official reply names them: an Addhandcard
+/// whose number is the skill (30010701 discards a 交感能量 card and draws one).
+fn captured_cloth_draws(round: &FightRound, skill_id: i32) -> Vec<sonettobuf::CardInfo> {
+    if skill_id == 0 {
+        return Vec::new();
+    }
+    nested_steps(round)
+        .flat_map(|step| step.act_effect.iter())
+        .filter(|effect| {
+            effect.effect_type == Some(EffectType::Addhandcard as i32)
+                && effect.effect_num == Some(skill_id)
+        })
+        .filter_map(|effect| effect.card_info.clone())
+        .collect()
 }
 
 fn captured_cloth_redeal(round: &FightRound) -> Option<Vec<sonettobuf::CardInfo>> {

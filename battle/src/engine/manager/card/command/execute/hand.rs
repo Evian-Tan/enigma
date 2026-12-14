@@ -154,6 +154,49 @@ pub(super) fn remove_by_tuning(
     })
 }
 
+/// Discards the 交感能量 card at `index` and draws `draw` from the draw pile. Any card
+/// tagged Device (14) may go, special ones included: the client offers exactly those
+/// (FightViewHandCard:enterDeviceDiscardCardState → FightHelper.checkIsDevicePowerCard).
+pub(super) fn swap_energy(
+    manager: &mut CardManager,
+    origin: CommandOrigin,
+    index: usize,
+    skill_id: i32,
+    team_type: i32,
+    draw: Option<CardInfo>,
+) -> Result<CardChanges, CardCommandError> {
+    let is_energy = manager
+        .hand()
+        .get(index)
+        .and_then(|card| card.skill_id)
+        .zip(manager.deck.catalog())
+        .is_some_and(|(card_skill, catalog)| {
+            catalog.skill_effect_tag(card_skill)
+                == crate::engine::skill::effect::catalog::SkillEffectTag::Device as i32
+        });
+    let card = draw.ok_or(CardCommandError::InvalidCommand)?;
+    if !is_energy || !manager.deck.consume_draw_card(&card) {
+        return Err(CardCommandError::InvalidCommand);
+    }
+    manager
+        .deck
+        .take_for_play(index)
+        .expect("a validated 交感能量 index is in the hand");
+    manager.deck.add_to_hand(card.clone());
+    let drawn = vec![card.clone()];
+    Ok(CardChanges {
+        operation: Some(CardChange::EnergySwap {
+            index,
+            skill_id,
+            card,
+            team_type,
+        }),
+        consumed_indices: vec![index],
+        drawn,
+        ..CardChanges::new(Some(origin), CardChangeKind::EnergySwapped)
+    })
+}
+
 pub(super) fn add_hedone(
     manager: &mut CardManager,
     add: CardAddHedone,

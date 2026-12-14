@@ -48,6 +48,14 @@ pub enum CardChange {
         index: usize,
         team_type: i32,
     },
+    /// A tuning skill that discards one 交感能量 card and draws another
+    /// (30010701): written as a removal and an added card naming the skill.
+    EnergySwap {
+        index: usize,
+        skill_id: i32,
+        card: CardInfo,
+        team_type: i32,
+    },
     TuningPrecast {
         card: CardInfo,
         team_type: i32,
@@ -65,6 +73,13 @@ pub enum CardChange {
         target_uid: i64,
         skill_id: i32,
         reserve_id: i64,
+        team_type: i32,
+    },
+    /// A 预备 card made by the player's side rather than a hero (30010702).
+    SidePrecast {
+        card: CardInfo,
+        skill_id: i32,
+        cast_skill_id: i32,
         team_type: i32,
     },
     ChangeToTemp {

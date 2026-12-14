@@ -297,6 +297,7 @@ fn temporary_card_and_energy_changes_share_one_command_path() {
             reserve_id: 0,
             team_type: 1,
             kind: TemporaryCardKind::ConfiguredSkill,
+            cast_skill_id: 0,
         }))
         .unwrap();
     assert_eq!(added.kind, CardChangeKind::TemporaryAdded);
@@ -374,6 +375,7 @@ fn generic_temporary_card_is_unowned_but_retains_operation_metadata() {
             reserve_id: 3149,
             team_type: 1,
             kind: TemporaryCardKind::GenericSkill,
+            cast_skill_id: 0,
         }))
         .unwrap();
     let card = changes.added.as_ref().unwrap();
@@ -407,6 +409,7 @@ fn precast_card_is_unowned_but_retains_operation_metadata() {
             reserve_id: 3149,
             team_type: 1,
             kind: TemporaryCardKind::PrecastSkill,
+            cast_skill_id: 0,
         }))
         .unwrap();
     let card = changes.added.as_ref().unwrap();

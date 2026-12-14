@@ -112,6 +112,33 @@ impl CardPacket {
                 team_type: Some(team_type),
                 ..Default::default()
             },
+            CardChange::SidePrecast {
+                card,
+                skill_id,
+                cast_skill_id,
+                team_type,
+            } => ActEffect {
+                target_id: Some(0),
+                effect_type: Some(EffectType::Addsphandcard as i32),
+                effect_num: Some(skill_id),
+                effect_num1: Some(cast_skill_id),
+                card_info: Some(wire_card(card)),
+                team_type: Some(team_type),
+                ..Default::default()
+            },
+            CardChange::EnergySwap {
+                skill_id,
+                card,
+                team_type,
+                ..
+            } => ActEffect {
+                target_id: Some(0),
+                effect_type: Some(EffectType::Addhandcard as i32),
+                effect_num: Some(skill_id),
+                card_info: Some(wire_card(card)),
+                team_type: Some(team_type),
+                ..Default::default()
+            },
             CardChange::TuningPrecast { card, team_type } => ActEffect {
                 target_id: card.uid,
                 effect_type: Some(EffectType::Masteraddhandcard as i32),

@@ -155,6 +155,7 @@ impl BehaviorHandler for Handler {
                     reserve_id,
                     team_type: context.source_team,
                     kind,
+                    cast_skill_id: context.active_skill_id,
                 }),
             ))]);
         }

@@ -16,6 +16,7 @@ fn temporary_card_projection_uses_the_committed_operation() {
             reserve_id: 12,
             team_type: 1,
             kind: crate::engine::manager::card::TemporaryCardKind::ConfiguredSkill,
+            cast_skill_id: 0,
         }))
         .unwrap();
 
@@ -92,5 +93,41 @@ fn card_setup_is_state_only() {
         project_change_for_test(&BattleChange::Card(Box::new(changes)))
             .unwrap()
             .is_empty()
+    );
+}
+
+#[test]
+fn a_precast_card_from_the_side_is_written_as_addsphandcard() {
+    // 30010702 (60300#31446062), capture of 2026-12-13 01:32: Addsphandcard naming
+    // the card, with the behavior as configEffect and the cast skill as effectNum1.
+    let origin = CommandOrigin {
+        domain: RuleDomain::Behavior,
+        key: DefinitionKey::new(60300, "AddSpTempCard2"),
+    };
+    let mut cards = CardManager::default();
+    let changes = cards
+        .execute_command(CardCommand::AddTemporary(CardAddTemporary {
+            origin,
+            target_uid: 0,
+            skill_id: 31_446_062,
+            hero_id: None,
+            reserve_id: 0,
+            team_type: 1,
+            kind: crate::engine::manager::card::TemporaryCardKind::PrecastSkill,
+            cast_skill_id: 30_010_702,
+        }))
+        .unwrap();
+
+    let effects = project_change_for_test(&BattleChange::Card(Box::new(changes))).unwrap();
+
+    assert_eq!(effects.len(), 1);
+    assert_eq!(effects[0].effect_type, Some(EffectType::Addsphandcard as i32));
+    assert_eq!(effects[0].target_id, Some(0));
+    assert_eq!(effects[0].effect_num, Some(31_446_062));
+    assert_eq!(effects[0].effect_num1, Some(30_010_702));
+    assert_eq!(effects[0].config_effect, Some(60300));
+    assert_eq!(
+        effects[0].card_info.as_ref().and_then(|card| card.temp_card),
+        Some(true)
     );
 }
