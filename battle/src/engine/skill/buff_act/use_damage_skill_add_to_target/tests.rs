@@ -86,6 +86,7 @@ fn carrier_is_consumed_after_the_hit_batch_at_hit_passives() {
         team_injury_count_round: 0,
         card_enchants: Vec::new(),
         buff_additions: Default::default(),
+        red_or_blue_spend: Default::default(),
     });
 
     let ops = rule_ops(&managers, &catalog, &subscriber, &event).unwrap();

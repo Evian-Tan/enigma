@@ -4,7 +4,8 @@ use super::{
     act_order, active_skill, battle_tag, buff, card, career, conduit, entity_count, extra, hp,
     indicator, injury, lifecycle, magic_circle, no_action_unit, none,
     parse::{self, ParsedCondition, ParsedConditionKind},
-    player, rank, resource, sovereign_card, target_identity, team_buff_layers, trigger,
+    player, rank, red_or_blue, resource, sovereign_card, target_identity, team_buff_layers,
+    trigger,
 };
 use crate::engine::{
     entity::passive::PassiveSourceKind,
@@ -49,7 +50,7 @@ pub use metadata::{
     reaction_targets_event, reaction_targets_event_source, reaction_targets_owner,
     reaction_targets_owner_on_side, reactivates_on, reads_action_start,
     repeats_per_share_recipient, setup_in_side_frame, setup_route, side_reaction_frame,
-    skip_energy_cards, team_observes, uses_active_skill_target_group, uses_active_skill_targets,
+    skip_energy_cards, team_observes, uses_active_skill_targets,
     uses_event_subject, uses_hit_targets,
 };
 use metadata::{

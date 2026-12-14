@@ -60,6 +60,9 @@ pub(super) fn condition_repeat_count(
         ParsedConditionKind::TeamInjuryCountRound { max_count } => {
             Some(context.team_injury_count_round.clamp(0, *max_count))
         }
+        ParsedConditionKind::PerRedOrBlue { color, per } => Some(
+            crate::engine::skill::condition::red_or_blue::spend_count(&context, *color, *per),
+        ),
         ParsedConditionKind::PerKillCount { divisor } => {
             Some(context.action_kill_count / (*divisor).max(1))
         }

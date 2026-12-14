@@ -116,6 +116,7 @@ pub(super) fn prepare<'a>(
     execution.context.damage_target_count_kind = managers
         .catalog()
         .damage_target_count_kind(execution.context.logic_target);
+    execution.context.red_or_blue_spend = invocation.red_or_blue_spend;
     execution.context.extra_skill_kind = invocation
         .extra_skill_kind
         .map(|kind| kind.id())

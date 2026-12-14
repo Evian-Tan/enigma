@@ -209,6 +209,7 @@ fn only_damaging_attacks_on_a_marked_target_consume_lethal_injury_as_they_start(
         team_injury_count_round: 0,
         card_enchants: Vec::new(),
         buff_additions: Default::default(),
+        red_or_blue_spend: Default::default(),
     };
     let consume = |stacks, event| {
         rule_ops(&catalog, &lethal_injury(stacks), &event)
@@ -366,6 +367,7 @@ fn active_field_stack_grants_are_unique_per_target_and_commit_through_buff_manag
         team_injury_count_round: 0,
         card_enchants: Vec::new(),
         buff_additions: Default::default(),
+        red_or_blue_spend: Default::default(),
     });
     let mapped_ops = |managers: &BattleManagers| {
         crate::engine::event::dispatcher::dispatch_event(

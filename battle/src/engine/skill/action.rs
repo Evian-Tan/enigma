@@ -144,6 +144,14 @@ pub struct SkillActionEvent {
     pub team_injury_count_round: i32,
     pub card_enchants: Vec<i32>,
     pub buff_additions: Box<[BuffAddition]>,
+    pub red_or_blue_spend: RedOrBlueSpend,
+}
+
+/// The 宣威/安众 a 八灵震慴 spent, in half points (an overlap card gives half of each).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct RedOrBlueSpend {
+    pub justice_halves: i32,
+    pub peace_halves: i32,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -290,6 +298,7 @@ pub struct SkillInvocation {
     pub card_enchants: Vec<i32>,
     pub recorded_skill: Option<SkillRequest>,
     pub(crate) round_cap: Option<BuffActRoundCap>,
+    pub red_or_blue_spend: RedOrBlueSpend,
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -370,6 +379,7 @@ impl From<SkillRequest> for SkillInvocation {
             card_enchants: Vec::new(),
             recorded_skill: None,
             round_cap: None,
+            red_or_blue_spend: RedOrBlueSpend::default(),
         }
     }
 }

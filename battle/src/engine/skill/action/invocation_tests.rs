@@ -36,6 +36,7 @@ fn invocation_keeps_runtime_target_and_action_kind() {
         card_enchants: Vec::new(),
         recorded_skill: None,
         round_cap: None,
+        red_or_blue_spend: Default::default(),
     };
 
     assert_eq!(invocation.target, SkillTarget::Explicit(-1));

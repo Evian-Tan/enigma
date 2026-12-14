@@ -100,6 +100,7 @@ fn hit_bound_target_301_add_buff_stays_on_attacked_enemies() {
         team_injury_count_round: 0,
         card_enchants: Vec::new(),
         buff_additions: Default::default(),
+        red_or_blue_spend: Default::default(),
     });
     let ops = emit_all_ops(
         invocation,
@@ -158,6 +159,7 @@ fn hit_bound_self_target_add_buff_stays_on_the_owner() {
         team_injury_count_round: 0,
         card_enchants: Vec::new(),
         buff_additions: Default::default(),
+        red_or_blue_spend: Default::default(),
     });
     let ops = emit_all_ops(
         invocation,
@@ -504,6 +506,7 @@ fn after_hit_inherits_attack_targets_only_for_implicit_targeting() {
         team_injury_count_round: 0,
         card_enchants: Vec::new(),
         buff_additions: Default::default(),
+        red_or_blue_spend: Default::default(),
     });
     let catalog =
         SkillEffectCatalog::from_roots(config::configs::get(), [30620144, 823100141, 1183003], []);
@@ -596,6 +599,7 @@ fn after_damage_reaction_requires_an_action_for_other_skills() {
         team_injury_count_round: 0,
         card_enchants: Vec::new(),
         buff_additions: Default::default(),
+        red_or_blue_spend: Default::default(),
     };
     for (skill_id, mode, grants) in [
         (30060151, SkillExecutionMode::Nested, false),

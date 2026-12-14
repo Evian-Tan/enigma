@@ -405,6 +405,7 @@ fn prepared_status_threshold_includes_nonattacks_and_excludes_energy_cards() {
                 team_injury_count_round: 0,
                 card_enchants: Vec::new(),
                 buff_additions: Default::default(),
+                red_or_blue_spend: Default::default(),
             },
         ));
         emit_all_ops(

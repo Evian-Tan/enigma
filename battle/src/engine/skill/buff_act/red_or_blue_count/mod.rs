@@ -5,7 +5,8 @@ use crate::engine::{
         buff::{BuffCommand, BuffSetState},
     },
     skill::{
-        action::{SkillInvocation, SkillRequest},
+        action::{RedOrBlueSpend, SkillInvocation, SkillRequest},
+        buff_act::registry::BuffActKind,
         condition::extra::ExtraSkillKind,
         rule::output::{BattleCommand, RuleOp},
         subscriber::BuffActSubscriber,
@@ -16,6 +17,37 @@ use sonettobuf::effect_type_enum::EffectType;
 pub fn supports(args: &[i32]) -> bool {
     matches!(args, [threshold, justice, peace, balance]
         if *threshold > 0 && [justice, peace, balance].iter().all(|skill_id| **skill_id > 0))
+}
+
+/// 898 RedOrBlueChangeTrigger (神行): `delta` per layer.
+pub fn supports_change_trigger(args: &[i32]) -> bool {
+    matches!(args, [delta] if *delta != 0)
+}
+
+/// The 897 threshold after the owner's 神行 layers ("八灵震慴需要的宣威安众数量-1", up to 2).
+/// Officially two layers fire 八灵震慴·虎 at 4 points (2026-12-13 19:15: 001080, 001142,
+/// 001156) and one at 5 after 疾 granted it.
+fn effective_threshold(managers: &BattleManagers, owner_uid: i64, threshold: i32) -> i32 {
+    let delta: i32 = managers
+        .buff
+        .active_features(&managers.hp)
+        .into_iter()
+        .filter(|feature| {
+            feature.owner_uid == owner_uid
+                && super::is_kind(feature, BuffActKind::RedOrBlueChangeTrigger)
+        })
+        .filter_map(|feature| {
+            let delta = *feature.values.get(1)?;
+            let layers = managers
+                .buff
+                .snapshot(owner_uid, feature.buff_uid)?
+                .layer
+                .unwrap_or(1)
+                .max(1);
+            Some(delta * layers)
+        })
+        .sum();
+    (threshold + delta).max(1)
 }
 
 pub fn append(current: Option<&str>, act_id: i32, color: i32, count: i32) -> Option<String> {
@@ -59,7 +91,8 @@ pub fn rule_ops(
             },
         ))));
     }
-    let threshold = usize::try_from(*threshold).ok()?;
+    let threshold =
+        usize::try_from(effective_threshold(managers, subscriber.owner_uid, *threshold)).ok()?;
     if colors.len() < threshold {
         return Some(ops);
     }
@@ -84,6 +117,10 @@ pub fn rule_ops(
         skill_id,
     });
     eight_spirits.extra_skill_kind = Some(ExtraSkillKind::ExtraAction);
+    eight_spirits.red_or_blue_spend = RedOrBlueSpend {
+        justice_halves: justice_twice,
+        peace_halves: peace_twice,
+    };
 
     ops.extend([
         RuleOp::Command(BattleCommand::Buff(BuffCommand::SetStateSnapshot(

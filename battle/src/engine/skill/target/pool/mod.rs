@@ -128,6 +128,8 @@ pub struct TargetContext {
     pub action_start_ex_point: Option<i32>,
     pub(crate) action_moxie_cost: Option<i32>,
     pub additional_moxie: i32,
+    /// The 宣威/安众 the 八灵震慴 being cast spent (PerRedOrBlue).
+    pub red_or_blue_spend: crate::engine::skill::action::RedOrBlueSpend,
     pub lost_power_id: i32,
     pub lost_power_amount: i32,
     pub(crate) assist_boss_power_spent: i32,

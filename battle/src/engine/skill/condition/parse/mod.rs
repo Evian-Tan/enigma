@@ -329,6 +329,12 @@ pub enum ParsedConditionKind {
     PerKillCount {
         divisor: i32,
     },
+    /// Once per `per` 宣威 (color 2), 安众 (color 1) or either (color 3) the 八灵震慴 being
+    /// cast spent.
+    PerRedOrBlue {
+        color: i32,
+        per: i32,
+    },
     TeamEntityExited {
         max_count: i32,
     },

@@ -124,6 +124,7 @@ pub(super) fn apply_event_context(
         context.action_crit_count = action.crit_count;
         context.action_guard_break_count = action.guard_break_count;
         context.additional_moxie = action.additional_moxie;
+        context.red_or_blue_spend = action.red_or_blue_spend;
         context.extra_skill_kind = action.extra_skill_kind;
         context.teammate_injury_count = action.teammate_injury_count;
         context.teammate_injury_count_not_reset = action.teammate_injury_count_not_reset;

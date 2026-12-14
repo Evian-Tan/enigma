@@ -384,6 +384,7 @@ fn limited_attack_target_grant_consumes_one_configured_use() {
         team_injury_count_round: 0,
         card_enchants: Vec::new(),
         buff_additions: Default::default(),
+        red_or_blue_spend: Default::default(),
     });
 
     let managers = crate::engine::manager::BattleManagers::default();

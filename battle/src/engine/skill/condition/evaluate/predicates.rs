@@ -466,6 +466,9 @@ pub(super) fn condition_kind_matches(
         ParsedConditionKind::SingleKillCount { threshold } => {
             context.action_kill_count >= *threshold
         }
+        ParsedConditionKind::PerRedOrBlue { color, per } => {
+            crate::engine::skill::condition::red_or_blue::spend_count(&context, *color, *per) > 0
+        }
         ParsedConditionKind::PerKillCount { divisor } => {
             *divisor > 0 && context.action_kill_count >= *divisor
         }

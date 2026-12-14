@@ -438,11 +438,6 @@ pub const fn uses_active_skill_targets(mut metadata: ConditionMetadata) -> Condi
     metadata
 }
 
-pub const fn uses_active_skill_target_group(mut metadata: ConditionMetadata) -> ConditionMetadata {
-    metadata.behavior_target_source = BehaviorTargetSource::ActiveSkillTargetGroup;
-    metadata
-}
-
 pub(super) const fn uses_inherited_skill_targets(
     mut metadata: ConditionMetadata,
 ) -> ConditionMetadata {

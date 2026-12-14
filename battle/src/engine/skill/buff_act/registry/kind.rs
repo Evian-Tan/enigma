@@ -243,6 +243,7 @@ pub enum BuffActKind {
     Rouge2RelicMight,
     Rouge2RevivalCoin,
     RedOrBlueCount,
+    RedOrBlueChangeTrigger,
     CardAreaRedOrBlue,
     AddSelfSkill3Card,
     ColdSaturdayHurt,

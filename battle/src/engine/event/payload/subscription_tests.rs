@@ -78,6 +78,7 @@ fn skill_cast_uses_the_hit_passives_phase_not_action_completion() {
         team_injury_count_round: 0,
         card_enchants: Vec::new(),
         buff_additions: Default::default(),
+        red_or_blue_spend: Default::default(),
     };
 
     assert_eq!(

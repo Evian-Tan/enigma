@@ -258,6 +258,7 @@ fn assist_boss_attack_passive_resolves_from_the_derived_skill_cast_event() {
         team_injury_count_round: 0,
         card_enchants: Vec::new(),
         buff_additions: Default::default(),
+        red_or_blue_spend: Default::default(),
     });
 
     run_event(

@@ -199,6 +199,7 @@ fn action_event(
         crit_count: execution.context.action_crit_count,
         guard_break_count: execution.context.action_guard_break_count,
         additional_moxie: execution.context.additional_moxie,
+        red_or_blue_spend: execution.context.red_or_blue_spend,
         extra_skill_kind: execution.context.extra_skill_kind,
         mode: invocation.mode,
         teammate_injury_count: execution.teammate_injury_count,

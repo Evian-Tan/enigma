@@ -184,6 +184,7 @@ fn event_does_not_emit_a_marker_before_the_threshold_crosses() {
         team_injury_count_round: 0,
         card_enchants: Vec::new(),
         buff_additions: Default::default(),
+        red_or_blue_spend: Default::default(),
     });
 
     assert!(event_rule_ops(&managers, &event).is_empty());

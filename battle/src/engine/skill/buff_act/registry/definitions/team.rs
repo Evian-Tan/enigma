@@ -115,7 +115,10 @@ buff_act_definitions! {
         events: [EventKind::AllyAction, EventKind::BeAttacked, EventKind::RoundEndFinalSettlement],
         actor: OwnerOrTarget,
         scoped_runtime: |context| buff_act::protect_target_use_skill::scoped_rule_ops(context.managers, context.pool, context.subscriber, context.event?),
-        supports: buff_act::protect_target_use_skill::supports, references: references_for_feature;
+        supports: buff_act::protect_target_use_skill::supports, references: references_for_feature,
+        // 除厄's grant carries one NONE record before its two ATTR records (official captures
+        // 2026-12-13 1915: 001528, 001556).
+        wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(899, "ProtectTargetUseSkill"), &[EffectType::None as i32]));
     (897, "RedOrBlueCount") => RedOrBlueCount, source: Owner, actor: Team,
         runtime: |context| buff_act::red_or_blue_count::rule_ops(context.managers, context.subscriber, context.event?),
         supports: buff_act::red_or_blue_count::supports, references: references_for_feature,
@@ -125,6 +128,12 @@ buff_act_definitions! {
             &[],
             &[EffectType::Redorbluecountchange as i32],
         ).with_snapshot_reserve(buff_act::wire::SnapshotReserveRule::ActCommonParamsTail));
+    // 神行: each layer moves the 897 threshold by the delta; a grant sends REDORBLUECHANGETRIGGER
+    // (official captures 2026-12-12/13).
+    (898, "RedOrBlueChangeTrigger") => RedOrBlueChangeTrigger,
+        effect_time_subscription: false,
+        supports: buff_act::red_or_blue_count::supports_change_trigger, state_consumer: true,
+        wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(898, "RedOrBlueChangeTrigger"), &[EffectType::Redorbluechangetrigger as i32]));
     (881, "UseSkillTeamAddEmitterEnergy") => UseSkillTeamAddEmitterEnergy,
         publication: BeforePublish, frame: CausingFrame,
         runtime: |context| buff_act::use_skill_team_add_emitter_energy::rule_ops(context.managers, context.subscriber, context.event?, context.catalog),

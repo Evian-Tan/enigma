@@ -400,6 +400,7 @@ fn derived_skill_cast_does_not_require_a_skill_action_phase() {
         team_injury_count_round: 0,
         card_enchants: Vec::new(),
         buff_additions: Default::default(),
+        red_or_blue_spend: Default::default(),
     });
 
     let dispatched = dispatch_event(
@@ -475,6 +476,7 @@ fn ally_attacked_observer_uses_primary_hit_targets_once_per_action() {
         team_injury_count_round: 0,
         card_enchants: Vec::new(),
         buff_additions: Default::default(),
+        red_or_blue_spend: Default::default(),
     };
 
     assert!(skill_subscriber_observes_action(
@@ -560,6 +562,7 @@ fn team_skill_observer_sees_allied_nested_actions() {
         team_injury_count_round: 0,
         card_enchants: Vec::new(),
         buff_additions: Default::default(),
+        red_or_blue_spend: Default::default(),
     };
 
     assert!(skill_subscriber_observes_action(
@@ -632,6 +635,7 @@ fn team_actor_buff_act_observes_an_allied_skill_action() {
         team_injury_count_round: 1,
         card_enchants: Vec::new(),
         buff_additions: Default::default(),
+        red_or_blue_spend: Default::default(),
     });
 
     let dispatched = dispatch_event(

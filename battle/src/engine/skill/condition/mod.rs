@@ -20,6 +20,7 @@ pub mod parse;
 pub mod player;
 pub mod query;
 pub mod rank;
+pub mod red_or_blue;
 pub(crate) mod recipient_buff_count;
 pub mod registry;
 pub(crate) mod resource;

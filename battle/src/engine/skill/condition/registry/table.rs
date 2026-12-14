@@ -195,7 +195,10 @@ condition_definitions! {
     [61210 as AFTER_HIT_BUFF_ID_COUNT_KEY] "PerBuffIdCount" => buff::per_buff_id_count, uses_active_skill_targets(event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit)));
     [85201] "PerBuffTypeCountGroupByTypeId" => buff::status_category_type_count, requires_behavior(strict_arguments(predicate(&[])), crate::engine::skill::behavior::registry::ATTR_FIX_KEY);
     [85203] "PerBuffTypeCountGroupByTypeId" => buff::per_distinct_status_type_count, predicate(&[EventKind::BuffChanged]);
-    [669203] "PerBuffGroupCount" => buff::per_buff_group_count, uses_active_skill_target_group(predicate(&[EventKind::BuffChanged]));
+    // "目标每处于1个【中毒】": counted on the target being hit, also in a mass attack. Official
+    // 2026-12-13 1915 001556: 八灵震慴·影 with 6 中毒 on each of three targets dealt +60% on
+    // each hit; summing the whole group gave +180% (all three hits 46% too high).
+    [669203] "PerBuffGroupCount" => buff::per_buff_group_count, uses_active_skill_targets(predicate(&[EventKind::BuffChanged]));
     [651103] "PerBullet" => buff::per_bullet, setup_route(SetupStage::RoundStart, 1, &[]);
     [651203] "PerBullet" => buff::per_bullet, uses_active_skill_targets(predicate(&[EventKind::BuffChanged]));
     [651210] "PerBullet" => buff::per_bullet, uses_active_skill_targets(event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit)));
@@ -347,6 +350,10 @@ condition_definitions! {
     [86] "EnemyDead" => entity_count::enemy_dead, event_trigger(EventKind::EntityDied, None);
     [11210 as SKILL_KILL_COUNT] "SingleKillNum" => entity_count::single_kill, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit));
     [99210] "PerKillNum" => entity_count::per_kill, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit));
+    // 梁月's 八灵震慴: once per 宣威/安众 the cast spent. 203 sizes the attack, 210 hands out
+    // 驱厉 after the hit (official captures 2026-12-12/13: +1 layer per point, 30 at most).
+    [703203] "PerRedOrBlue" => red_or_blue::per_spend, predicate(&[]);
+    [703210] "PerRedOrBlue" => red_or_blue::per_spend, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit));
     [992101] "PerKillNum" => entity_count::per_kill, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit));
     [8 as ENTITY_DEAD_KEY] "Dead" => lifecycle::entity_dead, condition_target_observes(side_reaction_frame(reaction_targets_event(event_trigger(EventKind::EntityDied, None))));
     [812 as OWNER_DEATH_EVENT_KEY] "Dead" => lifecycle::entity_dead, uses_event_subject(condition_target_observes(reaction_targets_owner(event_trigger(EventKind::EntityDied, None))));

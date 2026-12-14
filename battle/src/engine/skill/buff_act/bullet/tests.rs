@@ -75,6 +75,7 @@ fn attack() -> crate::engine::skill::action::SkillActionEvent {
         team_injury_count_round: 0,
         card_enchants: Vec::new(),
         buff_additions: Default::default(),
+        red_or_blue_spend: Default::default(),
     }
 }
 

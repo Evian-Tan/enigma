@@ -75,6 +75,7 @@ fn delegated_self_ultimate_reaction_keeps_the_action_anchor() {
             team_injury_count_round: 0,
             card_enchants: Vec::new(),
             buff_additions: Default::default(),
+            red_or_blue_spend: Default::default(),
         });
         assert_eq!(
             reaction_skill_target(&pool, &event, 11, route, Some(10)),
