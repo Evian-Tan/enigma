@@ -133,6 +133,13 @@ fn structured_features_keep_semantic_values_and_references() {
     assert!(malformed.values.is_empty());
     assert!(malformed.is_malformed());
 
+    // 梁月's destiny-stone 八灵震慴 forms must be loaded with the buff that casts them.
+    let eight_spirits = resolve_feature(Some(game), "897#6#31100561#31100563#31100562").unwrap();
+    assert!(eight_spirits.arguments_supported);
+    let mut skills = eight_spirits.references(Some(game)).skills.into_iter().collect::<Vec<_>>();
+    skills.sort_unstable();
+    assert_eq!(skills, vec![31100561, 31100562, 31100563]);
+
     let raspberry =
         resolve_feature(Some(game), "1042#100#100#700#150#203#50#211#33#1#40#26.4").unwrap();
     assert!(raspberry.arguments_supported);

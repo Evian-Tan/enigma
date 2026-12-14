@@ -133,6 +133,15 @@ pub(super) fn references_for_feature(
         Some(BuffActKind::ProtectTargetUseSkill) => {
             add_skill(&mut references, feature.args.first().copied())
         }
+        // `threshold#justice#peace#balance`: the 八灵震慴 it casts. The destiny-stone
+        // forms (31100551/31100552: 31100561 虎, 31100563 影, 31100562 疾) are outside
+        // 梁月's card groups; without them a round failed with MissingSkill
+        // (capture of 2026-12-13 19:15), which kicks the client.
+        Some(BuffActKind::RedOrBlueCount) => {
+            for skill_id in feature.args.iter().skip(1) {
+                add_skill(&mut references, Some(*skill_id));
+            }
+        }
         Some(BuffActKind::AddCardCastChannel) => add_skill(
             &mut references,
             buff_act::add_card_cast_channel::referenced_skill(&feature.args),

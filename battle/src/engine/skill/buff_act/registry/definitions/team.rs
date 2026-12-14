@@ -118,7 +118,7 @@ buff_act_definitions! {
         supports: buff_act::protect_target_use_skill::supports, references: references_for_feature;
     (897, "RedOrBlueCount") => RedOrBlueCount, source: Owner, actor: Team,
         runtime: |context| buff_act::red_or_blue_count::rule_ops(context.managers, context.subscriber, context.event?),
-        supports: buff_act::red_or_blue_count::supports,
+        supports: buff_act::red_or_blue_count::supports, references: references_for_feature,
         wire: (buff_act::wire::BuffActWireDefinition::new(
             DefinitionKey::new(897, "RedOrBlueCount"),
             &[EffectType::Redorbluecount as i32],
