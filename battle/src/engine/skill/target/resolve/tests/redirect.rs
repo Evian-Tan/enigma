@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine::skill::target::request::SELECTED_TARGET_CODE;
 
 #[test]
 fn provoke_redirects_single_target_attacks_to_the_buff_source() {
@@ -35,7 +36,7 @@ fn provoke_redirects_single_target_attacks_to_the_buff_source() {
     assert_eq!(
         TargetResolver::resolve_action_targets(
             &TargetRequest {
-                code: 201,
+                code: SELECTED_TARGET_CODE,
                 raw: Vec::new(),
             },
             1,
@@ -50,7 +51,7 @@ fn provoke_redirects_single_target_attacks_to_the_buff_source() {
     assert_eq!(
         TargetResolver::resolve_action_targets(
             &TargetRequest {
-                code: 201,
+                code: SELECTED_TARGET_CODE,
                 raw: Vec::new(),
             },
             1,
@@ -146,7 +147,7 @@ fn taunt_and_mock_taunt_each_redirect_single_target_attacks() {
         assert_eq!(
             TargetResolver::resolve_action_targets(
                 &TargetRequest {
-                    code: 201,
+                    code: SELECTED_TARGET_CODE,
                     raw: Vec::new(),
                 },
                 1,

@@ -37,6 +37,71 @@ pub(super) fn opening_choices(
         .collect()
 }
 
+/// Grants aimed at 201 (the selected enemy and a random other) in any skill, damaging ones
+/// included, as the step shows them: every target of the slot's buff, in order
+/// (2026-12-13 19:15: 104321730 marked 告死鸟 and 灰调蓝). 206 is one random enemy, read
+/// by `choices`.
+pub(super) fn single_and_random_choices(
+    catalog: &SkillEffectCatalog,
+    round: &FightRound,
+) -> Vec<SkillTargetChoice> {
+    let mut choices = Vec::new();
+    for step in &round.fight_step {
+        visit_single_and_random(catalog, step, &mut choices);
+    }
+    choices
+}
+
+fn visit_single_and_random(
+    catalog: &SkillEffectCatalog,
+    step: &FightStep,
+    choices: &mut Vec<SkillTargetChoice>,
+) {
+    if let (Some(skill_id), Some(source_uid)) = (step.act_id, step.from_id.filter(|uid| *uid != 0))
+        && let Some(effect) = catalog.get(skill_id)
+    {
+        for slot in &effect.slots {
+            let code = slot.target.code;
+            if code != 201 || catalog.logic_target(skill_id) == code {
+                continue;
+            }
+            let Some(buff_id) = grant_id(slot) else {
+                continue;
+            };
+            let mut targets = Vec::new();
+            for effect in &step.act_effect {
+                let granted = matches!(
+                    effect.effect_type.and_then(|value| EffectType::try_from(value).ok()),
+                    Some(EffectType::Buffadd | EffectType::Buffupdate)
+                ) && effect.buff.as_ref().and_then(|buff| buff.buff_id) == Some(buff_id);
+                if let Some(target) = effect.target_id.filter(|target| granted && *target != 0)
+                    && !targets.contains(&target)
+                {
+                    targets.push(target);
+                }
+            }
+            if !targets.is_empty() {
+                choices.push(SkillTargetChoice {
+                    skill_id,
+                    source_uid,
+                    target_code: code,
+                    targets,
+                    additional_targets: Vec::new(),
+                    crit_targets: Vec::new(),
+                    additional_crit_targets: Vec::new(),
+                });
+            }
+        }
+    }
+    for child in step
+        .act_effect
+        .iter()
+        .filter_map(|effect| effect.fight_step.as_ref())
+    {
+        visit_single_and_random(catalog, child, choices);
+    }
+}
+
 fn collect(
     catalog: &SkillEffectCatalog,
     round: &FightRound,

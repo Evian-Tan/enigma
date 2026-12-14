@@ -321,7 +321,7 @@ impl TargetResolver {
             TargetRule::SelectedTarget => selected_target(pool, source_uid, context),
             TargetRule::SynchronizationTarget => runtime_target(context),
             TargetRule::SingleOrRandomEnemy => {
-                single_and_random_enemy(&pool.field_enemies(source_uid), context)
+                single_and_random_enemy(&pool.field_enemies(source_uid), context, determinism)
             }
             TargetRule::RandomEnemyByRng => {
                 random_enemy_by_rng(&pool.field_enemies(source_uid), context, determinism)

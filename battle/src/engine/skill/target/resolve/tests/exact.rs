@@ -830,3 +830,49 @@ fn resolves_runtime_secondary_and_deterministic_random_targets() {
         vec![-10, -11]
     );
 }
+
+// 201/206 are SingleAndRandom in the client (FightEnum.LogicTargetClassify): the selected
+// enemy and a random other one. Officially the second target is the next, the previous or
+// a non-adjacent enemy, and a selected last enemy still gets one (captures to 2026-12-13).
+#[test]
+fn two_target_attacks_add_a_random_other_living_enemy() {
+    init_config();
+    let pool = TargetPool::from_fight(&Fight {
+        attacker: Some(FightTeam {
+            entitys: vec![entity_at(10, 1)],
+            ..Default::default()
+        }),
+        defender: Some(FightTeam {
+            entitys: vec![
+                entity_at(-1, 1),
+                entity_at(-2, 2),
+                entity_at(-3, 3),
+                entity_stats(-4, 4, 0, 100, 0),
+            ],
+            ..Default::default()
+        }),
+        ..Default::default()
+    });
+    let mut determinism = RoundDeterminism::default();
+    let mut seconds = std::collections::BTreeSet::new();
+    for _ in 0..20 {
+        for selected in [-1, -2, -3] {
+            let targets = resolve_code_with_context(
+                201,
+                10,
+                &pool,
+                &mut determinism,
+                TargetContext {
+                    runtime_target_uid: selected,
+                    ..Default::default()
+                },
+            );
+            assert_eq!(targets.len(), 2, "selected {selected}: {targets:?}");
+            assert_eq!(targets[0], selected);
+            assert!([-1, -2, -3].contains(&targets[1]) && targets[1] != selected);
+            seconds.insert((selected, targets[1]));
+        }
+    }
+    // Not a fixed neighbour: every other living enemy comes up.
+    assert_eq!(seconds.len(), 6);
+}

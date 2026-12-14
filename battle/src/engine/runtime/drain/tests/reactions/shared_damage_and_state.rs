@@ -907,7 +907,19 @@ fn cold_current_reacts_once_per_recipient_of_a_mass_attack() {
         [],
     );
     let mut determinism = RoundDeterminism::default();
-    determinism.enqueue_hidden_crits(mass, 10, [true, true]);
+    // A two-target attack's second target is random; pin it (and both crits) as a capture
+    // would.
+    determinism.enqueue_skill_target_choices([
+        crate::engine::runtime::determinism::SkillTargetChoice {
+            skill_id: mass,
+            source_uid: 10,
+            target_code: -1,
+            targets: vec![-1, -2],
+            additional_targets: Vec::new(),
+            crit_targets: vec![-1, -2],
+            additional_crit_targets: Vec::new(),
+        },
+    ]);
 
     for (skill_id, expected) in [(single, [0, 0, 0]), (mass, [1, 1, 0])] {
         let mut invocation: SkillInvocation = SkillRequest {

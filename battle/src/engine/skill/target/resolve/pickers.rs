@@ -355,21 +355,25 @@ pub(super) fn enemy_with_most_queued_attacks(
         .unwrap_or_default()
 }
 
+/// Target 201: the selected enemy and one other living enemy at random. The client
+/// classifies 201 and 206 as SingleAndRandom (FightEnum.LogicTargetClassify); officially
+/// 104321730's "赋予随机2个敌人" marked 告死鸟, selected and last in line, and 灰调蓝,
+/// neither the next one nor the first (capture of 2026-12-13 19:15).
 pub(super) fn single_and_random_enemy(
     entities: &[TargetEntity],
     context: TargetContext,
+    determinism: &mut RoundDeterminism,
 ) -> Vec<i64> {
     let Some(selected) = select_runtime_or_first_enemy(entities, context) else {
         return Vec::new();
     };
-    let mut output = vec![selected.uid];
-    if let Some(next) = entities
+    let others = entities
         .iter()
-        .skip_while(|entity| entity.uid != selected.uid)
-        .skip(1)
-        .find(|entity| entity.uid != selected.uid)
-    {
-        output.push(next.uid);
+        .filter(|entity| entity.uid != selected.uid && entity.current_hp > 0)
+        .collect::<Vec<_>>();
+    let mut output = vec![selected.uid];
+    if let Some(index) = determinism.lua_random_index(others.len()) {
+        output.push(others[index].uid);
     }
     output
 }
