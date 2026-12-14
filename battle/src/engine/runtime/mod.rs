@@ -352,6 +352,12 @@ impl BattleRuntime {
         self.determinism.enqueue_indirect_heal_crits(indirect_heals);
     }
 
+    /// Seeds observed status resistance outcomes (a resisted grant, or a granted status)
+    /// per (buff, source, target); each seeding replaces the last.
+    pub fn seed_status_resists(&mut self, choices: impl IntoIterator<Item = ((i32, i64, i64), bool)>) {
+        self.determinism.replace_status_resists(choices);
+    }
+
     pub fn seed_periodic_origin_crits(
         &mut self,
         choices: impl IntoIterator<Item = ((i32, i64, i64), bool)>,

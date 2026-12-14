@@ -148,7 +148,12 @@ impl BattleManagers {
         (chance > 0 && chance < 1000).then(|| buff::ResistRoll {
             target_uid: grant.target_uid,
             buff_id,
-            resisted: determinism.roll_crit(buff_id, grant.source_uid, grant.target_uid, chance),
+            resisted: determinism.roll_status_resist(
+                buff_id,
+                grant.source_uid,
+                grant.target_uid,
+                chance,
+            ),
         })
     }
 

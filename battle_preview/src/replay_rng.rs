@@ -188,6 +188,7 @@ pub fn seed_action_determinism(
     runtime.seed_skill_targets(skill_target_choices(catalog, round));
     runtime.seed_ultimate_repeat_targets(ritual_echo::choices(runtime, catalog, round));
     runtime.seed_status_grants(status_grant::choices(config::configs::get(), round));
+    runtime.seed_status_resists(status_resist_choices(round));
     if runtime.uses_current_round_setup() {
         runtime.seed_conduit_aims(conduit_aim::choices(round));
         runtime.seed_conduit_condition_rolls(conduit_chance::choices(catalog, round));
@@ -203,6 +204,38 @@ pub fn seed_action_determinism(
     runtime.seed_crits(hidden, additional, indirect_heals);
     runtime
         .seed_periodic_origin_crits(periodic_origin_crit::choices(config::configs::get(), round));
+}
+
+/// Observed status resistance outcomes: a Resistances effect is a resisted grant of its
+/// buff, a Buffadd a grant that went through. Both name the buff, its source and target
+/// (2026-12-12 15:15: 【石化】 lands on the boss in 001925; 00:49: resisted in 000269).
+fn status_resist_choices(round: &FightRound) -> Vec<((i32, i64, i64), bool)> {
+    fn visit(step: &FightStep, out: &mut Vec<((i32, i64, i64), bool)>) {
+        for effect in &step.act_effect {
+            let resisted = match effect
+                .effect_type
+                .and_then(|value| sonettobuf::effect_type_enum::EffectType::try_from(value).ok())
+            {
+                Some(sonettobuf::effect_type_enum::EffectType::Resistances) => Some(true),
+                Some(sonettobuf::effect_type_enum::EffectType::Buffadd) => Some(false),
+                _ => None,
+            };
+            if let (Some(resisted), Some(buff), Some(target_uid)) =
+                (resisted, effect.buff.as_ref(), effect.target_id)
+                && let (Some(buff_id), Some(source_uid)) = (buff.buff_id, buff.from_uid)
+            {
+                out.push(((buff_id, source_uid, target_uid), resisted));
+            }
+            if let Some(nested) = effect.fight_step.as_ref() {
+                visit(nested, out);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for step in round.fight_step.iter().chain(&round.next_round_begin_step) {
+        visit(step, &mut out);
+    }
+    out
 }
 
 fn card_energy_allocations(round: &FightRound) -> Vec<Vec<CardInfo>> {

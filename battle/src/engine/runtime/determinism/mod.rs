@@ -128,6 +128,7 @@ pub struct RoundDeterminism {
     delegated_caster_choices: HashMap<(i64, i32, i32), Option<SkillRequest>>,
     moxie_reduction_resistance_choices: VecDeque<MoxieReductionResistanceChoice>,
     additional_crit_choices: HashMap<(i32, i64, i64), VecDeque<bool>>,
+    status_resist_choices: HashMap<(i32, i64, i64), VecDeque<bool>>,
     next_ai_card_snapshots: VecDeque<Vec<CardInfo>>,
     ai_skill_snapshots: VecDeque<Vec<AiSkillChoice>>,
     random_skill_choices: VecDeque<i32>,
@@ -304,6 +305,39 @@ impl RoundDeterminism {
                 .or_default()
                 .push_back(is_crit);
         }
+    }
+
+    /// Observed outcomes of status resistance rolls per (buff, source, target), in order.
+    pub(crate) fn replace_status_resists(
+        &mut self,
+        choices: impl IntoIterator<Item = ((i32, i64, i64), bool)>,
+    ) {
+        self.status_resist_choices.clear();
+        for (key, resisted) in choices {
+            self.status_resist_choices
+                .entry(key)
+                .or_default()
+                .push_back(resisted);
+        }
+    }
+
+    /// Whether the target resists the status: the observed outcome when one was
+    /// seeded, otherwise a roll against `chance`.
+    pub(crate) fn roll_status_resist(
+        &mut self,
+        buff_id: i32,
+        source_uid: i64,
+        target_uid: i64,
+        chance: i32,
+    ) -> bool {
+        if let Some(resisted) = self
+            .status_resist_choices
+            .get_mut(&(buff_id, source_uid, target_uid))
+            .and_then(VecDeque::pop_front)
+        {
+            return resisted;
+        }
+        self.roll_crit(buff_id, source_uid, target_uid, chance)
     }
 
     pub fn clear_crit_choices(&mut self) {
