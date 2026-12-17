@@ -385,6 +385,12 @@ pub enum BattleEvent {
         target_uid: i64,
         amount: i32,
     },
+    /// `target_uid` emptied an HP bar and entered bar `segment` (1-based).
+    HpSegmentAdvanced {
+        source_uid: i64,
+        target_uid: i64,
+        segment: i32,
+    },
     HealResolved(HealResolvedEvent),
     ToughnessBroken {
         source_uid: i64,
@@ -474,6 +480,7 @@ impl BattleEvent {
             Self::HpLost { source_uid, .. }
             | Self::DamageShared { source_uid, .. }
             | Self::HpHealed { source_uid, .. }
+            | Self::HpSegmentAdvanced { source_uid, .. }
             | Self::AttackAvoided { source_uid, .. }
             | Self::ToughnessBroken { source_uid, .. } => Some(*source_uid),
             Self::HealResolved(heal) => Some(heal.source_uid),
@@ -510,6 +517,7 @@ impl BattleEvent {
             | Self::HpLost { target_uid, .. }
             | Self::DamageShared { target_uid, .. }
             | Self::HpHealed { target_uid, .. }
+            | Self::HpSegmentAdvanced { target_uid, .. }
             | Self::AttackAvoided { target_uid, .. }
             | Self::ToughnessBroken { target_uid, .. } => Some(*target_uid),
             Self::SkillEffectStarted(started) => Some(started.target_uid),
@@ -579,6 +587,7 @@ impl BattleEvent {
             Self::HpLost { .. } => EventKind::HpLost,
             Self::DamageShared { .. } => EventKind::DamageShared,
             Self::HpHealed { .. } => EventKind::HpHealed,
+            Self::HpSegmentAdvanced { .. } => EventKind::HpSegmentAdvanced,
             Self::HealResolved(_) => EventKind::HealResolved,
             Self::Hit(_) => EventKind::TargetAttacked,
             Self::AttackAvoided { .. } => EventKind::AttackAvoided,

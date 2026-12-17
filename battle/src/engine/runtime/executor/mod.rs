@@ -111,6 +111,9 @@ pub(crate) fn execute_rule_op(
         RuleOp::CompleteCombatantSummons(_) => {
             unreachable!("combatant summon completion is owned by the runtime drain")
         }
+        RuleOp::HpSegmentTriggers { .. } | RuleOp::BattleTriggerAction { .. } => {
+            unreachable!("battle triggers are owned by the runtime drain")
+        }
         RuleOp::DeathEventGroupComplete(_) => {
             unreachable!("death event group completion is owned by the runtime drain")
         }

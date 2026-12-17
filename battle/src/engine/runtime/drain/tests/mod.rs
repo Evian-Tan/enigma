@@ -33,6 +33,7 @@ use crate::engine::{
 };
 
 mod frames;
+mod hp_segment;
 mod queue;
 mod reactions;
 mod safety;

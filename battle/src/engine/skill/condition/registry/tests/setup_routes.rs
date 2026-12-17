@@ -467,15 +467,20 @@ fn exact_enter_battle_none_alias_waits_for_an_entity_entry() {
     );
 }
 
+// Official 0056 (20811): 222001543 (510#2) ran once, right after the 125 of the hit that
+// entered bar 2. No skill pairs 510 with another condition by '&', so it is a slot's only driver.
 #[test]
-fn multi_hp_segment_is_a_predicate_not_a_second_trigger() {
+fn multi_hp_segment_fires_when_its_holder_enters_that_bar() {
     assert_eq!(
         parse(510, "MultiHpXIn", &["2".into()]),
         Some(ParsedConditionKind::MultiHpSegment(2))
     );
     assert_eq!(
         find_key(510, "MultiHpXIn").map(|definition| definition.role),
-        Some(ConditionRole::Predicate)
+        Some(ConditionRole::Trigger {
+            event: EventKind::HpSegmentAdvanced,
+            phase: None,
+        })
     );
 }
 

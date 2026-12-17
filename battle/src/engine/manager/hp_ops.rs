@@ -490,11 +490,18 @@ impl BattleManagers {
             changes.shield_broken = shield::commit_break(self, shield_break, absorption);
         }
         changes.post_damage_expiry = ripple_expiry.map(|remove| Box::new(self.commit_buff(remove)));
-        if changes.next_segment.is_some() {
+        if let Some(segment) = changes
+            .next_segment
+            .as_ref()
+            .map(hp::HpSegmentAdvance::segment)
+        {
             let entity = self
                 .entity_snapshot(changes.target_uid)
                 .expect("a settled HP segment must have a registered entity");
-            changes.next_segment = Some(hp::HpSegmentAdvance::Snapshot(Box::new(entity)));
+            changes.next_segment = Some(hp::HpSegmentAdvance::Snapshot {
+                segment,
+                entity: Box::new(entity),
+            });
         }
         changes.leech = plan
             .leech

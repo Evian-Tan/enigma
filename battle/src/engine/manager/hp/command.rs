@@ -209,7 +209,9 @@ impl HpManager {
                 _ => false,
             };
             if damage && self.advance_segment(target_uid) {
-                changes.next_segment = Some(HpSegmentAdvance::Settled);
+                changes.next_segment = Some(HpSegmentAdvance::Settled {
+                    segment: self.segment(target_uid).expect("an advanced HP segment"),
+                });
             } else {
                 changes.death = Some(PendingDeath {
                     transition: DeathTransition {

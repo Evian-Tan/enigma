@@ -463,7 +463,8 @@ condition_definitions! {
     [88] "BuffTypeAdd" => buff::buff_type_added, event_trigger(EventKind::BuffAdded, None);
     [49] "BuffIdDel" => buff::buff_removed, event_trigger(EventKind::BuffRemoved, None);
     [515005] "BuffIdExpireOnly" => buff::buff_expired, reaction_targets_owner_on_side(in_event_sibling_frame(event_trigger(EventKind::BuffRemoved, None)));
-    [510] "MultiHpXIn" => parse::multi_hp_segment, predicate(&[]);
+    // Fires when the holder enters HP bar N (official 0056 20811: 222001543 right after 125).
+    [510] "MultiHpXIn" => parse::multi_hp_segment, reaction_targets_owner(event_target_observes(event_trigger(EventKind::HpSegmentAdvanced, None)));
     [552017] "Random" => parse::random, predicate(&[]);
     [552203] "Random" => parse::random, predicate(&[]);
     [552212] "Random" => parse::random, predicate(&[]);

@@ -35,6 +35,7 @@ use crate::engine::{
 
 mod access;
 mod assist_action;
+mod battle_trigger;
 mod command_dispatch;
 mod command_prepare;
 mod convert_and_use;
@@ -426,6 +427,35 @@ fn drain_state_queue(
             RuleOp::CompleteCombatantSummons(entrants) => {
                 let cast = frame_path.expect("summon completion keeps its cast frame");
                 summon_entry::release(queue, &cast, entrants);
+            }
+            RuleOp::HpSegmentTriggers {
+                target_uid,
+                segment,
+            } => battle_trigger::expand_segment(
+                managers,
+                context,
+                queue,
+                &trigger,
+                parent_path.or(frame_path),
+                target_uid,
+                segment,
+            ),
+            RuleOp::BattleTriggerAction {
+                action,
+                summoner_uid,
+            } => {
+                let parent = parent_path
+                    .or(frame_path)
+                    .expect("a battle trigger action keeps its causing frame");
+                battle_trigger::open_action(
+                    managers,
+                    &mut result.frames,
+                    queue,
+                    &trigger,
+                    &parent,
+                    action,
+                    summoner_uid,
+                );
             }
             RuleOp::DeathEventGroupComplete(group) => {
                 let parent_path = parent_path

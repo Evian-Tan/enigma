@@ -38,8 +38,10 @@ pub fn run_command_group_as(
         .map(|op| {
             let (frame_path, parent_path) = match op {
                 RuleOp::Skill(_) => (None, Some(root.clone())),
-                RuleOp::CompleteCombatantSummons(_) => {
-                    unreachable!("summon completion requires an executing skill")
+                RuleOp::CompleteCombatantSummons(_)
+                | RuleOp::HpSegmentTriggers { .. }
+                | RuleOp::BattleTriggerAction { .. } => {
+                    unreachable!("summon completion and battle triggers are queued by the drain")
                 }
                 RuleOp::Command(_)
                 | RuleOp::Publish(_)

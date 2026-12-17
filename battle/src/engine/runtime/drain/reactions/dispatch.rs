@@ -415,6 +415,12 @@ pub(in crate::engine::runtime::drain) fn dispatch_reactions(
                     entry_halo_scope,
                     parent_path,
                 ));
+            reactions
+                .after_publish
+                .extend(super::super::battle_trigger::segment_followup(
+                    event,
+                    parent_path,
+                ));
         }
     }
     Ok(reactions)

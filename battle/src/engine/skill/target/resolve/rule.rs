@@ -235,6 +235,9 @@ pub(super) fn target_rule(code: i32) -> Option<TargetRule> {
         1008 => TargetRule::AlliesWithMonsterLabel(8),
         1009 => TargetRule::AlliesWithMonsterLabel(9),
         1010 => TargetRule::AlliesWithMonsterLabel(10),
+        // 20811's summon 281102 gives 222001644 to the label-22 boss 281101 when it dies
+        // (official 0056: 222001642 slot 6 granted 10 layers to the boss).
+        1022 => TargetRule::AlliesWithMonsterLabel(22),
         3101..=3106 => TargetRule::AlliesWithCareer(code - 3100),
         SELECTED_TARGET_CODE => TargetRule::SelectedTarget,
         203 => TargetRule::EventSource,

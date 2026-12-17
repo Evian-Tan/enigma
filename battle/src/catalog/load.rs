@@ -182,6 +182,139 @@ pub(crate) fn configured_wave_start_actions(
     Ok(actions)
 }
 
+/// `MonsterHPChange` triggers (param1 monster, param2 the HP bar entered) for `model_id` entering
+/// bar `segment`, in table order. A trigger whose actions the server cannot answer yet (Kill and
+/// unknown types) is skipped whole, so it never half-runs; client-only actions add no step.
+pub(crate) fn configured_hp_segment_actions(
+    game_data: &config::GameDB,
+    battle_id: i32,
+    model_id: i32,
+    segment: i32,
+) -> Result<
+    Vec<crate::engine::fight::trigger::TriggerAction>,
+    crate::engine::fight::trigger::BattleTriggerError,
+> {
+    use crate::engine::fight::trigger::{BattleTriggerError, TriggerAction, TriggerActionKind};
+
+    let parse_param = |trigger_id: i32, value: &str| {
+        value
+            .trim()
+            .parse::<i32>()
+            .map_err(|_| BattleTriggerError::InvalidTriggerParam {
+                trigger_id,
+                value: value.to_owned(),
+            })
+    };
+    let mut actions = Vec::new();
+    'triggers: for trigger in game_data.trigger.iter().filter(|trigger| {
+        trigger.battle_id == battle_id && trigger.trigger_type == "MonsterHPChange"
+    }) {
+        if parse_param(trigger.id, &trigger.param1)? != model_id
+            || parse_param(trigger.id, &trigger.param2)? != segment
+        {
+            continue;
+        }
+        let mut trigger_actions = Vec::new();
+        for value in trigger
+            .action_list
+            .split(['#', '|', ','])
+            .filter(|value| !value.is_empty())
+        {
+            let action_id =
+                value
+                    .parse::<i32>()
+                    .map_err(|_| BattleTriggerError::InvalidActionId {
+                        trigger_id: trigger.id,
+                        value: value.to_owned(),
+                    })?;
+            let action = game_data.trigger_action.get(action_id).ok_or(
+                BattleTriggerError::MissingAction {
+                    trigger_id: trigger.id,
+                    action_id,
+                },
+            )?;
+            let kind = match action.action_type.as_str() {
+                "Prompt" => {
+                    let prompt_id = action.param1.parse::<i32>().map_err(|_| {
+                        BattleTriggerError::InvalidPromptId {
+                            action_id,
+                            value: action.param1.clone(),
+                        }
+                    })?;
+                    if game_data.fight_prompt.get(prompt_id).is_none() {
+                        return Err(BattleTriggerError::MissingPrompt {
+                            action_id,
+                            prompt_id,
+                        });
+                    }
+                    TriggerActionKind::Prompt
+                }
+                "Summon" => {
+                    let invalid = || BattleTriggerError::InvalidSummon {
+                        action_id,
+                        value: format!("{}#{}", action.param1, action.param3),
+                    };
+                    let model_id = action.param1.trim().parse::<i32>().map_err(|_| invalid())?;
+                    let position = action.param3.trim().parse::<i32>().map_err(|_| invalid())?;
+                    if model_id <= 0 || position <= 0 {
+                        return Err(invalid());
+                    }
+                    TriggerActionKind::Summon { model_id, position }
+                }
+                // Client presentation: the 20811 capture shows no step for them.
+                "Delay" | "SceneAnimator" | "SceneEffect" | "Dialog" | "Audio" | "Timeline"
+                | "ChangeSpine" => continue,
+                unsupported => {
+                    tracing::warn!(
+                        target: "battle::engine::fight::trigger",
+                        battle_id,
+                        model_id,
+                        segment,
+                        trigger_id = trigger.id,
+                        action_id,
+                        action_type = unsupported,
+                        "unsupported HP-bar trigger action; trigger skipped"
+                    );
+                    continue 'triggers;
+                }
+            };
+            trigger_actions.push(TriggerAction {
+                trigger_id: trigger.id,
+                action_id,
+                kind,
+            });
+        }
+        actions.extend(trigger_actions);
+    }
+    Ok(actions)
+}
+
+/// Every monster a `trigger_action` Summon of this battle can bring in, whatever its trigger.
+pub(crate) fn trigger_summon_models(game_data: &config::GameDB, battle_id: i32) -> Vec<i32> {
+    let mut models = Vec::new();
+    for trigger in game_data
+        .trigger
+        .iter()
+        .filter(|trigger| trigger.battle_id == battle_id)
+    {
+        for action_id in trigger
+            .action_list
+            .split(['#', '|', ','])
+            .filter_map(|value| value.trim().parse::<i32>().ok())
+        {
+            if let Some(action) = game_data.trigger_action.get(action_id)
+                && action.action_type == "Summon"
+                && let Ok(model_id) = action.param1.trim().parse::<i32>()
+                && model_id > 0
+                && !models.contains(&model_id)
+            {
+                models.push(model_id);
+            }
+        }
+    }
+    models
+}
+
 pub(crate) fn configured_teaching_cards(
     game_data: &config::GameDB,
     episode_id: i32,

@@ -345,8 +345,22 @@ pub(crate) enum DamageImmunity {
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum HpSegmentAdvance {
-    Settled,
-    Snapshot(Box<FightEntityInfo>),
+    Settled {
+        segment: i32,
+    },
+    Snapshot {
+        segment: i32,
+        entity: Box<FightEntityInfo>,
+    },
+}
+
+impl HpSegmentAdvance {
+    /// The 1-based HP bar the entity has just entered.
+    pub(crate) fn segment(&self) -> i32 {
+        match self {
+            Self::Settled { segment } | Self::Snapshot { segment, .. } => *segment,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -574,6 +588,13 @@ impl HpChanges {
                 source_uid: death.source_uid,
                 target_uid: death.target_uid,
             }));
+        }
+        if let Some(advance) = &self.next_segment {
+            events.push(BattleEvent::HpSegmentAdvanced {
+                source_uid: self.source_uid,
+                target_uid: self.target_uid,
+                segment: advance.segment(),
+            });
         }
         events
     }

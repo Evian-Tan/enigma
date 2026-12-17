@@ -335,6 +335,18 @@ impl BattleCatalog {
         configured_wave_start_actions(self.game_data, battle_id, wave)
     }
 
+    pub(crate) fn hp_segment_actions(
+        self,
+        battle_id: i32,
+        model_id: i32,
+        segment: i32,
+    ) -> Result<
+        Vec<crate::engine::fight::trigger::TriggerAction>,
+        crate::engine::fight::trigger::BattleTriggerError,
+    > {
+        load::configured_hp_segment_actions(self.game_data, battle_id, model_id, segment)
+    }
+
     // `resistances_const` rows name the resisted buff act type and its resistance, e.g. `Dizzy#401`.
 
     pub(crate) fn battle_rules(
@@ -520,6 +532,7 @@ pub(crate) use entity::configured_monster_toughness;
 use load::configured_fight_version;
 pub(crate) use load::configured_teaching_cards;
 pub(crate) use load::configured_wave_start_actions;
+pub(crate) use load::trigger_summon_models;
 pub(crate) use load::impromptu_definition;
 use load::lingering_glow_attribute_buff;
 #[cfg(test)]

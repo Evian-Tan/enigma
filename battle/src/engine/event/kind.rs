@@ -21,6 +21,8 @@ pub enum EventKind {
     HpLost,
     DamageShared,
     HpHealed,
+    // A multi-bar entity emptied a bar and entered the next one.
+    HpSegmentAdvanced,
     HealResolved,
     ToughnessBroken,
     TargetAttacked,

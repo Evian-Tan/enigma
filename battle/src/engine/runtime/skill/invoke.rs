@@ -184,6 +184,7 @@ pub(super) fn apply_event_context(
         }
         BattleEvent::HpLost { target_uid, .. }
         | BattleEvent::HpHealed { target_uid, .. }
+        | BattleEvent::HpSegmentAdvanced { target_uid, .. }
         | BattleEvent::AttackAvoided { target_uid, .. } => context.runtime_target_uid = *target_uid,
         BattleEvent::ToughnessBroken {
             target_uid,

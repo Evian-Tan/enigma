@@ -167,7 +167,7 @@ pub(super) fn project_hp(
             ));
         }
     }
-    if let Some(HpSegmentAdvance::Snapshot(entity)) = &changes.next_segment {
+    if let Some(HpSegmentAdvance::Snapshot { entity, .. }) = &changes.next_segment {
         effects.push(EffectPacket::multi_hp_change(entity.as_ref().clone()));
     }
     if let Some(death) = changes.death {

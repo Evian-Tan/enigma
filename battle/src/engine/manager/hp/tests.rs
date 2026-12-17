@@ -744,8 +744,13 @@ fn a_lethal_hit_consumes_one_hp_segment_until_the_last_bar() {
     assert_eq!(first.applied_damage(), 30);
     assert!(matches!(
         first.next_segment,
-        Some(HpSegmentAdvance::Settled)
+        Some(HpSegmentAdvance::Settled { segment: 2 })
     ));
+    assert!(first.events().contains(&BattleEvent::HpSegmentAdvanced {
+        source_uid: 1,
+        target_uid: 10,
+        segment: 2,
+    }));
     assert!(!first.caused_death());
     assert!(first.death.is_none());
     hp.sync_entity(&mut entity);

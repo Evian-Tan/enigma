@@ -77,6 +77,12 @@ impl SkillEffectCatalog {
                 }
             }
         }
+        // Monsters the battle's trigger table summons (e.g. 20811's 281102 at bar 2).
+        if let Some(battle_id) = fight.battle_id {
+            for model_id in crate::catalog::trigger_summon_models(db, battle_id) {
+                skills.extend(monster_model_skills(db, model_id));
+            }
+        }
         skills.extend(crate::catalog::tuning_passive(db, fight));
         skills.extend(
             crate::catalog::rouge2_entry_rule_skills(db, fight)

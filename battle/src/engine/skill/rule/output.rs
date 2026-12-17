@@ -181,6 +181,16 @@ pub enum RuleOp {
     },
     ImmediateReservePromotion,
     CompleteCombatantSummons(Vec<i64>),
+    /// The battle's `MonsterHPChange` triggers for `target_uid` entering HP bar `segment`.
+    HpSegmentTriggers {
+        target_uid: i64,
+        segment: i32,
+    },
+    /// One `trigger_action`, answered as its own step under the causing frame.
+    BattleTriggerAction {
+        action: crate::engine::fight::trigger::TriggerAction,
+        summoner_uid: i64,
+    },
     DeathSettlement(crate::engine::manager::hp::PendingDeath),
     DeathEventGroupComplete(DeathEventGroup),
     SubscriberGroupComplete,

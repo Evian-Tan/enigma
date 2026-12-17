@@ -144,6 +144,38 @@ fn role_targets_select_allies_by_monster_label() {
 }
 
 #[test]
+fn the_gamble_summon_targets_its_label_22_boss() {
+    init_config();
+    // 20811: 281102's 222001642 slot 6 gives 222001644 to target 1022 when it dies; official
+    // 0056 put the 10 layers on the label-22 boss 281101.
+    let fight = Fight {
+        defender: Some(FightTeam {
+            entitys: vec![
+                FightEntityInfo {
+                    model_id: Some(281101),
+                    entity_type: Some(2),
+                    ..entity_at(-1, 1)
+                },
+                FightEntityInfo {
+                    model_id: Some(281102),
+                    entity_type: Some(2),
+                    ..entity_at(-3, 2)
+                },
+            ],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let pool = TargetPool::from_fight(&fight);
+
+    assert_eq!(
+        resolve_code(1022, -3, &pool, &mut RoundDeterminism::default()),
+        vec![-1]
+    );
+    assert_eq!(targets_enemy(1022), Some(false));
+}
+
+#[test]
 fn alternating_monster_targets_keep_their_exact_label_rules() {
     init_config();
     let fight = Fight {
