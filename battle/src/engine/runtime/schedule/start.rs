@@ -144,6 +144,18 @@ pub fn run_start(
                     &setup_owner_uids,
                 )?,
             );
+            if managers.field.get(2).is_some() {
+                append(
+                    &mut result,
+                    drain::run_side_opposing_array_stage(
+                        BattleAccess::new(managers, pool, catalog, determinism, context),
+                        1,
+                        stage,
+                        priority,
+                        &setup_owner_uids,
+                    )?,
+                );
+            }
         }
         if fight_version == FightVersion::V7 && stage == SetupStage::BuffSync {
             let sync_setup = drain::run_opening_sync_setup_in_owner_order(

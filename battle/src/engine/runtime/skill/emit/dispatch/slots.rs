@@ -724,8 +724,14 @@ pub(super) fn emit(
                 }
             }
         }
+        // A direct cast withheld because its caster cannot act still counts as fired (its
+        // step shows empty, official 1015's 凄美腔调 under 【余烬】).
+        let withheld_direct_cast = slot.behavior.spec.kind
+            == crate::engine::skill::behavior::classify::BehaviorKind::DirectUseSkill
+            && managers.buff.cannot_act(invocation.plan.source_uid);
         if let Some(condition_key) = condition_key
             && (outputs.len() > outputs_before
+                || withheld_direct_cast
                 || crate::engine::skill::condition::registry::find_key(
                     condition_key.opcode,
                     condition_key.type_name,

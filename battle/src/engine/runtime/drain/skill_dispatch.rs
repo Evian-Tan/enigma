@@ -379,13 +379,27 @@ pub(super) fn drain_skill(
         );
         mark_reaction_fired(state, &invocation, slot_index, condition_key);
     }
-    if emission.fired_rules.iter().any(|&(_, condition_key)| {
-        crate::engine::skill::condition::registry::find_key(
-            condition_key.opcode,
-            condition_key.type_name,
-        )
-        .is_some_and(|definition| definition.shows_empty_cast)
-    }) {
+    // A direct cast its caster cannot make (眩晕 etc.) still shows the passive's step, empty:
+    // official 1015 (6-24), 凄美腔调 1173004 under 【余烬】.
+    let withheld_direct_cast = managers.buff.cannot_act(invocation.plan.source_uid)
+        && emission.fired_rules.iter().any(|&(slot_index, _)| {
+            catalog
+                .get(invocation.plan.skill_id)
+                .and_then(|effect| effect.slots.get(slot_index))
+                .is_some_and(|slot| {
+                    slot.behavior.spec.kind
+                        == crate::engine::skill::behavior::classify::BehaviorKind::DirectUseSkill
+                })
+        });
+    if withheld_direct_cast
+        || emission.fired_rules.iter().any(|&(_, condition_key)| {
+            crate::engine::skill::condition::registry::find_key(
+                condition_key.opcode,
+                condition_key.type_name,
+            )
+            .is_some_and(|definition| definition.shows_empty_cast)
+        })
+    {
         crate::engine::runtime::record::push_frame_cue(
             &mut result.frames,
             &frame_path,

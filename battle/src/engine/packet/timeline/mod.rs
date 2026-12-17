@@ -461,10 +461,16 @@ fn project_change(
                 FieldChangeKind::Removed | FieldChangeKind::Replaced => change
                     .before
                     .map(|state| {
-                        EffectPacket::magic_circle_delete(
+                        let mut effect = EffectPacket::magic_circle_delete(
                             state.owner_uid,
                             state.definition.field_id,
-                        )
+                        );
+                        // Taken away by 50021 RemoveMagicCircleById, the delete names it
+                        // (official 1015: 心灵余烬 1173003 removing 20007); expiry writes 0.
+                        if change.origin.key.matches(50021, "RemoveMagicCircleById") {
+                            effect.config_effect = Some(50021);
+                        }
+                        effect
                     })
                     .ok_or(ProjectionError::Field(change.kind))?,
                 kind => {

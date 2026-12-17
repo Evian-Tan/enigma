@@ -141,6 +141,12 @@ impl BehaviorHandler for Handler {
         catalog: &SkillEffectCatalog,
     ) -> Option<Vec<RuleOp>> {
         if slot.behavior.spec.kind == BehaviorKind::DirectUseSkill {
+            // A unit that cannot act releases no direct skill: official 1015 (6-24, 4 battles),
+            // the boss under 【余烬】 (401 眩晕) casts 凄美腔调 1173004 as an empty step, without
+            // its 守护灵攻击 11730042.
+            if context.managers.buff.cannot_act(context.source_uid) {
+                return Some(Vec::new());
+            }
             let skill_id = slot.behavior.arg(0)?;
             let target = direct::aim(&context, slot, catalog, skill_id);
             let cast = defeat_counter::cast(&context, slot, skill_id, target)

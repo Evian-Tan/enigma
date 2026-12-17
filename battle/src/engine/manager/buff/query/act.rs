@@ -166,6 +166,20 @@ impl BuffManager {
         })
     }
 
+    /// Under a control that stops the holder acting: 眩晕, 石化, 睡眠, 冰冻, 魅惑 (not the
+    /// channel acts, which also block cards).
+    pub(crate) fn cannot_act(&self, owner_uid: i64) -> bool {
+        [
+            BuffActKind::Dizzy,
+            BuffActKind::Petrified,
+            BuffActKind::Sleep,
+            BuffActKind::Frozen,
+            BuffActKind::Charm,
+        ]
+        .into_iter()
+        .any(|kind| self.has_buff_act_kind(owner_uid, kind))
+    }
+
     pub(crate) fn blocks_passive_rules(&self, owner_uid: i64) -> bool {
         self.has_supported_feature(owner_uid, |feature| feature.blocks_passive_rules)
     }

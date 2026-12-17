@@ -853,3 +853,85 @@ fn direct_use_skill_two_rejects_unproven_modes() {
         vec![102011481, 0, 1, 5],
     )));
 }
+
+// 6-24's boss under 【余烬】 (11730031: 401 眩晕) cannot act: 凄美腔调 1173004's round-end
+// "50008#11730042" casts nothing (official 1015, 4 battles: an empty 1173004 step).
+#[test]
+fn a_caster_that_cannot_act_withholds_its_direct_cast() {
+    crate::test_support::init_config();
+    let fight = sonettobuf::Fight {
+        version: Some(7),
+        defender: Some(sonettobuf::FightTeam {
+            entitys: vec![sonettobuf::FightEntityInfo {
+                uid: Some(-1),
+                position: Some(1),
+                team_type: Some(2),
+                current_hp: Some(10_000),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let pool = TargetPool::from_fight(&fight);
+    let catalog = crate::engine::skill::effect::SkillEffectCatalog::from_roots(
+        config::configs::get(),
+        [1173004],
+        [],
+    );
+    let slot = catalog
+        .get(1173004)
+        .and_then(|effect| {
+            effect
+                .slots
+                .iter()
+                .find(|slot| slot.behavior.spec.kind == BehaviorKind::DirectUseSkill)
+        })
+        .expect("凄美腔调's 50008 slot");
+    let definition = crate::engine::skill::behavior::registry::find(&slot.behavior).unwrap();
+    let mut managers = crate::engine::manager::BattleManagers::seeded(&fight);
+    let mut cast = |managers: &crate::engine::manager::BattleManagers| {
+        let mut determinism = RoundDeterminism::default();
+        let mut modifiers = crate::engine::skill::action::SkillModifiers::default();
+        let mut target = crate::engine::skill::target::TargetContext::default();
+        crate::engine::skill::behavior::registry::emit_runtime_ops(
+            definition,
+            BehaviorOpContext {
+                source_uid: -1,
+                source_team: 2,
+                target_uid: -1,
+                active_skill_id: 0,
+                transfer_count: 1,
+                event: None,
+                managers,
+                pool: &pool,
+                determinism: &mut determinism,
+                modifiers: &mut modifiers,
+                target: &mut target,
+            },
+            slot,
+            &catalog,
+        )
+        .unwrap()
+    };
+    assert!(matches!(cast(&managers).as_slice(), [RuleOp::Skill(invocation)] if invocation.plan.skill_id == 11730042));
+
+    managers
+        .execute_buff(crate::engine::manager::buff::BuffCommand::Grant(
+            crate::engine::manager::buff::BuffGrant {
+                origin: crate::engine::skill::rule::CommandOrigin {
+                    domain: crate::engine::skill::rule::RuleDomain::Behavior,
+                    key: crate::engine::skill::rule::DefinitionKey::new(1, "AddBuff"),
+                },
+                source_uid: -1,
+                target_uid: -1,
+                buff_id: 11730031,
+                amount: None,
+                occurrences: 1,
+                child_uid_reservations: 0,
+                extra_rounds: 0,
+            },
+        ))
+        .unwrap();
+    assert!(cast(&managers).is_empty());
+}

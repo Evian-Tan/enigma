@@ -36,6 +36,8 @@ pub(in crate::engine::runtime) enum DefenderRoundStartPart {
 pub(super) enum SetupSkillFilter<'a> {
     All,
     SideRoundStart(i32),
+    /// Only the opposing circle's enemy skills of the side's units.
+    OpposingArrayOnly(i32),
     DefenderRoundStart(DefenderRoundStartPart),
     ParentOnly,
     ExcludeParent,
@@ -46,6 +48,7 @@ impl SetupSkillFilter<'_> {
     fn includes(self, subscriber: &SetupSubscriber, slot: &SkillEffectSlot) -> bool {
         match self {
             Self::All | Self::SideRoundStart(_) => true,
+            Self::OpposingArrayOnly(_) => subscriber.enemy_array_side_uid.is_some(),
             Self::DefenderRoundStart(part) => {
                 let after_power_clear = !is_side_uid(subscriber.owner_uid)
                     && crate::engine::skill::condition::registry::find_key(
@@ -158,6 +161,34 @@ pub(in crate::engine::runtime) fn run_side_round_start_skill_stage(
         },
         false,
         SetupSkillFilter::SideRoundStart(team),
+        SetupFrameContainer::Standalone,
+        DefenderCardCleanupOwner::DeathAction,
+        &mut state,
+    )?;
+    Ok(state.result)
+}
+
+/// The opposing circle's enemy skills of one side at one setup stage, nothing else: a circle
+/// laid on entering the fight gives them at the opening's first round start (official 1015,
+/// 6-24: 【凄美开幕】's 11730041 puts 2 冰焰 on each hero right after the boss's entry steps).
+pub(in crate::engine::runtime) fn run_side_opposing_array_stage(
+    battle: BattleAccess<'_>,
+    team: i32,
+    stage: SetupStage,
+    priority: i32,
+    owner_uids: &[i64],
+) -> Result<DrainResult, DrainError> {
+    let mut state = SetupStageState::default();
+    append_skill_setup_stage(
+        battle,
+        SetupSelection {
+            stage,
+            priority,
+            owner_uids: Some(owner_uids),
+            excluded_owner_uids: &[],
+        },
+        false,
+        SetupSkillFilter::OpposingArrayOnly(team),
         SetupFrameContainer::Standalone,
         DefenderCardCleanupOwner::DeathAction,
         &mut state,
@@ -501,7 +532,9 @@ fn append_skill_setup_stage(
     let trigger = FrameTrigger::Setup { stage, priority };
     let current_pool = pool.runtime_view(managers);
     let round_start_team = match skill_filter {
-        SetupSkillFilter::SideRoundStart(team) => Some(team),
+        SetupSkillFilter::SideRoundStart(team) | SetupSkillFilter::OpposingArrayOnly(team) => {
+            Some(team)
+        }
         SetupSkillFilter::DefenderRoundStart(_) => Some(Side::Defender.team_type()),
         _ => None,
     };
