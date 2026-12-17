@@ -373,9 +373,10 @@ fn after_damage_status_threshold_checks_the_actor() {
         }
     );
     assert!(!definition.filters_behavior_targets);
+    // Counted like 42201/42203/42304: kinds or layers of the listed own statuses.
     assert_eq!(
         parse(42208, "HasTypeBuffMoreThan", &["2".into(), "1,5".into()]),
-        Some(ParsedConditionKind::BuffStatusCount {
+        Some(ParsedConditionKind::VisibleStackedStatusTypeCount {
             status_ids: vec![1, 5],
             compare: crate::engine::skill::condition::ConditionCompare::GreaterThanOrEqual,
             threshold: 2,

@@ -185,7 +185,9 @@ condition_definitions! {
     [42203] "HasTypeBuffMoreThan" => buff::visible_stacked_status_types_at_least, reaction_targets_causing_frame(skip_energy_cards(event_trigger(EventKind::SkillEffectsPrepared, Some(SkillPhase::Immediate))));
     [42209] "HasTypeBuffMoreThan" => buff::visible_stacked_status_types_at_least, after_shared_hit(predicate(&[EventKind::TargetAttacked]));
     [43203] "HasTypeBuffLessThan" => buff::visible_stacked_status_below, predicate(&[]);
-    [42208] "HasTypeBuffMoreThan" => buff::buff_status_at_least, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage));
+    // Counted like 42201/42304 (same condition type): kinds or layers of the buff types whose
+    // own status is listed.
+    [42208] "HasTypeBuffMoreThan" => buff::visible_stacked_status_types_at_least, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage));
     // Round end: 10-22's 110160145 casts 守护圣所 once per 2/4/6 "kinds or layers" of
     // 状态异常 on the 乐园回响 holder. Captures 1024 + 1040 (16 rounds) count buff types whose
     // own status is 6, stacked ones (深寒) by layer; 护盾 (status 7, include 6) is not counted.

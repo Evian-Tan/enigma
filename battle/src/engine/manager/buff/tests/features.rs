@@ -46,8 +46,10 @@ fn broad_buff_status_count_uses_skill_bufftype_category() {
     assert_eq!(manager.buff_status_or_include_count(10, &[8]), 2);
 }
 
+// 31340007 暴击率提升 is stats-up (1); its includeTypes "4" is a stacking behavior
+// (replace a timed copy), not 控制 (4).
 #[test]
-fn broad_buff_status_count_uses_configured_include_type_membership() {
+fn broad_buff_status_count_ignores_include_type_behaviors() {
     init_config();
     let mut manager = BuffManager::default();
     manager.seed(&Fight {
@@ -67,7 +69,7 @@ fn broad_buff_status_count_uses_configured_include_type_membership() {
     });
 
     assert_eq!(manager.buff_status_or_include_count(10, &[1]), 1);
-    assert_eq!(manager.buff_status_or_include_count(10, &[4]), 1);
+    assert_eq!(manager.buff_status_or_include_count(10, &[4]), 0);
     assert_eq!(manager.buff_status_or_include_count(10, &[2]), 0);
 }
 

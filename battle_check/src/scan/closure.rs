@@ -387,12 +387,16 @@ pub(super) fn enqueue_monster_skills(
         ));
         return;
     };
+    // Only what the defender is built with (engine fight/defender.rs): the template's first
+    // `passive_skill_count` passives and its first ultimate. 4-10/4-21/7-6 list ultimates
+    // 40231735/36 and 40430134–36 that the data lacks; they are never fielded.
+    let passive_count = usize::try_from(monster.passive_skill_count).unwrap_or_default();
     for skill_id in parse_skill_group(&template.active_skill, 1)
         .into_iter()
         .chain(parse_skill_group(&template.active_skill, 2))
-        .chain(split_ids(&template.passive_skill))
+        .chain(split_ids(&template.passive_skill).into_iter().take(passive_count))
         .chain(split_ids(&monster.passive_skills_ex))
-        .chain(split_ids(&template.unique_skill))
+        .chain(split_ids(&template.unique_skill).into_iter().take(1))
         .chain(db.toughness_passive_skills(monster.toughness_skill))
     {
         enqueue(skills, skill_id, path.to_owned());

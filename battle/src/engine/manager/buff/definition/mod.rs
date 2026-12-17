@@ -977,12 +977,12 @@ impl BuffDefinition {
         &self.include_entries
     }
 
+    /// The buff type's own status category. `includeTypes` are stacking behaviors
+    /// (BuffIncludeType: 1 replace, 6 shared family, 7 reapply reserve, 10 stacked…), not
+    /// categories: 1040 (10-22) counts no 护盾 (status 7, include 6) among 状态异常, and
+    /// 中毒/伤口/污染 (include 7) are no 护盾.
     pub(super) fn matches_type_category(&self, type_id: i32) -> bool {
         self.status_id == type_id
-            || self
-                .include_entries
-                .iter()
-                .any(|(include_type, _)| *include_type == type_id)
     }
 
     pub(super) fn is_visible(&self) -> bool {

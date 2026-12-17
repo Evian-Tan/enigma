@@ -80,7 +80,7 @@ buff_act_definitions! {
     // on the holder (capture of 2026-12-14 00:34). The 精准 bonus itself is read
     // from the region at play time (mechanic::card::precise_play, capture 1054).
     (831, "PrecisionRegion") => PrecisionRegion, effect_time_subscription: false,
-        supports: |args| args.is_empty(),
+        supports: |args| args.is_empty(), state_consumer: true,
         wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(831, "PrecisionRegion"), &[EffectType::Precisionregion as i32]));
     (1084, "RecordReplaceWqMagicCircle") => RecordReplaceWqMagicCircle,
         event: EventKind::RoundEndAfterFinalSettlement,
