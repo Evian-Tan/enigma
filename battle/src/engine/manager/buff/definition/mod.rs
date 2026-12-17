@@ -1016,6 +1016,7 @@ impl BuffDefinition {
                 && !self.is_no_show
                 && self.duration > 0
                 && self.count == 0
+                && !self.include_entries.is_empty()
                 && !self.has_include_type(BuffIncludeType::ReplaceExisting)
                 && !self.has_include_type(BuffIncludeType::ReplaceTimedCopy))
     }
@@ -1092,10 +1093,13 @@ impl BuffDefinition {
                 && self.has_include_type(BuffIncludeType::ReplaceExisting))
     }
 
+    /// A buff with no include types keeps the held copy on a re-grant, timed or not: official
+    /// 13-7 1651 (2026-12-15) grants 会演开幕 (2 rounds, includeTypes "0") from each of three
+    /// passives and shows one copy each, the later two grants only reserving their uids; no
+    /// capture shows a second copy, a replacement or a refresh of such a timed buff.
     pub(super) fn retains_existing_permanent_buff(&self) -> bool {
         // A self-excluding buff deletes its own copy on grant, so keeping would drop it.
-        self.duration == 0
-            && self.include_entries.is_empty()
+        self.include_entries.is_empty()
             && self.stack_transition().is_none()
             && !self.blocks_status_id(self.status_id)
             && !self.blocks_type(self.effective_type_id())

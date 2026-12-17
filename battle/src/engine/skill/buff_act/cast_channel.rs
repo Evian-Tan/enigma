@@ -23,7 +23,14 @@ pub fn rule_ops(subscriber: &BuffActSubscriber, event: &BattleEvent) -> Option<V
         source_uid: subscriber.owner_uid,
         skill_id: *skill_id,
     });
-    invocation.target = SkillTarget::LogicRule(*target_code);
+    // Code 1 leaves the cast to the skill's own targeting: 13-7 吟诵 117373085 "731#117373086#1#1#1"
+    // releases the all-enemy 117373086 on our four heroes in official 1651 R6/R9 (隐蔽刺杀 and
+    // 依恋成长 pair code 1 with lowest-HP and all-enemy skills too).
+    invocation.target = if *target_code == 1 {
+        SkillTarget::Configured
+    } else {
+        SkillTarget::LogicRule(*target_code)
+    };
     Some(vec![
         RuleOp::Skill(invocation),
         RuleOp::Command(BattleCommand::Buff(BuffCommand::Remove(BuffRemove {
@@ -95,6 +102,22 @@ mod tests {
                     selector: BuffRemoveSelector::Uid(20),
                     ..
                 })))
+            ])
+        ));
+
+        let configured = BuffActSubscriber {
+            args: vec![117373086, 1, 1, 1],
+            raw: "731#117373086#1#1#1".to_owned(),
+            ..subscriber
+        };
+        assert!(matches!(
+            rule_ops(&configured, &BattleEvent::RoundStart).as_deref(),
+            Some([
+                RuleOp::Skill(SkillInvocation {
+                    target: SkillTarget::Configured,
+                    ..
+                }),
+                _
             ])
         ));
     }

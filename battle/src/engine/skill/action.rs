@@ -525,6 +525,9 @@ pub struct SkillModifiers {
     pub additional_damage: Vec<AdditionalDamageModifier>,
     pub post_immediate_target_buffs: Vec<PostImmediateTargetBuffModifier>,
     pub consume_team_injury_count_round: Option<DefinitionKey>,
+    /// Configured AttrFix slots (effect, slot) already applied to this attack: a slot judged
+    /// for each of the skill's targets still adds its attribute once.
+    pub attr_fix_slots: Vec<(i32, i32, i64)>,
 }
 
 impl SkillModifiers {

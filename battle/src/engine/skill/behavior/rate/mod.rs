@@ -264,6 +264,7 @@ impl BehaviorHandler for Handler {
                 op.modifiers,
                 op.active_skill_id,
                 behavior,
+                op.target_uid,
                 context.targets_caster,
             );
             return true;
@@ -411,6 +412,7 @@ pub fn emit(
                 modifiers,
                 active_skill_id,
                 behavior,
+                target_uid,
                 source_uid != 0 && target_uid == source_uid,
             );
             return true;
@@ -488,6 +490,7 @@ fn attr_fix(
     modifiers: &mut SkillModifiers,
     active_skill_id: i32,
     behavior: &ParsedBehavior,
+    target_uid: i64,
     caster_owned: bool,
 ) {
     let [attr_id, delta] = behavior.args.as_slice() else {
@@ -498,6 +501,22 @@ fn attr_fix(
     };
     if active_skill_id == 0 || *delta == 0 {
         return;
+    }
+    // One slot judged for each of the skill's targets adds its attribute once (repeats for the
+    // same target still stack): 13-7 同律铜管席's 以最强音 117373083 "10004#213#300", behavior
+    // target 0 with two targets — official 1651 R2 hits take +30% penetration, not +60% (2130
+    // before the 1465 shield; ours was 2427).
+    if behavior.effect_id != 0 {
+        let slot = (behavior.effect_id, i32::from(behavior.slot));
+        match modifiers
+            .attr_fix_slots
+            .iter()
+            .find(|(effect_id, slot_index, _)| (*effect_id, *slot_index) == slot)
+        {
+            Some((_, _, first_target)) if *first_target != target_uid => return,
+            Some(_) => {}
+            None => modifiers.attr_fix_slots.push((slot.0, slot.1, target_uid)),
+        }
     }
     if caster_owned && attr_id == AttrId::Penetration {
         modifiers.caster_penetration += delta;

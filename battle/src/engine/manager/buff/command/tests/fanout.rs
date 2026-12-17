@@ -1488,3 +1488,47 @@ fn a_rumbling_chant_ends_at_the_round_start_tick_once_it_has_two_layers() {
         [(-1, Some(104331114), Some(-1))]
     );
 }
+
+#[test]
+fn a_timed_buff_without_include_types_keeps_its_held_copy_on_a_regrant() {
+    // 13-7 会演开幕 117373042 (2 rounds, includeTypes "0") granted by three passives: official
+    // 1651 shows one copy per enemy.
+    crate::test_support::init_config();
+    let fight = Fight {
+        version: Some(7),
+        defender: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(-1),
+                team_type: Some(2),
+                current_hp: Some(100),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let mut manager = BuffManager::default();
+    let mut hp = HpManager::default();
+    manager.seed(&fight);
+    hp.seed(&fight);
+    let grant = BuffCommand::Grant(BuffGrant {
+        origin: CommandOrigin {
+            domain: RuleDomain::Behavior,
+            key: DefinitionKey::new(1, "AddBuff"),
+        },
+        source_uid: -1,
+        target_uid: -1,
+        buff_id: 117373042,
+        amount: None,
+        occurrences: 1,
+        child_uid_reservations: 0,
+        extra_rounds: 0,
+    });
+
+    let first = manager.execute(&hp, grant.clone()).unwrap();
+    assert!(first.change.added.is_some());
+    let second = manager.execute(&hp, grant).unwrap();
+    assert!(second.change.added.is_none());
+    assert!(second.change.refreshed.is_empty());
+    assert_eq!(manager.buff_id_amount(-1, 117373042), 1);
+}

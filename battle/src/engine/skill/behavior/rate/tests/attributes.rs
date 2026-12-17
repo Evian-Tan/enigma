@@ -85,6 +85,28 @@ fn attr_fix_keeps_caster_and_target_penetration_separate() {
 }
 
 #[test]
+fn a_configured_attr_fix_slot_adds_once_across_targets_but_repeats_for_one_target() {
+    // 13-7 以最强音 117373083 "10004#213#300" judged for both of its targets: +30% once.
+    let mut behavior =
+        ParsedBehavior::new(10004, "AttrFix", vec![AttrId::Penetration as i32, 300]);
+    behavior.effect_id = 117373083;
+    behavior.slot = 2;
+    let applied = |targets: &[i64]| {
+        let mut modifiers = SkillModifiers::default();
+        for target_uid in targets {
+            assert!(emit(&mut modifiers, -2, *target_uid, None, 117373083, 0, &behavior));
+        }
+        modifiers.attack_attributes
+    };
+
+    assert_eq!(applied(&[10, 20]), [(AttrId::Penetration, 300)]);
+    assert_eq!(
+        applied(&[10, 10]),
+        [(AttrId::Penetration, 300), (AttrId::Penetration, 300)]
+    );
+}
+
+#[test]
 fn critical_penetration_follows_the_resolved_modifier_recipient() {
     crate::test_support::init_config();
     let passive = 3_170_012;
