@@ -390,10 +390,32 @@ pub fn for_compiled_events(
     for event in events {
         let buff_acts = for_active_buffs(managers, event)
             .into_iter()
-            .chain(for_configured_buff_acts(pool, managers, catalog, event));
-        for buff_act in buff_acts {
-            if !merged.buff_acts.contains(&buff_act) {
-                merged.buff_acts.push(buff_act);
+            .chain(for_configured_buff_acts(pool, managers, catalog, event))
+            .collect::<Vec<_>>();
+        // A feature listening on several of these events answers once. Identical 503 grants of
+        // one buff each answer: 12-11's 燃烧弹头 530000713 lists `503#0#4150001` ten times and
+        // officially gives each target 10 layers of 燃烧, one grant per feature (capture 2209,
+        // round 7), so as many copies as one event lists are kept. Four attribute buffs
+        // (8111022, 9290321-9290323) also repeat a feature; how often those answer is
+        // unverified, so they still answer once.
+        for (index, buff_act) in buff_acts.iter().enumerate() {
+            let repeats = buff_act::registry::kind(buff_act.key.definition.opcode, &buff_act.act_type)
+                == Some(buff_act::registry::BuffActKind::AddToTarget);
+            let listed = if repeats {
+                buff_acts[..=index]
+                    .iter()
+                    .filter(|other| *other == buff_act)
+                    .count()
+            } else {
+                1
+            };
+            let kept = merged
+                .buff_acts
+                .iter()
+                .filter(|other| *other == buff_act)
+                .count();
+            if kept < listed {
+                merged.buff_acts.push(buff_act.clone());
             }
         }
     }

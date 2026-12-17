@@ -422,3 +422,54 @@ fn limited_attack_target_grant_consumes_one_configured_use() {
         )))
     ));
 }
+
+#[test]
+fn each_repeated_feature_of_one_buff_answers_the_cast() {
+    // 12-11 燃烧弹头 530000713 lists `503#0#4150001` ten times ("攻击后，赋予目标10层【燃烧】");
+    // official capture 2209 round 7 grants each target 10 layers, one per feature.
+    crate::test_support::init_config();
+    let fight = Fight {
+        defender: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(-3),
+                team_type: Some(2),
+                current_hp: Some(100),
+                buffs: vec![BuffInfo {
+                    uid: Some(50),
+                    buff_id: Some(530000713),
+                    from_uid: Some(-3),
+                    duration: Some(0),
+                    count: Some(1),
+                    layer: Some(1),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let managers = BattleManagers::seeded(&fight);
+    let pool = TargetPool::from_fight(&fight);
+    let catalog = SkillEffectCatalog::default();
+    let warheads = |events: &[EventKind]| {
+        crate::engine::skill::subscriber::for_compiled_events(
+            &pool,
+            &managers,
+            &catalog,
+            events.iter().copied(),
+        )
+        .unwrap()
+        .buff_acts
+        .iter()
+        .filter(|subscriber| subscriber.buff_uid == 50)
+        .count()
+    };
+    assert_eq!(warheads(&[EventKind::SkillCast]), 10);
+    // Listening on one of several events does not repeat them.
+    assert_eq!(warheads(&[EventKind::SkillCast, EventKind::SkillAction]), 10);
+    assert_eq!(
+        warheads(&[EventKind::SkillCast, EventKind::SkillAction, EventKind::SkillCast]),
+        10
+    );
+}
