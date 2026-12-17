@@ -120,6 +120,7 @@ pub enum BuffActKind {
     RippleBalance,
     TidalTempoSettlement,
     CureUpByLostHp,
+    AbsorbHpToBuffTarget,
     DamageNotMoreThan,
     DeviceCostReduce,
     DisperseByTag,

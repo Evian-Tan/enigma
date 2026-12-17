@@ -156,13 +156,14 @@ fn enemy_ai_selects_ultimates_from_current_resource_state() {
         });
     let (mixed_ex_point, mixed_eureka) = resources(&mixed);
     let mut mixed_rng = StdRng::seed_from_u64(1);
+    // The skill-less -2 adds no action (capture 1100: 20811's summon 281102).
     assert_eq!(
         ai::generated_ai_action_count(&mixed, &mixed_ex_point, &mixed_eureka, 1),
-        3
+        2
     );
     assert_eq!(
         ai::generate_ai_deck(&mixed, &mixed_ex_point, &mixed_eureka, 1, &mut mixed_rng,).len(),
-        3
+        2
     );
 
     let fallback = fight(5, None);
@@ -196,8 +197,11 @@ fn enemy_ai_selects_ultimates_from_current_resource_state() {
     );
 }
 
+// Official 1100 (20811): with the boss and its skill-less summon 281102 alive, the boss played
+// one card a round. 梦境矩阵's skill-less parts carry 709 -1, which acting_team_bonus drops, so
+// its two arms still act.
 #[test]
-fn every_alive_enemy_contributes_an_action_before_ap_reductions() {
+fn only_enemies_with_a_skill_contribute_an_action() {
     let part = |uid, position, skills: Vec<i32>| FightEntityInfo {
         uid: Some(uid),
         position: Some(position),
@@ -243,15 +247,15 @@ fn every_alive_enemy_contributes_an_action_before_ap_reductions() {
     };
 
     assert_eq!(
-        ai::generated_ai_action_count(&fight, &ex_point, &eureka, -2),
+        ai::generated_ai_action_count(&fight, &ex_point, &eureka, 0),
         2
     );
-    assert_eq!(deck(-2), vec![(-4, 40840711), (-3, 40840811)]);
+    assert_eq!(deck(0), vec![(-4, 40840711), (-3, 40840811)]);
     assert_eq!(
-        ai::generated_ai_action_count(&fight, &ex_point, &eureka, -3),
+        ai::generated_ai_action_count(&fight, &ex_point, &eureka, -1),
         1
     );
-    assert_eq!(deck(-3), vec![(-4, 40840711)]);
+    assert_eq!(deck(-1), vec![(-4, 40840711)]);
 }
 
 #[test]

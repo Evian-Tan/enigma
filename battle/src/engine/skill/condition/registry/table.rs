@@ -362,6 +362,15 @@ condition_definitions! {
     [812 as OWNER_DEATH_EVENT_KEY] "Dead" => lifecycle::entity_dead, uses_event_subject(condition_target_observes(reaction_targets_owner(event_trigger(EventKind::EntityDied, None))));
     [648003, 648009] "SelfExit" => lifecycle::entity_dead, event_target_observes(reaction_targets_owner(event_trigger(EventKind::EntityDied, None)));
     [24102] "TeammateAlive" => entity_count::teammate_alive, qualifies_driver(event_trigger(EventKind::RoundStart, None), ROUND_TRANSITION_INTERVAL_KEY);
+    // 208/201: 10-4's 激昂 110030111 gave a minion buff 301 while minions lived (captures
+    // 1114, 1128); the other points follow their siblings (19101, 19104, 57204, 19209, 18304).
+    [24208] "TeammateAlive" => entity_count::teammate_alive, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage));
+    [24201] "TeammateAlive" => entity_count::teammate_alive, predicate(&[EventKind::EntityDied]);
+    [24101] "TeammateAlive" => entity_count::teammate_alive, setup_route(SetupStage::RoundStartCondition, 101, &[]);
+    [24104] "TeammateAlive" => entity_count::teammate_alive, setup_route(SetupStage::BuffSync, 0, &[]);
+    [24204] "TeammateAlive" => entity_count::teammate_alive, incoming_attack_modifier(predicate(&[EventKind::EntityDied]));
+    [24209] "TeammateAlive" => entity_count::teammate_alive, predicate(&[EventKind::TargetAttacked]);
+    [24304] "TeammateAlive" => entity_count::teammate_alive, reaction_targets_owner(event_trigger(EventKind::RoundEndAfterSettlement, None));
     [524302] "GroupSummonedNumEqual" => entity_count::group_summoned_equal, event_trigger(EventKind::RoundEnd, None);
     [726304] "BloodPoolValue" => resource::blood_pool_value, event_trigger(EventKind::RoundEndAfterSettlement, None);
     [649, 649203, 649210] "TriggerBullet" => trigger::parse_buff_feature, event_trigger(EventKind::BuffFeatureTriggered, None);

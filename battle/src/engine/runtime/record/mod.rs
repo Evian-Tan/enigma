@@ -342,6 +342,45 @@ pub(crate) fn frame_at<'a>(frames: &'a [SemanticFrame], path: &[usize]) -> &'a S
     frame
 }
 
+/// Whether `path` lies inside a reaction cast of `skill_id` by `source_uid` that an event of the
+/// same kind as `event` started (that frame or an ancestor).
+pub(crate) fn inside_same_reaction(
+    frames: &[SemanticFrame],
+    path: &[usize],
+    source_uid: i64,
+    skill_id: i32,
+    event: &crate::engine::event::payload::BattleEvent,
+) -> bool {
+    let Some((&root, children)) = path.split_first() else {
+        return false;
+    };
+    let Some(mut frame) = frames.get(root) else {
+        return false;
+    };
+    let kind = event.kind();
+    let same = |frame: &SemanticFrame| {
+        matches!(&frame.trigger, FrameTrigger::Event(started) if started.kind() == kind)
+            && matches!(
+                frame.owner,
+                FrameOwner::Skill { source_uid: owner, skill_id: cast, .. }
+                    if owner == source_uid && cast == skill_id
+            )
+    };
+    if same(frame) {
+        return true;
+    }
+    for &child in children {
+        frame = match frame.items.get(child) {
+            Some(FrameItem::Child(child)) => child,
+            _ => return false,
+        };
+        if same(frame) {
+            return true;
+        }
+    }
+    false
+}
+
 pub(crate) fn owner_at_path<'a>(frames: &'a [SemanticFrame], path: &[usize]) -> &'a FrameOwner {
     let (&root, children) = path.split_first().expect("a frame path has a root");
     let mut frame = frames.get(root).expect("frame root exists");

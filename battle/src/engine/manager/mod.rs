@@ -195,6 +195,8 @@ pub(crate) struct HpExecution {
     pub after_hp_markers: Vec<buff::BuffActInfoMarkerResult>,
     pub indicator: Option<crate::engine::skill::rule::output::EffectMarker>,
     pub(crate) shield_counter_credits: Vec<crate::engine::skill::buff_act::shield_counter::Credit>,
+    /// Act 1012 heals the hit gave the mark holders, right after it.
+    pub(crate) transfer_heals: Vec<hp::HpChanges>,
 }
 
 struct HpCommit {
@@ -204,6 +206,7 @@ struct HpCommit {
     shield_counter_credits: Vec<crate::engine::skill::buff_act::shield_counter::Credit>,
     before_hp_markers: Vec<buff::BuffActInfoMarkerResult>,
     after_hp_markers: Vec<buff::BuffActInfoMarkerResult>,
+    transfer_heals: Vec<hp::HpChanges>,
 }
 
 fn hp_loss(changes: &hp::HpChanges) -> Option<(i64, i32)> {

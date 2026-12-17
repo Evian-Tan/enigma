@@ -282,8 +282,15 @@ impl TargetResolver {
                 }
                 lowest_hp_percentage(&allies)
             }
+            // "攻击最高的其他友方": the caster itself is never picked. 10-4's boss gave 激昂 to
+            // its minion -2 (attack 1171) over itself (1406) every time (captures 1128, 1134).
             TargetRule::HighestAttackAlly => {
-                highest_attack(&pool.field_allies(source_uid), managers)
+                let others = pool
+                    .field_allies(source_uid)
+                    .into_iter()
+                    .filter(|ally| ally.uid != source_uid)
+                    .collect::<Vec<_>>();
+                highest_attack(&others, managers)
             }
             TargetRule::LowestExPointAlly => lowest_ex_point(&pool.field_allies(source_uid)),
             TargetRule::HighestExPointAlly if !action && !request.raw.is_empty() => Vec::new(),

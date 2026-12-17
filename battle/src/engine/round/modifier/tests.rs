@@ -19,9 +19,11 @@ fn battle_nine_fight() -> Fight {
             ..Default::default()
         }),
         defender: Some(FightTeam {
+            // An enemy that plays cards: a skill-less unit's action points do not count.
             entitys: vec![FightEntityInfo {
                 uid: Some(-1),
                 current_hp: Some(1_000),
+                skill_group1: vec![40840711],
                 ..Default::default()
             }],
             ..Default::default()

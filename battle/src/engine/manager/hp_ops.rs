@@ -101,7 +101,49 @@ impl BattleManagers {
             after_hp_markers: commit.after_hp_markers,
             shield_counter_credits: commit.shield_counter_credits,
             indicator,
+            transfer_heals: commit.transfer_heals,
         }
+    }
+
+    /// Act 1012 (10-4's 吸血转移): the HP this hit took heals the mark holders. Shares count
+    /// (1128: hits 卡卡尼亚 took over still healed), shields do not (1134).
+    fn commit_absorb_transfers(
+        &mut self,
+        command: hp::HpCommand,
+        changes: &hp::HpChanges,
+    ) -> Vec<hp::HpChanges> {
+        let hp::HpCommand::Damage(damage) = command else {
+            return Vec::new();
+        };
+        let taken = changes
+            .with_shares()
+            .filter_map(|piece| piece.hp.filter(hp::HpChange::is_loss))
+            .map(|change| change.delta.saturating_abs())
+            .sum::<i32>();
+        if taken <= 0 {
+            return Vec::new();
+        }
+        use crate::engine::skill::buff_act::absorb_hp_to_buff_target as absorb;
+        absorb::heal_targets(self, damage.source_uid)
+            .into_iter()
+            .filter_map(|(holder_uid, permille)| {
+                let heal = hp::HpCommand::Heal(hp::HpHeal {
+                    origin: damage.origin,
+                    source_uid: damage.source_uid,
+                    target_uid: holder_uid,
+                    amount: absorb::heal_amount(taken, permille),
+                    config_effect: 0,
+                    kind: hp::HpHealKind::Bloodlust,
+                });
+                let hp::HpCommand::Heal(value) = heal else {
+                    unreachable!()
+                };
+                (value.amount > 0 && self.hp.validate_command(heal).is_ok()).then(|| {
+                    self.hp
+                        .commit_validated_command(heal, hp::DamageSettlement::default())
+                })
+            })
+            .collect()
     }
 
     fn prepare_hp_commit(
@@ -507,6 +549,7 @@ impl BattleManagers {
             .leech
             .as_ref()
             .and_then(|leech| leech.commit(&mut self.hp, leech.holder_amount));
+        let transfer_heals = self.commit_absorb_transfers(command, &changes);
         crate::engine::damage::export::settlement(
             command,
             &changes,
@@ -520,6 +563,7 @@ impl BattleManagers {
             shield_counter_credits: plan.shield_counter_credits,
             before_hp_markers,
             after_hp_markers,
+            transfer_heals,
         }
     }
 

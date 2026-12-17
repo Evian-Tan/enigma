@@ -40,4 +40,11 @@ fn part(execution: &HpExecution) -> impl Iterator<Item = BattleChange> + '_ {
         )
         .chain(execution.indicator.clone().map(BattleChange::EffectMarker))
         .chain(execution.changes.leech.clone().map(BattleChange::Hp))
+        .chain(
+            execution
+                .transfer_heals
+                .iter()
+                .cloned()
+                .map(|heal| BattleChange::Hp(Box::new(heal))),
+        )
 }

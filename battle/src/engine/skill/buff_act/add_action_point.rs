@@ -9,12 +9,36 @@ pub fn supports(args: &[i32]) -> bool {
 }
 
 pub(crate) fn team_bonus(managers: &BattleManagers, team_type: i32) -> i32 {
+    team_bonus_where(managers, team_type, |_| true)
+}
+
+/// The enemy side's action-point changes for its AI cards. A unit with no skill to play adds no
+/// action of its own (20811's summon 281102 played nothing, capture 1100), so a reduction it
+/// carries (the skill-less parts of 梦境矩阵) cancels no other unit's card.
+pub(crate) fn acting_team_bonus(managers: &BattleManagers, team_type: i32) -> i32 {
+    team_bonus_where(managers, team_type, |owner_uid| {
+        managers.entity.identity(owner_uid).is_some_and(plays_skills)
+    })
+}
+
+/// Whether a unit has any skill the AI could play.
+pub(crate) fn plays_skills(entity: &sonettobuf::FightEntityInfo) -> bool {
+    !entity.skill_group1.is_empty()
+        || !entity.skill_group2.is_empty()
+        || entity.ex_skill.is_some_and(|skill_id| skill_id > 0)
+}
+
+fn team_bonus_where(
+    managers: &BattleManagers,
+    team_type: i32,
+    owner_counts: impl Fn(i64) -> bool,
+) -> i32 {
     let mut limited = HashSet::new();
     managers
         .buff
         .active_features(&managers.hp)
         .iter()
-        .filter(|feature| feature.team_type == team_type)
+        .filter(|feature| feature.team_type == team_type && owner_counts(feature.owner_uid))
         .filter_map(|feature| {
             let (kind, amount) = contribution(feature)?;
             if kind == BuffActKind::BuffAddActLimit {

@@ -1,3 +1,4 @@
+pub mod absorb_hp_to_buff_target;
 pub mod absorb_hurt;
 pub mod action_point;
 pub mod add_action_point;

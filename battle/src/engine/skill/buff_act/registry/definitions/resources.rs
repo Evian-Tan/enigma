@@ -54,6 +54,9 @@ buff_act_definitions! {
         supports: |args| matches!(args, [base, per_step, max_steps, step_size] if *base >= 0 && *per_step >= 0 && *max_steps >= 0 && *step_size > 0),
         state_consumer: true,
         wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(1011, "CureUpByLostHp"), &[EffectType::Cureupbylosthp as i32]));
+    (1012, "AbsorbHpToBuffTarget") => AbsorbHpToBuffTarget,
+        supports: buff_act::absorb_hp_to_buff_target::supports, state_consumer: true,
+        wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(1012, "AbsorbHpToBuffTarget"), &[]));
     (1019, "LostHpCountAddBuff") => LostHpCountAddBuff,
         events: [EventKind::HpLost],
         runtime: |context| buff_act::lost_hp_count_add_buff::rule_ops(context.managers, context.subscriber, context.event?),

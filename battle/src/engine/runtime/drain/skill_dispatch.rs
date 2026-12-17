@@ -98,6 +98,27 @@ pub(super) fn drain_skill(
         cancel_invocation_progress(managers, state, None, &invocation);
         return Ok(());
     }
+    // A BuffIdAdd reaction never re-fires from a buff its own cast added: 20811's 狂风附体
+    // 222001641 casts 伪灵愉舞 222001611, whose 风暴之舞 (the same buff type) would trigger it
+    // again forever; officially it fires once, 伪灵愉舞 nested inside it (capture 1100).
+    if skill_execution.is_none()
+        && invocation
+            .condition_key
+            .is_some_and(|key| key.opcode == 10 && key.type_name == "BuffIdAdd")
+        && let SkillOpTrigger::Event(event) = &trigger
+        && parent_path.as_deref().or(frame_path.as_deref()).is_some_and(|path| {
+            crate::engine::runtime::record::inside_same_reaction(
+                &result.frames,
+                path,
+                invocation.plan.source_uid,
+                invocation.plan.skill_id,
+                event,
+            )
+        })
+    {
+        cancel_invocation_progress(managers, state, None, &invocation);
+        return Ok(());
+    }
     if skill_execution.is_none()
         && invocation.requires_live_pair
         && (managers.hp.current(invocation.plan.source_uid) <= 0

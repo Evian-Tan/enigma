@@ -34,7 +34,6 @@ pub fn generate_ai_deck<R: Rng + ?Sized>(
     if target_uids.is_empty() {
         return Vec::new();
     }
-    let enemy_count = enemies.len();
     let mut cards = selectable_cards(enemies, ex_point, eureka)
         .into_iter()
         .map(|mut card| {
@@ -45,7 +44,7 @@ pub fn generate_ai_deck<R: Rng + ?Sized>(
         })
         .collect::<Vec<_>>();
     let candidates = cards.clone();
-    let action_count = action_count(enemy_count, candidates.len(), extra_actions);
+    let action_count = action_count(candidates.len(), extra_actions);
     cards.truncate(action_count);
     if candidates.is_empty() {
         return cards;
@@ -70,9 +69,7 @@ pub(crate) fn generated_ai_action_count(
         return 0;
     }
     let enemies = active_enemy_entities(fight);
-    let enemy_count = enemies.len();
     action_count(
-        enemy_count,
         selectable_cards(enemies, ex_point, eureka).len(),
         extra_actions,
     )
@@ -196,11 +193,13 @@ fn selectable_cards(
         .collect()
 }
 
-fn action_count(enemy_count: usize, candidate_count: usize, extra_actions: i32) -> usize {
-    if candidate_count == 0 {
+// One action per enemy that has a skill to play: officially a skill-less summon (20811's
+// 281102) adds no card, so the boss alone still plays one card a round (capture 1100).
+fn action_count(acting_enemy_count: usize, extra_actions: i32) -> usize {
+    if acting_enemy_count == 0 {
         return 0;
     }
-    i32::try_from(enemy_count)
+    i32::try_from(acting_enemy_count)
         .unwrap_or(i32::MAX)
         .saturating_add(extra_actions)
         .max(0) as usize

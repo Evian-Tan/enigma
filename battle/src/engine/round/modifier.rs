@@ -32,7 +32,7 @@ pub fn ai_action_bonus(
     determinism: &mut RoundDeterminism,
     context: TargetContext,
 ) -> i32 {
-    add_action_point::team_bonus(managers, 2)
+    add_action_point::acting_team_bonus(managers, 2)
         + action_bonus_for_team(pool, managers, catalog, determinism, context, 2)
 }
 

@@ -144,6 +144,47 @@ fn role_targets_select_allies_by_monster_label() {
 }
 
 #[test]
+fn highest_attack_ally_is_never_the_caster() {
+    // 10-4: the boss (attack 1406) gave 激昂 to minion -2 (1171), the front one of a tie.
+    let unit = |uid, position, attack| FightEntityInfo {
+        attr: Some(HeroAttribute {
+            hp: Some(100),
+            attack: Some(attack),
+            ..Default::default()
+        }),
+        ..entity_at(uid, position)
+    };
+    let fight = Fight {
+        defender: Some(FightTeam {
+            entitys: vec![unit(-1, 1, 1406), unit(-2, 2, 1171), unit(-3, 3, 1171)],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let pool = TargetPool::from_fight(&fight);
+    assert_eq!(
+        resolve_code(108, -1, &pool, &mut RoundDeterminism::default()),
+        vec![-2]
+    );
+    let alone = Fight {
+        defender: Some(FightTeam {
+            entitys: vec![unit(-1, 1, 1406)],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    assert!(
+        resolve_code(
+            108,
+            -1,
+            &TargetPool::from_fight(&alone),
+            &mut RoundDeterminism::default()
+        )
+        .is_empty()
+    );
+}
+
+#[test]
 fn the_gamble_summon_targets_its_label_22_boss() {
     init_config();
     // 20811: 281102's 222001642 slot 6 gives 222001644 to target 1022 when it dies; official
