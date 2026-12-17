@@ -116,6 +116,50 @@ fn other_ally_damage_type_condition_repeats_up_to_its_cap() {
 }
 
 #[test]
+fn other_ally_damage_type_condition_ignores_the_waiting_sub() {
+    // 0305: 维拉 (3087) with 莉拉妮 (3035, reality), 小瑞安侬 (3146, mental) and 兔毛手袋 (3047,
+    // mental) waiting as the sub started on 4 moxie: only the fielded 小瑞安侬 counted.
+    init_config();
+    let hero = |uid: i64, model_id: i32| FightEntityInfo {
+        uid: Some(uid),
+        model_id: Some(model_id),
+        entity_type: Some(1),
+        current_hp: Some(100),
+        ..Default::default()
+    };
+    let fight = Fight {
+        attacker: Some(FightTeam {
+            entitys: vec![hero(10, 3087), hero(11, 3035), hero(12, 3146)],
+            sub_entitys: vec![hero(13, 3047)],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let pool = TargetPool::from_fight(&fight);
+    let condition = ParsedCondition {
+        opcode: 573002,
+        type_name: "PerTeamOtherEntityDmgType".into(),
+        kind: ParsedConditionKind::OtherAllyDamageTypeCount {
+            damage_type: crate::engine::skill::target::EntityDamageType::Mental,
+            max_count: 2,
+        },
+        raw_args: vec!["2".into(), "2".into()],
+    };
+
+    assert_eq!(
+        conditions_fire_count(
+            &[condition],
+            10,
+            &[10],
+            None,
+            &pool,
+            TargetContext::default(),
+        ),
+        1
+    );
+}
+
+#[test]
 fn natural_ally_condition_repeats_once_per_other_natural_ally() {
     init_config();
     let fight = Fight {

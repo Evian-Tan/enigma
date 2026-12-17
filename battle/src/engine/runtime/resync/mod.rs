@@ -125,7 +125,7 @@ impl BattleRuntime {
                 .into_iter()
                 .map(|(target_uid, buff_uid)| format!("buff uid={buff_uid} target={target_uid}")),
         );
-        if let Some(hand) = captured_next_round_hand(captured)
+        if let Some(hand) = captured_next_round_hand(captured).or_else(|| captured_opening_hand(captured))
             && !same_cards(self.managers.card.hand(), &hand)
         {
             changes.push(format!(
@@ -201,6 +201,13 @@ fn captured_next_round_hand(round: &FightRound) -> Option<Vec<CardInfo>> {
         visit(step, &mut hand);
     }
     hand
+}
+
+// A start reply has no next-round steps; its opening hand is teamACards1, in the order the
+// round-1 requests count from ("play card N" from the left: 0305 and 0319, three battles).
+fn captured_opening_hand(round: &FightRound) -> Option<Vec<CardInfo>> {
+    (round.next_round_begin_step.is_empty() && !round.team_a_cards1.is_empty())
+        .then(|| round.team_a_cards1.clone())
 }
 
 fn same_cards(left: &[CardInfo], right: &[CardInfo]) -> bool {

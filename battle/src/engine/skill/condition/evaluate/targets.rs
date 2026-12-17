@@ -272,7 +272,9 @@ pub(super) fn other_ally_damage_type_count(
     max_count: i32,
     pool: &TargetPool,
 ) -> i32 {
-    pool.allies(source_uid)
+    // Only allies on the field count: 维拉's 30870341 (573002#2#2) gave 4 moxie, not 5, with a
+    // mental sub waiting (0305 兔毛手袋, 0319 小叶尼塞; 2357's two mental mains already cap it).
+    pool.field_allies(source_uid)
         .iter()
         .filter(|entity| entity.uid != source_uid && entity.damage_type == damage_type)
         .count()
