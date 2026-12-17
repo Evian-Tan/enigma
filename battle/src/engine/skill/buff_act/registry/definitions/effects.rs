@@ -53,8 +53,8 @@ buff_act_definitions! {
     (203, "Dot") => Dot, stat_read: ByArguments,
         runtime: |context| Some(buff_act::damage_over_time::damage_rule_ops(context.managers, context.pool, context.determinism, context.subscriber)),
         supports: buff_act::damage_over_time::supports_dot, wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(203, "Dot"), &[EffectType::Dot as i32]));
-    (925, "BuffAddActAndHurt") => BuffAddActAndHurt, stat_read: ByArguments,
-        runtime: |context| Some(buff_act::damage_over_time::damage_rule_ops(context.managers, context.pool, context.determinism, context.subscriber)),
+    (925, "BuffAddActAndHurt") => BuffAddActAndHurt, source: Applier, stat_read: ByArguments,
+        runtime: |context| Some(buff_act::damage_over_time::action_hurt_rule_ops(context.managers, context.pool, context.determinism, context.subscriber, context.event?)),
         supports: buff_act::damage_over_time::supports_action_hurt, wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(925, "BuffAddActAndHurt"), &[EffectType::Buffaddact as i32]));
     (213, "Dot") => Dot, stat_read: ByArguments,
         runtime: |context| Some(buff_act::damage_over_time::layered_damage_rule_ops(context.managers, context.pool, context.determinism, context.subscriber)),

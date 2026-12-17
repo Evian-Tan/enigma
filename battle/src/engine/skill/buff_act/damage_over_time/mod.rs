@@ -127,6 +127,24 @@ pub fn damage_rule_ops(
     ops
 }
 
+/// 925 【清洗】: one tick per holder action. A hidden helper skill (no skill-table icon) is no
+/// action: official 0532 R3/R4, 维拉's 30870171 heal cast from her passive 30870161 never ticks,
+/// while 兔毛手袋's card 炼金容器 30470151 cast from its passive 30470171 does.
+pub fn action_hurt_rule_ops(
+    managers: &BattleManagers,
+    pool: &TargetPool,
+    determinism: &mut RoundDeterminism,
+    subscriber: &BuffActSubscriber,
+    event: &crate::engine::event::payload::BattleEvent,
+) -> Vec<RuleOp> {
+    if let crate::engine::event::payload::BattleEvent::SkillAction(action) = event
+        && managers.catalog().skill_icon(action.skill_id) == 0
+    {
+        return Vec::new();
+    }
+    damage_rule_ops(managers, pool, determinism, subscriber)
+}
+
 /// 202 round-end Dot: one tick per layer for a holder-max-HP Dot (深寒: official 1040/1134 tick
 /// the per-layer amount once for every layer), one summed tick otherwise.
 pub fn round_end_dot_rule_ops(
@@ -295,30 +313,56 @@ pub(crate) fn damage_rule_op(
             subscriber.owner_uid,
         );
     }
-    (amount > 0).then_some(RuleOp::Command(BattleCommand::Hp(HpCommand::Lose(
+    let hurt = HurtInfoData {
+        from_uid: source_uid,
+        is_crit,
+        career_restraint: false,
+        reduce_hp: 0,
+        effect_id: 0,
+        skill_id: 0,
+        damage_from: HurtDamageFromType::Buff,
+        buff_act_id: subscriber.key.definition.opcode,
+        buff_uid: subscriber.buff_uid,
+        hurt_effect_type: if is_crit {
+            EffectType::Origincrit as i32
+        } else {
+            EffectType::Origindamage as i32
+        },
+        display_amount: Some(amount),
+    };
+    if amount <= 0 {
+        return None;
+    }
+    // 【清洗】 (925) ticks are absorbed by shields like genesis damage (official 0532: 81 taken
+    // whole by 炼金容器's shield, reduceShieldBuffMap 1115#81, effectNum 0).
+    if matches!(kind, DamageOverTimeKind::ActionHurt) {
+        return Some(RuleOp::Command(BattleCommand::Hp(HpCommand::Damage(
+            crate::engine::manager::hp::HpDamage {
+                origin,
+                source_uid,
+                target_uid: subscriber.owner_uid,
+                amount,
+                config_effect: 0,
+                effect_kind: crate::engine::manager::hp::DamageEffectKind::Genesis,
+                typed_attack: None,
+                assassinate: false,
+                ignore_riposte: false,
+                hurt: HurtInfoData {
+                    display_amount: None,
+                    ..hurt
+                },
+                leech: None,
+            },
+        ))));
+    }
+    Some(RuleOp::Command(BattleCommand::Hp(HpCommand::Lose(
         HpLoss {
             origin,
             source_uid,
             target_uid: subscriber.owner_uid,
             amount,
             config_effect: 0,
-            hurt: Some(HurtInfoData {
-                from_uid: source_uid,
-                is_crit,
-                career_restraint: false,
-                reduce_hp: 0,
-                effect_id: 0,
-                skill_id: 0,
-                damage_from: HurtDamageFromType::Buff,
-                buff_act_id: subscriber.key.definition.opcode,
-                buff_uid: subscriber.buff_uid,
-                hurt_effect_type: if is_crit {
-                    EffectType::Origincrit as i32
-                } else {
-                    EffectType::Origindamage as i32
-                },
-                display_amount: Some(amount),
-            }),
+            hurt: Some(hurt),
         },
     ))))
 }

@@ -107,7 +107,7 @@ buff_act_definitions! {
         runtime_marker: BeforeChanges(Owner),
         runtime: |context| buff_act::round_start_ex_point::rule_ops_unless_full(context.managers, context.subscriber, context.event?),
         supports: buff_act::round_start_ex_point::supports_amount,
-        wire: (buff_act::wire::BuffActWireDefinition::new(DefinitionKey::new(508, "ExPointAdd"), &[], &[EffectType::Expointadd as i32], &[]));
+        wire: (buff_act::wire::BuffActWireDefinition::new(DefinitionKey::new(508, "ExPointAdd"), &[EffectType::Expointadd as i32], &[EffectType::Expointadd as i32], &[]));
     (609, "ExPointDel") => ExPointDel,
         runtime: |context| buff_act::ex_point_del::rule_ops(context.subscriber),
         supports: buff_act::ex_point_del::supports, wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(609, "ExPointDel"), &[]));
@@ -165,6 +165,13 @@ buff_act_definitions! {
         event: EventKind::RoundStart,
         scoped_runtime: |context| buff_act::cast_channel::scoped_rule_ops(context.subscriber, context.event?),
         supports: buff_act::cast_channel::supports, references: references_for_feature, card_block: Every, wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(731, "CastChannel"), &[]));
+    // 9-13 术前准备 926000003 `733#426000321#1#201#0#0`: official 0532 casts 切开术 at the next
+    // round's card phase (buff_act effectTime 102, like 508) inside the buff's own step, as an extra
+    // action (its 426000341 清洗 rider fires), then the same buff's 508 adds its moxie.
+    (733, "ContinueChannel") => ContinueChannel,
+        event: EventKind::RoundStartCard, source: Owner, scoped_runtime: buff_act::continue_channel::rule_ops,
+        supports: buff_act::continue_channel::supports, references: references_for_feature, effect_route: (102, 0),
+        wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(733, "ContinueChannel"), &[EffectType::None as i32]));
     (1093, "ContinueChannel") => ContinueChannel,
         event: EventKind::RoundStart, scoped_runtime: buff_act::continue_channel::rule_ops,
         supports: buff_act::continue_channel::supports, references: references_for_feature, effect_route: (103, 0),

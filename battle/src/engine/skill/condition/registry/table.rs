@@ -244,6 +244,8 @@ condition_definitions! {
     [501208] "UseHurtSkill" => active_skill::hurt_skill, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage));
     [5012081] "UseHurtSkill" => active_skill::hurt_skill, uses_hit_targets(event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage)));
     [501209] "UseHurtSkill" => active_skill::hurt_skill, attacked_skills(once_per_action(event_target_observes(event_trigger(EventKind::TargetAttacked, None))));
+    [25209] "UseExSkill" => trigger::incoming_ultimate, attacked_skills(once_per_action(event_target_observes(event_trigger(EventKind::TargetAttacked, None))));
+    [645209] "Hurt" => active_skill::hurt_skill, attacked_skills(predicate(&[EventKind::TargetAttacked]));
     [501210 as AFTER_HIT_ATTACK_KEY] "UseHurtSkill" => active_skill::hurt_skill, uses_inherited_skill_targets(event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit)));
     [501212 as ALLY_HURT_SKILL_KEY] "UseHurtSkill" => active_skill::hurt_skill, reaction_targets_causing_frame(event_trigger(EventKind::AllyAction, None));
     [691212] "HasBuffGroupAndActiveUseHurtSkill" => active_skill::attack_target_buff_group, reaction_targets_causing_frame(event_trigger(EventKind::AllyAction, None));
@@ -509,7 +511,7 @@ condition_definitions! {
     [552203] "Random" => parse::random, predicate(&[]);
     [552212] "Random" => parse::random, predicate(&[]);
     [552210 as AFTER_HIT_RANDOM_KEY] "Random" => parse::random, predicate(&[]);
-    [34201] "UseSkillEffectTag" => active_skill::effect_tags, event_trigger(EventKind::SkillAction, Some(SkillPhase::Immediate));
+    [34201] "UseSkillEffectTag" => active_skill::effect_tags, uses_inherited_skill_targets(event_trigger(EventKind::SkillAction, Some(SkillPhase::Immediate)));
     [34208] "UseSkillEffectTag" => active_skill::strict_effect_tags, strict_arguments(event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage)));
     [34210] "UseSkillEffectTag" => active_skill::effect_tags, qualifies_driver(reaction_targets_causing_frame(cast_psychube(before_publish(event_trigger(EventKind::SkillAction, Some(SkillPhase::HitPassives))))), DefinitionKey::new(25210, "UseExSkill"));
     // 6-24 规则 1131009: 6202#1 + 10004#205#-300 cuts only rank-1 hits on the holder (official capture).

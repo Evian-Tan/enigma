@@ -207,6 +207,15 @@ impl BattleCatalog {
             .collect()
     }
 
+    /// The skill table icon; hidden helper skills have none.
+    pub(crate) fn skill_icon(self, skill_id: i32) -> i32 {
+        self.game_data
+            .skill
+            .get(skill_id)
+            .map(|row| row.icon)
+            .unwrap_or_default()
+    }
+
     pub(crate) fn skill_rank(self, skill_id: i32) -> i32 {
         self.game_data
             .skill
