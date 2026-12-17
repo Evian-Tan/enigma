@@ -175,6 +175,11 @@ pub(super) fn run_player_card_ops(
             }
             _ => None,
         };
+        // Where the card sits in the hand as it is played (0 = the rightmost slot).
+        let play_position = match &op {
+            PlayerCardOp::Play(play) => Some(play.hand_index),
+            _ => None,
+        };
         let moved_ex_point = match &op {
             PlayerCardOp::Move { from_index, .. } => managers
                 .card
@@ -253,6 +258,13 @@ pub(super) fn run_player_card_ops(
                 .iter()
                 .filter_map(|enchant| enchant.enchant_id)
                 .collect();
+            invocation.precise = played.hand_index.is_some()
+                && crate::engine::mechanic::card::precise_play(
+                    managers,
+                    team,
+                    play_position,
+                    &invocation.card_enchants,
+                );
             invocation.recorded_skill = played.recorded_skill;
             if let Some(target_uid) = played.target_uid {
                 invocation.target = crate::engine::skill::action::SkillTarget::Explicit(target_uid);

@@ -34,6 +34,7 @@ fn invocation_keeps_runtime_target_and_action_kind() {
         release_progress: None,
         action_hand_settlement: None,
         card_enchants: Vec::new(),
+        precise: false,
         recorded_skill: None,
         round_cap: None,
         red_or_blue_spend: Default::default(),

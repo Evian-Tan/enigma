@@ -105,6 +105,9 @@ pub(super) fn prepare<'a>(
     if invocation.card_index > 0 {
         execution.context.active_card_index = invocation.card_index;
     }
+    if invocation.precise {
+        execution.context.precise_action = true;
+    }
     if let Some(recorded) = invocation.recorded_skill {
         execution.context.recorded_skill_id = recorded.skill_id;
         execution.context.recorded_skill_source_uid = recorded.source_uid;

@@ -148,8 +148,24 @@ pub(in super::super) fn damage_ops(
         execution.context.extra_skill_kind,
     );
     let inherent_assassinate = execution.context.active_skill_assassinate;
+    // A precision play ignores dodge and adds its enchant's attack attributes (capture 1054).
+    let precision_attributes = if execution.context.precise_action {
+        managers
+            .catalog()
+            .card_enchant_precision_attributes(
+                crate::engine::manager::card::EnchantedType::Precision.id(),
+            )
+            .into_iter()
+            .filter_map(|(attr, value)| {
+                crate::engine::entity::attr::AttrId::from_raw(attr).map(|attr| (attr, value))
+            })
+            .collect::<Vec<_>>()
+    } else {
+        Vec::new()
+    };
     for (index, target_uid) in targets.into_iter().enumerate() {
-        if !crate::engine::skill::buff_act::dodge_spec_skill::ignored(managers, source_uid)
+        if !execution.context.precise_action
+            && !crate::engine::skill::buff_act::dodge_spec_skill::ignored(managers, source_uid)
             && let Some(feature) = crate::engine::skill::buff_act::dodge_spec_skill::avoidance(
                 managers,
                 target_uid,
@@ -229,6 +245,9 @@ pub(in super::super) fn damage_ops(
         // hit in that attack, including damage credited to a linked producer.
         let shared_linked_attack_attributes = incoming_modifiers.attack_attributes.clone();
         target_modifiers.merge(incoming_modifiers);
+        target_modifiers
+            .attack_attributes
+            .extend(precision_attributes.iter().copied());
         execution.team_injury_count_consumed = execution
             .team_injury_count_consumed
             .or(target_modifiers.consume_team_injury_count_round);

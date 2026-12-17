@@ -17,6 +17,28 @@ use crate::engine::{
 #[derive(Debug, Clone, Default)]
 pub struct CardMechanic;
 
+/// A precision card (enchant 10006) counts only when played from the rightmost hand slot
+/// while the playing side holds a precision region (act 831): the client marks hand slot 1
+/// only (FightViewHandCard), and capture 1054 showed the bonus from slot 1 alone.
+pub(crate) fn precise_play(
+    managers: &BattleManagers,
+    team_type: i32,
+    hand_index: Option<usize>,
+    enchants: &[i32],
+) -> bool {
+    hand_index == Some(0)
+        && enchants.contains(&crate::engine::manager::card::EnchantedType::Precision.id())
+        && managers
+            .entity
+            .alive_combatants(team_type, &managers.hp)
+            .into_iter()
+            .any(|uid| {
+                managers
+                    .buff
+                    .has_buff_act_kind(uid, BuffActKind::PrecisionRegion)
+            })
+}
+
 pub(crate) struct RefillLimit {
     base: usize,
     buffs_by_owner: Vec<RefillBuffs>,

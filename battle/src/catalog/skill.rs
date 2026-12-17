@@ -170,6 +170,25 @@ impl BattleCatalog {
         card_enchant_current_hp_loss_permille(self.game_data, enchant_id)
     }
 
+    /// The attack attributes a `precision#attr#value...` card enchant grants (10006: crit rate
+    /// 201 +1000, penetration 213 +1000).
+    pub(crate) fn card_enchant_precision_attributes(self, enchant_id: i32) -> Vec<(i32, i32)> {
+        let Some(enchant) = self.game_data.card_enchant.get(enchant_id) else {
+            return Vec::new();
+        };
+        let mut parts = enchant.feature.split('#');
+        if parts.next() != Some("precision") {
+            return Vec::new();
+        }
+        let values = parts
+            .filter_map(|value| value.trim().parse::<i32>().ok())
+            .collect::<Vec<_>>();
+        values
+            .chunks_exact(2)
+            .map(|pair| (pair[0], pair[1]))
+            .collect()
+    }
+
     pub(crate) fn skill_rank(self, skill_id: i32) -> i32 {
         self.game_data
             .skill

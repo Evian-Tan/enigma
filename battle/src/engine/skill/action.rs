@@ -301,6 +301,8 @@ pub struct SkillInvocation {
     /// Hand settlement owned by this generated action's start.
     pub action_hand_settlement: Option<CommandOrigin>,
     pub card_enchants: Vec<i32>,
+    /// A precision card played from the rightmost hand slot under a precision region.
+    pub precise: bool,
     pub recorded_skill: Option<SkillRequest>,
     pub(crate) round_cap: Option<BuffActRoundCap>,
     pub red_or_blue_spend: RedOrBlueSpend,
@@ -382,6 +384,7 @@ impl From<SkillRequest> for SkillInvocation {
             release_progress: None,
             action_hand_settlement: None,
             card_enchants: Vec::new(),
+            precise: false,
             recorded_skill: None,
             round_cap: None,
             red_or_blue_spend: RedOrBlueSpend::default(),

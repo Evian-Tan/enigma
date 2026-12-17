@@ -515,3 +515,39 @@ fn refill_capacity_adjusts_to_defeats_without_pending_reserves() {
     let limit = CardMechanic.refill_limit(7, &managers, &pool);
     assert_eq!(limit.current(&fight, &managers).hand_size, 7);
 }
+
+// 8-19's precision: only from the rightmost hand slot (index 0), only for an enchanted card,
+// only while the side holds a precision region (rule passive 222104 grants buff 222001, act
+// 831). Capture 1054: slot 1 played 1.74× ours; slots 2, 4, 8 and 11 gave nothing.
+#[test]
+fn a_precision_card_counts_only_from_the_rightmost_slot_under_a_region() {
+    crate::test_support::init_config();
+    let hero = |buffs: Vec<BuffInfo>| Fight {
+        attacker: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(10),
+                team_type: Some(1),
+                position: Some(1),
+                current_hp: Some(100),
+                buffs,
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let region = BuffInfo {
+        uid: Some(30),
+        buff_id: Some(222001),
+        from_uid: Some(10),
+        duration: Some(0),
+        ..Default::default()
+    };
+    let managers = BattleManagers::seeded(&hero(vec![region]));
+    assert!(precise_play(&managers, 1, Some(0), &[10006]));
+    assert!(!precise_play(&managers, 1, Some(1), &[10006]));
+    assert!(!precise_play(&managers, 1, Some(0), &[]));
+    assert!(!precise_play(&managers, 1, None, &[10006]));
+    let no_region = BattleManagers::seeded(&hero(Vec::new()));
+    assert!(!precise_play(&no_region, 1, Some(0), &[10006]));
+}

@@ -120,6 +120,8 @@ pub struct TargetContext {
     // A played card that its own data turned into an extra action at action start (梁月's
     // 狂想4 驱祟在外, 60271#1): it stays an actively played card for "actively use" checks.
     pub played_card_extra: bool,
+    /// This action is a precision card played from the rightmost hand slot.
+    pub precise_action: bool,
     pub damage_target_count_kind: i32,
     pub additional_skill_target_count: i32,
     pub extra_damage_target_count: i32,
