@@ -129,13 +129,16 @@ pub fn rule_ops(
         }
         _ => return Some(Vec::new()),
     };
-    if managers.buff.team_type(change.source_uid) != Some(subscriber.team_type) {
-        return Some(Vec::new());
-    }
+    // "任意敌方被赋予【燃烧】【光晕】时将累计【余辉】": any enemy gaining them counts, whoever
+    // applied them. Official 1015 (6-24): R1 the boss gains 6 layers from us and 24 from its own
+    // 1173002, and the team's 余辉 is 30 × 5 = 150 (75 after the round-start halving).
     let added_layers = change.after_amount - change.before_amount;
     let Some(target_team) = managers.buff.team_type(change.target_uid) else {
         return Some(Vec::new());
     };
+    if target_team == subscriber.team_type {
+        return Some(Vec::new());
+    }
     let Some(alive_enemy_count) = enemy_count_for_gain(managers, target_team, change.target_uid)
     else {
         return Some(Vec::new());

@@ -240,3 +240,102 @@ fn defeated_main_target_uses_the_current_alive_enemy_count() {
 
     assert_eq!(enemy_count_for_gain(&managers, 2, -1), Some(1));
 }
+
+// 洛伦兹蝴蝶: "任意敌方被赋予【燃烧】时累计【余辉】" — official 1015 (6-24) counts the 24 layers
+// the boss puts on itself (1173002) as well as ours: 30 layers × 5 = 150 余辉 in round 1.
+#[test]
+fn burn_an_enemy_puts_on_itself_feeds_our_lingering_glow() {
+    crate::test_support::init_config();
+    let mut managers = BattleManagers::seeded(&Fight {
+        version: Some(7),
+        attacker: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(10),
+                team_type: Some(1),
+                position: Some(1),
+                current_hp: Some(100),
+                buffs: vec![BuffInfo {
+                    buff_id: Some(31340003),
+                    uid: Some(20),
+                    from_uid: Some(10),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        defender: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(-1),
+                team_type: Some(2),
+                position: Some(1),
+                current_hp: Some(10_000),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    });
+    let tag = managers
+        .buff
+        .active_features(&managers.hp)
+        .into_iter()
+        .find(|feature| buff_act::is_kind(feature, BuffActKind::HeatScaleTag))
+        .unwrap();
+    let origin = buff_act::feature_command_origin(&tag).unwrap();
+    let subscriber = buff_act::subscriber_from_feature(tag, EventKind::BuffAdded).unwrap();
+    managers
+        .execute_gauge(GaugeCommand::new(
+            origin,
+            lingering_glow::key(1),
+            GaugeOperation::Enable { max: Some(600) },
+        ))
+        .unwrap();
+    // The boss burns itself (1173002 "被攻击后，自身…获得3层【燃烧】").
+    let burn_uid = managers
+        .execute_buff(crate::engine::manager::buff::BuffCommand::Grant(
+            crate::engine::manager::buff::BuffGrant {
+                origin,
+                source_uid: -1,
+                target_uid: -1,
+                buff_id: 4150001,
+                amount: Some(3),
+                occurrences: 1,
+                child_uid_reservations: 0,
+                extra_rounds: 0,
+            },
+        ))
+        .unwrap()
+        .change
+        .added
+        .unwrap()
+        .buff
+        .uid
+        .unwrap();
+    let event = crate::engine::event::payload::BattleEvent::BuffAdded(
+        crate::engine::event::payload::BuffChangeEvent {
+            source_uid: -1,
+            target_uid: -1,
+            buff_uid: burn_uid,
+            buff_id: 4150001,
+            before_amount: 0,
+            after_amount: 3,
+            added_type_total: None,
+            act_id: 0,
+            act_value: 0,
+            replaced_fixed_max_hp: None,
+            replaced_buff_id: None,
+            depleted_by: None,
+            expiry: crate::engine::event::payload::BuffExpiry::None,
+        },
+    );
+    let ops = rule_ops(&managers, &subscriber, &event).unwrap();
+    assert!(
+        ops.iter().any(|op| matches!(
+            &op.op,
+            RuleOp::Command(BattleCommand::Gauge(command))
+                if command.key == lingering_glow::key(1) && command.raw_delta == Some(15_000)
+        )),
+        "{ops:?}"
+    );
+}
