@@ -124,6 +124,9 @@ impl BehaviorHandler for Handler {
             let [skill_id] = behavior.args.as_slice() else {
                 return None;
             };
+            // A side's own grant names no model. For 50031 only the player's side is
+            // proven: 12-11's §战中规则发信号弹 104331001 gives 空袭制导 with Spcardadd
+            // reserveId 0, targetId 0, teamType 1 (captures 1629/1715).
             let reserve_id = match context.pool.entity(context.source_uid) {
                 Some(source) => i64::from(source.model_id),
                 None if behavior.spec.kind == BehaviorKind::AddSpTempCard2
@@ -132,6 +135,11 @@ impl BehaviorHandler for Handler {
                         crate::engine::fight::rules::ATTACKER_SIDE_UID
                             | crate::engine::fight::rules::DEFENDER_SIDE_UID
                     ) =>
+                {
+                    0
+                }
+                None if behavior.spec.kind == BehaviorKind::AddSpTempCard
+                    && context.source_uid == crate::engine::fight::rules::ATTACKER_SIDE_UID =>
                 {
                     0
                 }

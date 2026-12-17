@@ -103,3 +103,131 @@ fn battle_rule_cast_belongs_directly_to_round_start_settlement() {
     assert!(managers.buff.has_buff_id(10, 40140201));
     assert_eq!(managers.ex_point.get(10), 1);
 }
+
+#[test]
+fn signal_flare_rule_adds_its_card_after_the_deal_every_second_round_from_round_two() {
+    // 12-11 §战中规则发信号弹 104331001: "45105#2#2" -> 50031#104331003 (空袭制导).
+    // Official 1629/1715: the card comes at the starts of rounds 2/4/6/8/10, as a
+    // Fightstep holding the rule's step, after Dealcard1 and before Cardspush.
+    use crate::engine::{
+        fight::versions::FightVersion,
+        mechanic::card::DealLimit,
+        runtime::schedule::start::{deal_round_start, settle_round_start},
+    };
+    use sonettobuf::effect_type_enum::EffectType;
+
+    init_config();
+    let flare_rule = 104331001;
+    let flare_card = 104331003;
+    let fight = Fight {
+        version: Some(7),
+        attacker: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(10),
+                team_type: Some(1),
+                position: Some(1),
+                current_hp: Some(100),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let pool = TargetPool::from_fight(&fight);
+    let catalog = SkillEffectCatalog::from_roots(config::configs::get(), [flare_rule], []);
+    let round_start = |round: i32| {
+        let mut managers = BattleManagers::seeded(&fight);
+        managers
+            .battle_rule
+            .extend_owned_skills([OwnedBattleSkill {
+                owner_uid: ATTACKER_SIDE_UID,
+                skill_id: flare_rule,
+            }]);
+        managers
+            .execute_card(CardCommand::Setup(CardSetup {
+                hand: Vec::new(),
+                draw_pile: vec![CardInfo {
+                    uid: Some(10),
+                    skill_id: Some(100),
+                    ..Default::default()
+                }],
+                deck_num: 1,
+            }))
+            .unwrap();
+        let mut determinism = RoundDeterminism::default();
+        let context = TargetContext {
+            current_round: round,
+            ..Default::default()
+        };
+        let started =
+            settle_round_start(&mut managers, &pool, &catalog, &mut determinism, context, &[])
+                .unwrap();
+        let (_, next_round, _, _) = deal_round_start(
+            &mut managers,
+            &pool,
+            &catalog,
+            &mut determinism,
+            context,
+            started,
+            DealLimit {
+                hand_size: 1,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let steps = crate::engine::packet::timeline::project_wire_fixture(
+            &next_round.frames,
+            FightVersion::V7,
+        )
+        .unwrap();
+        let in_hand = managers
+            .card
+            .hand()
+            .iter()
+            .any(|card| card.skill_id == Some(flare_card) && card.temp_card == Some(true));
+        (steps, in_hand)
+    };
+    let first_effect = |step: &sonettobuf::FightStep| {
+        step.act_effect
+            .first()
+            .and_then(|effect| effect.effect_type)
+    };
+
+    for round in [1, 3] {
+        let (steps, in_hand) = round_start(round);
+        assert!(!in_hand, "round {round}");
+        assert!(
+            steps.iter().all(|step| first_effect(step) != Some(EffectType::Fightstep as i32)),
+            "round {round}"
+        );
+    }
+    for round in [2, 4] {
+        let (steps, in_hand) = round_start(round);
+        assert!(in_hand, "round {round}");
+        let index = |kind: EffectType| {
+            steps
+                .iter()
+                .position(|step| first_effect(step) == Some(kind as i32))
+                .unwrap_or_else(|| panic!("round {round}: no {kind:?}"))
+        };
+        let (deal, wrapper, push) = (
+            index(EffectType::Dealcard1),
+            index(EffectType::Fightstep),
+            index(EffectType::Cardspush),
+        );
+        assert!(deal < wrapper && wrapper < push, "round {round}: {deal} {wrapper} {push}");
+        let cast = steps[wrapper].act_effect[0].fight_step.as_ref().unwrap();
+        assert_eq!(cast.act_id, Some(flare_rule));
+        assert_eq!(
+            cast.act_effect
+                .iter()
+                .map(|effect| (effect.effect_type, effect.config_effect))
+                .collect::<Vec<_>>(),
+            [
+                (Some(EffectType::Spcardadd as i32), Some(50031)),
+                (Some(EffectType::Changetotempcard as i32), Some(50031)),
+            ]
+        );
+        assert_eq!(cast.act_effect[0].effect_num, Some(flare_card));
+    }
+}

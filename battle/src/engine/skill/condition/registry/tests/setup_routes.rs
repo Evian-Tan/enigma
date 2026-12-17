@@ -76,6 +76,27 @@ fn hero_round_interval_keeps_its_exact_round_transition_lane() {
 }
 
 #[test]
+fn after_round_start_interval_runs_between_the_deal_and_the_hand_push() {
+    // 12-11 rule 104331001 "45105#2#2": official 1629/1715 add 空袭制导 at the
+    // starts of rounds 2/4/6/8/10, after Dealcard1 and before Cardspush.
+    assert_eq!(
+        parse(45105, "HeroRoundInterval", &["2".into(), "2".into()]),
+        Some(ParsedConditionKind::RoundInterval {
+            start_round: 2,
+            period: 2,
+        })
+    );
+    assert_eq!(parse(45105, "HeroRoundInterval", &["2".into()]), None);
+    assert_eq!(
+        find_key(45105, "HeroRoundInterval").map(|definition| definition.role),
+        Some(ConditionRole::Setup {
+            stage: SetupStage::AfterRoundStart,
+            priority: 0,
+        })
+    );
+}
+
+#[test]
 fn card_setup_interval_keeps_its_exact_lane() {
     assert_eq!(
         parse(45106, "HeroRoundInterval", &["4".into(), "2".into()]),
