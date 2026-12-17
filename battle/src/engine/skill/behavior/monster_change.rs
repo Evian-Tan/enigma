@@ -11,7 +11,22 @@ use crate::engine::{
 pub(super) struct Handler;
 
 pub(super) fn supports(behavior: &ParsedBehavior) -> bool {
-    matches!(behavior.args.as_slice(), [model_id, _, _] if *model_id > 0)
+    transform_args(behavior).is_some()
+}
+
+/// `model#restore_permille#reset_state`, and the chapter-13 bosses' `model#1000#0|1#1000` (13-6,
+/// 13-21 and hard 13-4; all 11 four-argument rows end in 1000). Officially 13-6's boss turns
+/// into 117374042 at full HP (39616/39616) with no buffs (capture 2244, round 5), which is the
+/// three-argument meaning; the trailing 1000 changes nothing seen there.
+fn transform_args(behavior: &ParsedBehavior) -> Option<(i32, i32, i32)> {
+    match behavior.args.as_slice() {
+        [model_id, parameter1, parameter2] | [model_id, parameter1, parameter2 @ (0 | 1), 1000]
+            if *model_id > 0 =>
+        {
+            Some((*model_id, *parameter1, *parameter2))
+        }
+        _ => None,
+    }
 }
 
 pub(super) fn supports_clear_self_card(behavior: &ParsedBehavior) -> bool {
@@ -41,10 +56,16 @@ impl BehaviorHandler for Handler {
     }
 
     fn emit_ops(context: BehaviorOpContext<'_>, behavior: &ParsedBehavior) -> Option<Vec<RuleOp>> {
-        let [model_id, parameter1, parameter2] = behavior.args.as_slice() else {
-            return None;
+        let (model_id, parameter1, parameter2) = match behavior.spec.kind {
+            BehaviorKind::MonsterChangeClearSelfCard => {
+                let [model_id, parameter1, parameter2] = behavior.args.as_slice() else {
+                    return None;
+                };
+                (*model_id, *parameter1, *parameter2)
+            }
+            _ => transform_args(behavior)?,
         };
-        (*model_id > 0).then(|| {
+        (model_id > 0).then(|| {
             vec![RuleOp::Command(BattleCommand::MonsterChange(
                 MonsterChangeCommand {
                     cleanup: match behavior.spec.kind {
@@ -58,8 +79,8 @@ impl BehaviorHandler for Handler {
                         source_uid: context.source_uid,
                         target_uid: context.target_uid,
                         operation: EntityOperation::Transform {
-                            model_id: *model_id,
-                            parameters: [*parameter1, *parameter2],
+                            model_id,
+                            parameters: [parameter1, parameter2],
                         },
                     },
                 },

@@ -1200,3 +1200,26 @@ fn incoming_attack_modifier_conditions_keep_their_exact_side() {
         Some(AttackModifierSide::IncomingTarget)
     );
 }
+
+#[test]
+fn round_end_interval_counts_a_bare_period_from_round_one() {
+    assert_eq!(
+        parse(45304, "HeroRoundInterval", &["2".into(), "2".into()]),
+        Some(ParsedConditionKind::RoundInterval {
+            start_round: 2,
+            period: 2,
+        })
+    );
+    assert_eq!(
+        parse(45304, "HeroRoundInterval", &["3".into()]),
+        Some(ParsedConditionKind::RoundInterval {
+            start_round: 1,
+            period: 3,
+        })
+    );
+    assert_eq!(parse(45304, "HeroRoundInterval", &[]), None);
+    assert!(matches!(
+        find_key(45304, "HeroRoundInterval").map(|definition| definition.role),
+        Some(ConditionRole::Trigger { event: EventKind::RoundEndAfterSettlement, .. })
+    ));
+}

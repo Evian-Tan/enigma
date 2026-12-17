@@ -57,6 +57,25 @@ pub fn period_then_start(_: i32, _: &str, args: &[String]) -> Option<ParsedCondi
     })
 }
 
+/// `period#start`, or a bare `period` counted from round 1: 2-14's 2538 `45304#2`
+/// ("周期性进入【反制】") fired at the end of round 1 and not round 2 (capture 2240).
+pub fn period_then_optional_start(
+    _: i32,
+    _: &str,
+    args: &[String],
+) -> Option<ParsedConditionKind> {
+    let period = first_i32(args)?;
+    let start_round = match args {
+        [_] => 1,
+        [_, start] => parse_i32(start)?,
+        _ => return None,
+    };
+    Some(ParsedConditionKind::RoundInterval {
+        period,
+        start_round,
+    })
+}
+
 pub fn round_start_interval(_: i32, _: &str, args: &[String]) -> Option<ParsedConditionKind> {
     let [period, start_round] = parse_fixed(args)?;
     Some(ParsedConditionKind::RoundStartInterval {

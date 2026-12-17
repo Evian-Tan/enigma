@@ -30,6 +30,9 @@ condition_definitions! {
     [45106] "HeroRoundInterval" => lifecycle::period_then_start, setup_route(SetupStage::CardSetup, 0, &[]);
     [45302] "HeroRoundInterval" => lifecycle::period_then_start, event_trigger(EventKind::RoundEnd, None);
     [45303] "HeroRoundInterval" => lifecycle::period_then_start, reaction_targets_owner(event_trigger(EventKind::RoundEndEntitySettlement, None));
+    // 1-16 2312 "45304#2#2": official 2226 petrifies at the ends of rounds 2/4/6, in the owner's
+    // round end after its actions (the same lane as 57304 beside it and 42304).
+    [45304] "HeroRoundInterval" => lifecycle::period_then_optional_start, reaction_targets_owner(event_trigger(EventKind::RoundEndAfterSettlement, None));
     [10411] "None" => none::round_start, setup_route(SetupStage::RoundStart, 3, &[]);
     [105] "None" => none::after_round_start, setup_route(SetupStage::AfterRoundStart, 0, &[]);
     [106] "None" => none::card_setup, setup_route(SetupStage::CardSetup, 0, &[]);
