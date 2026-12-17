@@ -284,3 +284,28 @@ fn monster_wide_buff_checks_need_one_monster_to_pass_them_all() {
     assert!(holds(-1, -2));
     assert!(!holds(-2, -2));
 }
+
+#[test]
+fn a_units_own_hit_on_itself_is_not_being_attacked() {
+    // 12-11 火炮殉爆效果 104331442 hits its caster without re-firing 104331441 (official 1715).
+    init_config();
+    let condition = exact_condition(22209, "BeAttacked", &[]);
+    let pool = target_pool();
+    let attacked_by = |hit_source_uid| {
+        conditions_match(
+            std::slice::from_ref(&condition),
+            -1,
+            &[-1],
+            None,
+            &pool,
+            TargetContext {
+                hit_target_uid: -1,
+                hit_source_uid,
+                ..Default::default()
+            },
+        )
+    };
+
+    assert!(attacked_by(10));
+    assert!(!attacked_by(-1));
+}

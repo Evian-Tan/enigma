@@ -49,20 +49,29 @@ impl BehaviorHandler for MoveBackHandler {
     fn supports(behavior: &ParsedBehavior) -> bool {
         behavior.spec.kind == BehaviorKind::MoveBack
             && behavior.raw_arity == 1
-            && behavior.arg(0) == Some(1)
+            && matches!(behavior.arg(0), Some(1..=3))
     }
 
     fn unsupported_args(behavior: &ParsedBehavior) -> bool {
-        behavior.raw_arity == 1 && matches!(behavior.arg(0), Some(2 | 3))
+        behavior.raw_arity == 1 && behavior.arg(0).is_some_and(|distance| distance > 3)
     }
 
+    /// Back N slots, one swap with the next living ally behind per slot. 12-3 104331331
+    /// "60062#2" in official 1704 (2026-12-15): 小叶尼塞 in slot 3 goes to 4 and 小瑞安侬 to 3 —
+    /// one MOVEBACK, as nobody stood behind slot 4.
     fn emit_ops(context: BehaviorOpContext<'_>, behavior: &ParsedBehavior) -> Option<Vec<RuleOp>> {
-        Some(vec![RuleOp::Command(BattleCommand::MoveBack(
-            MoveBackCommand {
-                origin: super::command_origin(behavior)?,
-                target_uid: context.target_uid,
-            },
-        ))])
+        let origin = super::command_origin(behavior)?;
+        let distance = behavior.arg(0)?;
+        Some(
+            (0..distance)
+                .map(|_| {
+                    RuleOp::Command(BattleCommand::MoveBack(MoveBackCommand {
+                        origin,
+                        target_uid: context.target_uid,
+                    }))
+                })
+                .collect(),
+        )
     }
 }
 

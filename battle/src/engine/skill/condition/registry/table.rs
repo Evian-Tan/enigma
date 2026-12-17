@@ -111,6 +111,9 @@ condition_definitions! {
     [64208] "HasRejectBuffId" => buff::rejected_buff_id_or_type, filters_behavior_targets(event_trigger(EventKind::BuffRejected, None));
     [56208] "NoBuff" => buff::status_absent, filters_behavior_targets(event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage)));
     [56301] "NoBuff" => buff::first_status_absent, filters_behavior_targets(event_trigger(EventKind::SmallRoundEnd, None));
+    // Paired with 22209 BeAttacked: 12-11 自动火炮 104331441 "56209#14&22209" ("受到攻击时若不处于吟诵
+    // 状态，失去30%生命，激情-5"): official 1715 R4 casts 火炮殉爆效果 104331442 when hit unchanting.
+    [56209] "NoBuff" => buff::status_absent, attacked_skills(filters_behavior_targets(predicate(&[EventKind::TargetAttacked])));
     [750101] "PlayerHasBuff" => buff::player_buff_presence, setup_route(SetupStage::RoundStartCondition, 101, &[]);
     [750307] "PlayerHasBuff" => buff::player_buff_presence, event_trigger(EventKind::RoundEndAfterFinalSettlement, None);
     [514100] "SelfTeamHasBuffTypeLayerLessThan" => buff::team_buff_type_layer_at_most, setup_route(SetupStage::RoundStartCondition, 100, &[EventKind::BuffChanged]);
@@ -500,6 +503,9 @@ condition_definitions! {
     [34210] "UseSkillEffectTag" => active_skill::effect_tags, qualifies_driver(reaction_targets_causing_frame(cast_psychube(before_publish(event_trigger(EventKind::SkillAction, Some(SkillPhase::HitPassives))))), DefinitionKey::new(25210, "UseExSkill"));
     // 6-24 规则 1131009: 6202#1 + 10004#205#-300 cuts only rank-1 hits on the holder (official capture).
     [6202] "UseSkillStar" => active_skill::incoming_rank, incoming_attack_modifier(predicate(&[]));
+    // Paired with 22209 BeAttacked: "受到2阶及以上的咒语攻击时" (12-11/12-22 防空避险 104332041/
+    // 104332341 "22209&6209#2", "22209&6209#3"; 199 uses).
+    [6209] "UseSkillStar" => active_skill::incoming_rank, predicate(&[EventKind::TargetAttacked]);
     [6210] "UseSkillStar" => active_skill::incantation_rank, reaction_targets_causing_frame(after_skill(before_publish(event_trigger(EventKind::SkillAction, Some(SkillPhase::HitPassives)))));
     [500203] "SkillType" => active_skill::skill_type, predicate(&[EventKind::SkillAction]);
     [500210] "SkillType" => active_skill::skill_type, predicate(&[EventKind::SkillAction]);

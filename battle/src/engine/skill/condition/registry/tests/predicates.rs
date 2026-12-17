@@ -1325,3 +1325,20 @@ fn rumbling_stage_and_summon_thresholds_keep_their_round_routes() {
         }
     );
 }
+
+#[test]
+fn attacked_rank_and_unchanting_checks_pair_with_be_attacked() {
+    // 12-11 自动火炮 104331441: "22209&6209#2" dispels its chants, "56209#14&22209" detonates.
+    assert_eq!(
+        parse(6209, "UseSkillStar", &["2".into()]),
+        Some(ParsedConditionKind::IncomingSkillRank(vec![2]))
+    );
+    assert!(parse(56209, "NoBuff", &["14".into()]).is_some());
+    for (opcode, type_name) in [(6209, "UseSkillStar"), (56209, "NoBuff")] {
+        assert_eq!(
+            find_key(opcode, type_name).unwrap().role,
+            ConditionRole::Predicate,
+            "{opcode}"
+        );
+    }
+}

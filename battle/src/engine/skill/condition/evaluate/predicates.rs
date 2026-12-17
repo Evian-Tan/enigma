@@ -403,8 +403,12 @@ pub(super) fn condition_kind_matches(
             power_id,
             threshold,
         } => resources::lost_power(power_id, threshold, context),
+        // A unit's own hit on itself is not "being attacked": 12-11 自动火炮's 火炮殉爆效果
+        // 104331442 hits itself once in official 1715 R4 without re-firing 104331441 (22209).
         ParsedConditionKind::TargetAttacked => {
-            context.hit_target_uid != 0 && condition_targets.contains(&context.hit_target_uid)
+            context.hit_target_uid != 0
+                && context.hit_source_uid != context.hit_target_uid
+                && condition_targets.contains(&context.hit_target_uid)
         }
         ParsedConditionKind::HitDamagePercentMoreThan { threshold_permille } => {
             targets::hit_damage_percent_more_than(
