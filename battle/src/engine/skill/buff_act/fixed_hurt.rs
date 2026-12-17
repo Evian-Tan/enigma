@@ -39,10 +39,64 @@ pub fn resolve_command(buffs: &BuffManager, hp: &HpManager, mut command: HpComma
 }
 
 fn amount_from_feature(feature: &ActiveBuffFeature, owner_uid: i64) -> Option<i32> {
+    // 907 ImmunityDamage: every hit on the holder resolves to 0 (official 0549 9-18 R1).
+    if feature.owner_uid == owner_uid && is_kind(feature, BuffActKind::ImmunityDamage) {
+        return Some(0);
+    }
     (feature.owner_uid == owner_uid && is_kind(feature, BuffActKind::FixedHurt))
         .then_some(feature.values.as_slice())
         .and_then(|values| match values {
             [_, amount] if *amount >= 0 => Some(*amount),
             _ => None,
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use sonettobuf::{BuffInfo, Fight, FightEntityInfo, FightTeam, HeroAttribute};
+
+    use super::BuffActKind;
+    use crate::engine::manager::BattleManagers;
+
+    #[test]
+    fn a_round_one_immunity_holder_takes_every_hit_as_zero() {
+        crate::test_support::init_config();
+        let entity = |uid, buffs| FightEntityInfo {
+            uid: Some(uid),
+            position: Some(1),
+            current_hp: Some(10),
+            attr: Some(HeroAttribute {
+                hp: Some(10),
+                ..Default::default()
+            }),
+            buffs,
+            ..Default::default()
+        };
+        let fight = Fight {
+            version: Some(7),
+            attacker: Some(FightTeam {
+                entitys: vec![entity(10, vec![])],
+                ..Default::default()
+            }),
+            defender: Some(FightTeam {
+                // 9-18 愚人颂 boss 4260007 opens with 926000012「前1个回合不会受到伤害」(act 907).
+                entitys: vec![entity(
+                    -1,
+                    vec![BuffInfo {
+                        uid: Some(1045),
+                        buff_id: Some(926_000_012),
+                        from_uid: Some(-1),
+                        duration: Some(1),
+                        ..Default::default()
+                    }],
+                )],
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let managers = BattleManagers::seeded(&fight);
+        assert!(managers.buff.has_buff_act_kind(-1, BuffActKind::ImmunityDamage));
+        assert_eq!(super::amount(&managers.buff, &managers.hp, -1), Some(0));
+        assert_eq!(super::amount(&managers.buff, &managers.hp, 10), None);
+    }
 }

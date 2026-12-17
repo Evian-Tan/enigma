@@ -165,6 +165,7 @@ pub enum BuffActKind {
     ExPointCantAdd,
     ExSkillPointChange,
     ImmunityBurn,
+    ImmunityDamage,
     LockBurn,
     ExPointMaxAdd,
     SpExPointMaxAdd,

@@ -388,6 +388,10 @@ buff_act_definitions! {
         wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(713, "ExSkillPointChange"), &[EffectType::Exskillpointchange as i32]));
     (1151, "ImmunityBurn") => ImmunityBurn, effect_time_subscription: false,
         supports: |args| args.is_empty(), state_consumer: true, wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(1151, "ImmunityBurn"), &[EffectType::None as i32]));
+    // 926000012「前1个回合不会受到伤害」(9-18): official 0549 R1 hits on the holder land as plain
+    // DAMAGE/CRIT effects with damage 0 and reduceHp 0, no immunity marker; resolved as fixed hurt 0.
+    (907, "ImmunityDamage") => ImmunityDamage, effect_time_subscription: false,
+        supports: |args| args.is_empty(), state_consumer: true, wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(907, "ImmunityDamage"), &[EffectType::None as i32]));
     (858, "LockBurn") => LockBurn, effect_time_subscription: false,
         supports: |args| matches!(args, [buff_id] if *buff_id > 0), state_consumer: true, wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(858, "LockBurn"), &[EffectType::Lockburn as i32]));
     (405, "Disarm") => Disarm, effect_time_subscription: false,
