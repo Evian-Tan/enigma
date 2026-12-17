@@ -441,7 +441,14 @@ impl BuffManager {
     ) -> BuffRejectResult {
         let uid = uid.unwrap_or_else(|| uid_policy::normal(self, route.target_uid, 0));
         let uid = uid_policy::commit(self, route.target_uid, uid);
+        let barrier_touch = match reason {
+            BuffRejection::Blocked(blocker_buff_id) => {
+                self.team_barrier_touch(route.target_uid, blocker_buff_id)
+            }
+            _ => None,
+        };
         BuffRejectResult {
+            barrier_touch,
             target_uid: route.target_uid,
             reason,
             type_id: definition.effective_type_id(),
@@ -469,14 +476,61 @@ impl BuffManager {
         }
     }
 
+    /// The act state of the team-shared barrier (act 1125) that refused a buff on `target_uid`:
+    /// 哑谜's 壁垒 re-sends it (unchanged) before each refusal, on any ally (2026-12-14 23:38).
+    fn team_barrier_touch(
+        &self,
+        target_uid: i64,
+        blocker_buff_id: i32,
+    ) -> Option<BuffActInfoMarkerResult> {
+        let target_team = self.team_type(target_uid);
+        self.buffs.iter().find_map(|active| {
+            if active.buff.buff_id != Some(blocker_buff_id)
+                || (active.owner_uid != target_uid
+                    && (target_team.is_none() || self.team_type(active.owner_uid) != target_team))
+            {
+                return None;
+            }
+            let act_id = active.definition.as_ref()?.features().iter().find_map(|feature| {
+                (feature.kind == Some(BuffActKind::TeamShareShield))
+                    .then(|| feature.values.first().copied())
+                    .flatten()
+            })?;
+            let info = active
+                .buff
+                .act_info
+                .iter()
+                .find(|info| info.act_id == Some(act_id))?;
+            Some(BuffActInfoMarkerResult {
+                target_uid: active.owner_uid,
+                buff_uid: active.buff.uid?,
+                act_id,
+                params: info.param.clone(),
+                str_param: None,
+                team_type: 0,
+            })
+        })
+    }
+
     pub(super) fn blocking_buff_id(
         &self,
         target_uid: i64,
         definition: &BuffDefinition,
     ) -> Option<i32> {
+        let target_team = self.team_type(target_uid);
         self.buffs.iter().find_map(|active| {
             let resident_buff_id = active.buff.buff_id.unwrap_or_default();
             let resident = active.definition.as_ref()?;
+            // A team-shared barrier (act 1125, 哑谜's 壁垒) guards every ally on its side, so its
+            // exclusions do too: officially 兔毛手袋's 炼金容器 shields were refused on all four
+            // allies, each naming 壁垒 31430144 (2026-12-14 23:38 capture, 15 casts x 4).
+            let guards_target = active.owner_uid == target_uid
+                || (target_team.is_some()
+                    && self.team_type(active.owner_uid) == target_team
+                    && resident
+                        .features()
+                        .iter()
+                        .any(|feature| feature.kind == Some(BuffActKind::TeamShareShield)));
             let incoming_blocks_resident = definition.blocks_type(resident.effective_type_id())
                 || definition.blocks_status_id(resident.status_id);
             let resident_blocks_incoming = resident.blocks_type(definition.effective_type_id())
@@ -485,9 +539,7 @@ impl BuffManager {
                     resident.effective_type_id(),
                     definition.effective_type_id(),
                 );
-            (active.owner_uid == target_uid
-                && !incoming_blocks_resident
-                && resident_blocks_incoming)
+            (guards_target && !incoming_blocks_resident && resident_blocks_incoming)
                 .then_some(resident_buff_id)
         })
     }

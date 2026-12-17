@@ -15,7 +15,8 @@ impl EffectPacket {
         change: &crate::engine::manager::buff::BuffReplaceResult,
     ) -> Vec<ActEffect> {
         if let Some(rejected) = &change.rejected {
-            return std::iter::once(Self::buff_reject(rejected, 1))
+            return Self::buff_reject_effects(rejected, 1)
+                .into_iter()
                 .chain(change.removed.iter().flat_map(Self::buff_delete_effects))
                 .chain(change.refreshed.iter().map(Self::buff_update))
                 .collect();
@@ -74,7 +75,7 @@ impl EffectPacket {
                 }
                 _ => 1,
             };
-            Self::buff_reject(rejected, config_effect)
+            Self::buff_reject_effects(rejected, config_effect)
         };
         if !changes.lifecycle_transitions.is_empty() {
             return changes
@@ -96,14 +97,15 @@ impl EffectPacket {
                         vec![Self::buff_update(refreshed)]
                     }
                     crate::engine::manager::buff::BuffLifecycleTransition::Rejected(rejected) => {
-                        vec![reject(rejected)]
+                        reject(rejected)
                     }
                 })
                 .collect();
         }
         let change = &changes.change;
         if let Some(rejected) = &change.rejected {
-            return std::iter::once(reject(rejected))
+            return reject(rejected)
+                .into_iter()
                 .chain(change.removed.iter().flat_map(Self::buff_delete_effects))
                 .chain(change.refreshed.iter().map(Self::buff_update))
                 .collect();
@@ -291,6 +293,16 @@ impl EffectPacket {
             buff: Some(change.after.clone()),
             ..Default::default()
         }
+    }
+
+    /// A refusal, led by the act info of the team-shared barrier that made it, if any.
+    fn buff_reject_effects(change: &BuffRejectResult, config_effect: i32) -> Vec<ActEffect> {
+        change
+            .barrier_touch
+            .iter()
+            .map(Self::buff_act_info_marker)
+            .chain(std::iter::once(Self::buff_reject(change, config_effect)))
+            .collect()
     }
 
     fn buff_reject(change: &BuffRejectResult, config_effect: i32) -> ActEffect {

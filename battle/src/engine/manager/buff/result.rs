@@ -305,6 +305,9 @@ pub struct BuffRejectResult {
     pub reason: BuffRejection,
     pub type_id: i32,
     pub buff: BuffInfo,
+    /// The team-shared barrier (act 1125) that refused the buff, as its act state reads now:
+    /// officially its act info is re-sent on the holder right before each refusal it makes.
+    pub barrier_touch: Option<BuffActInfoMarkerResult>,
 }
 
 impl BuffRejectResult {

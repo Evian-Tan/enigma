@@ -529,3 +529,68 @@ fn a_status_exclusion_grant_keeps_a_resident_that_cannot_be_removed() {
     assert!(manager.has_buff_id(-1, 229103));
     assert!(manager.has_buff_id(-1, 3120006));
 }
+
+#[test]
+fn a_team_shared_barrier_refuses_shields_for_every_ally_on_its_side() {
+    init_config();
+    let hero = |uid, buffs| FightEntityInfo {
+        uid: Some(uid),
+        team_type: Some(1),
+        buffs,
+        ..Default::default()
+    };
+    let fight = Fight {
+        attacker: Some(FightTeam {
+            entitys: vec![
+                // 哑谜's 壁垒 (act 1125 TeamShareShield; its type excludes shields).
+                hero(
+                    10,
+                    vec![BuffInfo {
+                        uid: Some(2),
+                        buff_id: Some(31430144),
+                        from_uid: Some(10),
+                        act_info: vec![sonettobuf::BuffActInfo {
+                            act_id: Some(1125),
+                            param: vec![15449],
+                            str_param: Some(String::new()),
+                        }],
+                        ..Default::default()
+                    }],
+                ),
+                hero(11, Vec::new()),
+            ],
+            ..Default::default()
+        }),
+        defender: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(-1),
+                team_type: Some(2),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let mut manager = BuffManager::default();
+    manager.seed(&fight);
+
+    // 兔毛手袋's 炼金容器 shield is refused on the holder and on an ally alike, naming 壁垒
+    // (official 2026-12-14 23:38 capture: all four allies, 15 casts each) ...
+    for target_uid in [10, 11] {
+        let result =
+            manager.add_replacing_excluded(&HpManager::default(), 11, target_uid, 30470151, 1);
+        let rejected = result.rejected.expect("壁垒 refuses the shield");
+        assert_eq!(rejected.blocker_buff_id(), 31430144);
+        // Each refusal re-sends 壁垒's act state on its holder, unchanged.
+        let touch = rejected.barrier_touch.expect("壁垒's act info leads the refusal");
+        assert_eq!(
+            (touch.target_uid, touch.buff_uid, touch.act_id, touch.params),
+            (10, 2, 1125, vec![15449])
+        );
+        assert!(!manager.has_buff_id(target_uid, 30470151));
+    }
+    // ... but not across the field.
+    let result = manager.add_replacing_excluded(&HpManager::default(), -1, -1, 30470151, 1);
+    assert!(result.rejected.is_none());
+    assert!(manager.has_buff_id(-1, 30470151));
+}
