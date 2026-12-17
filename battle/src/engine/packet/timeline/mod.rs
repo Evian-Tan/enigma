@@ -77,7 +77,43 @@ fn project_frames(
             steps.push(step);
         }
     }
+    drop_settled_kill_deaths(&mut steps);
     Ok(steps)
+}
+
+/// A kill writes its target's DEAD right after its KILL, carrying the HP it took (official 60019
+/// kills, 0535 4-21 不朽代价); the death settlement's later DEAD (0) for that target is dropped.
+fn drop_settled_kill_deaths(steps: &mut [FightStep]) {
+    fn visit(effects: &mut Vec<ActEffect>, killed: &mut std::collections::HashSet<i64>) {
+        let dead = Some(sonettobuf::effect_type_enum::EffectType::Dead as i32);
+        let kill = Some(sonettobuf::effect_type_enum::EffectType::Kill as i32);
+        let mut index = 0;
+        while index < effects.len() {
+            let effect = &effects[index];
+            if effect.effect_type == dead
+                && let Some(target_uid) = effect.target_id
+            {
+                if effect.effect_num.unwrap_or_default() == 0 && killed.remove(&target_uid) {
+                    effects.remove(index);
+                    continue;
+                }
+                if index > 0
+                    && effects[index - 1].effect_type == kill
+                    && effects[index - 1].target_id == Some(target_uid)
+                {
+                    killed.insert(target_uid);
+                }
+            }
+            if let Some(step) = effects[index].fight_step.as_mut() {
+                visit(&mut step.act_effect, killed);
+            }
+            index += 1;
+        }
+    }
+    let mut killed = std::collections::HashSet::new();
+    for step in steps {
+        visit(&mut step.act_effect, &mut killed);
+    }
 }
 
 fn project_frame(

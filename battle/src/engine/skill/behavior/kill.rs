@@ -71,7 +71,7 @@ impl BehaviorHandler for Handler {
                             origin,
                             source_uid: context.source_uid,
                             target_uid,
-                            config_effect: behavior.spec.key.opcode,
+                            config_effect: 0,
                         })))
                     })
                     .collect(),

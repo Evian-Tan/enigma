@@ -79,6 +79,20 @@ pub fn teammate_alive(_: i32, _: &str, _: &[String]) -> Option<ParsedConditionKi
     })
 }
 
+/// 617 TeammateAliveOrDying: another unit of the owner's side still stands. Self is never counted,
+/// so a boss dying last does not satisfy it.
+pub fn other_teammate_alive_or_dying(
+    _: i32,
+    _: &str,
+    args: &[String],
+) -> Option<ParsedConditionKind> {
+    args.is_empty().then_some(ParsedConditionKind::EntityCount {
+        scope: EntityCountScope::AliveOtherTeammates,
+        compare: ConditionCompare::GreaterThanOrEqual,
+        count: 1,
+    })
+}
+
 pub fn teammates_equal(_: i32, _: &str, args: &[String]) -> Option<ParsedConditionKind> {
     entity_count(
         EntityCountScope::AliveOtherTeammates,

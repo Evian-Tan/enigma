@@ -1042,13 +1042,40 @@ fn round_end_teammate_count_keeps_its_exact_scope_and_route() {
             count: 0,
         })
     );
+    // The 3xx suffix names the round-end phase: 301 small round end, 302 round end, 304 after
+    // settlement. Official 0535 4-21 R3: 湮灭尾曲 2739 adds 27403 (73301) one step before it casts
+    // 40841031/40841032 (73302); 10-4 于深渊注视 summons on 73304 with 57304 checks.
     let definition = find_key(73301, "TeammateAliveNum").unwrap();
+    assert_eq!(
+        definition.role,
+        ConditionRole::Trigger {
+            event: EventKind::SmallRoundEnd,
+            phase: None,
+        }
+    );
+    let definition = find_key(73302, "TeammateAliveNum").unwrap();
     assert_eq!(
         definition.role,
         ConditionRole::Trigger {
             event: EventKind::RoundEnd,
             phase: None,
         }
+    );
+    let definition = find_key(73304, "TeammateAliveNum").unwrap();
+    assert_eq!(
+        definition.role,
+        ConditionRole::Trigger {
+            event: EventKind::RoundEndAfterSettlement,
+            phase: None,
+        }
+    );
+    assert_eq!(
+        parse(617012, "TeammateAliveOrDying", &[]),
+        Some(ParsedConditionKind::EntityCount {
+            scope: super::super::super::parse::EntityCountScope::AliveOtherTeammates,
+            compare: ConditionCompare::GreaterThanOrEqual,
+            count: 1,
+        })
     );
 }
 

@@ -234,6 +234,15 @@ impl EffectPacket {
         }
     }
 
+    pub fn dead_with_amount(target_uid: i64, amount: i32) -> ActEffect {
+        ActEffect {
+            target_id: Some(target_uid),
+            effect_type: Some(EffectType::Dead as i32),
+            effect_num: Some(amount),
+            ..Default::default()
+        }
+    }
+
     pub fn dead(target_uid: i64) -> ActEffect {
         ActEffect {
             target_id: Some(target_uid),
@@ -350,11 +359,11 @@ impl EffectPacket {
         }
     }
 
-    pub fn kill(target_uid: i64, config_effect: i32) -> ActEffect {
+    pub fn kill(target_uid: i64, config_effect: i32, amount: i32) -> ActEffect {
         ActEffect {
             target_id: Some(target_uid),
             effect_type: Some(EffectType::Kill as i32),
-            effect_num: Some(0),
+            effect_num: Some(amount),
             config_effect: Some(config_effect),
             ..Default::default()
         }

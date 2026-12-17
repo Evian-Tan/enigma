@@ -254,9 +254,12 @@ condition_definitions! {
     [630212] "TeammateInjuryCountNotReset" => injury::teammate_count::<true>, event_trigger(EventKind::AllyAction, None);
     [618012] "TeammateAliveOrDyingNumNoSp" => entity_count::teammates_without_special, predicate(&[EventKind::EntityDied]);
     [616012] "TeammateAliveNumNoSp" => entity_count::teammates_without_special, predicate(&[EventKind::EntityDied]);
+    [617012] "TeammateAliveOrDying" => entity_count::other_teammate_alive_or_dying, predicate(&[EventKind::EntityDied]);
     [73102] "TeammateAliveNum" => entity_count::teammates_equal, qualifies_driver(setup_route(SetupStage::RoundStartCondition, 102, &[]), ROUND_START_CONDITION_KEY);
     [73104] "TeammateAliveNum" => entity_count::teammates_up_to_three, setup_route(SetupStage::RoundStartLate, 0, &[EventKind::EntityDied]);
-    [73301] "TeammateAliveNum" => entity_count::teammates_equal, event_trigger(EventKind::RoundEnd, None);
+    [73301] "TeammateAliveNum" => entity_count::teammates_equal, event_trigger(EventKind::SmallRoundEnd, None);
+    [73302] "TeammateAliveNum" => entity_count::teammates_equal, event_trigger(EventKind::RoundEnd, None);
+    [73304] "TeammateAliveNum" => entity_count::teammates_equal, reaction_targets_owner(event_trigger(EventKind::RoundEndAfterSettlement, None));
     [73203] "TeammateAliveNum" => entity_count::teammates_equal, event_trigger(EventKind::SkillAction, Some(SkillPhase::Immediate));
     [73208] "TeammateAliveNum" => entity_count::teammates_equal, uses_hit_targets(event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage)));
     [73210] "TeammateAliveNum" => entity_count::teammates_up_to_three, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit));

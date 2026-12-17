@@ -33,7 +33,19 @@ pub(super) fn emit(
     } = *prepared;
     let mut fired_rules = Vec::new();
     let action_start_managers = execution.action_start_managers.clone();
+    // An entity passive whose owner lost its passives after the reaction was queued no longer
+    // fires: official 0535 4-21 R3, 不朽代价 2741 gives every part 屏蔽休眠 27391 (706) and destroys
+    // them before a part's 濒死体验 2734 would answer the boss's death, and 2734 never fires.
+    let owner_passives_disabled = matches!(trigger, SkillOpTrigger::Event(_))
+        && managers.passives_disabled(invocation.plan.source_uid)
+        && managers
+            .entity
+            .passive_skills(invocation.plan.source_uid)
+            .is_some_and(|skills| skills.contains(&invocation.plan.skill_id));
     for (slot_index, slot) in effect.slots.iter().enumerate().skip(resume_slot) {
+        if owner_passives_disabled {
+            continue;
+        }
         if execution.immediate_source_death()
             && matches!(
                 active_phase,

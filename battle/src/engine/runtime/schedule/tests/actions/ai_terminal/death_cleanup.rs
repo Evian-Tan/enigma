@@ -161,12 +161,21 @@ fn defender_round_start_death_cleans_its_cards_in_the_death_action() {
             ..Default::default()
         }),
         defender: Some(FightTeam {
-            entitys: vec![FightEntityInfo {
-                uid: Some(-1),
-                current_hp: Some(100),
-                passive_skill: vec![101],
-                ..Default::default()
-            }],
+            // A second enemy keeps the fight going: the death that wins it leaves the cards
+            // (official 0021 4-13).
+            entitys: vec![
+                FightEntityInfo {
+                    uid: Some(-1),
+                    current_hp: Some(100),
+                    passive_skill: vec![101],
+                    ..Default::default()
+                },
+                FightEntityInfo {
+                    uid: Some(-2),
+                    current_hp: Some(100),
+                    ..Default::default()
+                },
+            ],
             ..Default::default()
         }),
         ..Default::default()
@@ -337,16 +346,29 @@ fn lethal_skill_cost_settles_before_damage_and_stops_later_behaviors() {
             ..Default::default()
         }),
         defender: Some(FightTeam {
-            entitys: vec![FightEntityInfo {
-                uid: Some(-1),
-                current_hp: Some(10),
-                attr: Some(HeroAttribute {
-                    hp: Some(1_000),
-                    attack: Some(100),
+            // A second enemy keeps the fight going: the death that wins it leaves the cards
+            // (official 0021 4-13).
+            entitys: vec![
+                FightEntityInfo {
+                    uid: Some(-1),
+                    current_hp: Some(10),
+                    attr: Some(HeroAttribute {
+                        hp: Some(1_000),
+                        attack: Some(100),
+                        ..Default::default()
+                    }),
                     ..Default::default()
-                }),
-                ..Default::default()
-            }],
+                },
+                FightEntityInfo {
+                    uid: Some(-2),
+                    current_hp: Some(1_000),
+                    attr: Some(HeroAttribute {
+                        hp: Some(1_000),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                },
+            ],
             ..Default::default()
         }),
         ..Default::default()

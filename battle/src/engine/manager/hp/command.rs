@@ -272,11 +272,12 @@ impl HpManager {
                 value.target_uid,
                 value.amount > 0,
             ),
+            // 60019 KillTargets kills carry configEffect 0 on the wire (official 0535 / 0523).
             HpCommand::Kill(value) => (
                 value.origin,
                 value.source_uid,
                 value.target_uid,
-                value.config_effect > 0,
+                value.config_effect >= 0,
             ),
             HpCommand::Heal(value) => (
                 value.origin,

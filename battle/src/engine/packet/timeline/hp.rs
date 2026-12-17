@@ -15,7 +15,19 @@ pub(super) fn project_hp(
     wire: WireProfile,
 ) -> Vec<ActEffect> {
     if let Some(config_effect) = changes.kill {
-        return vec![EffectPacket::kill(changes.target_uid, config_effect)];
+        // The KILL effect carries the HP the target had (official 60019 / 60018 kills).
+        let amount = changes.hp.map_or(0, |change| change.before - change.after);
+        let mut effects = vec![EffectPacket::kill(changes.target_uid, config_effect, amount)];
+        // Official 0535 4-21 不朽代价: each part's DEAD follows its KILL inside the same step,
+        // carrying the same HP; the settlement's own DEAD for it is dropped when the round is
+        // projected (see `drop_settled_kill_deaths`). The pending death itself has already been
+        // taken off the change for settlement by the time it is projected.
+        // Only 60019 KillTargets kills (the one kill route written with configEffect 0) are
+        // evidenced this way; other kills keep the settlement's DEAD.
+        if config_effect == 0 && changes.hp.is_some_and(|change| change.after == 0) {
+            effects.push(EffectPacket::dead_with_amount(changes.target_uid, amount));
+        }
+        return effects;
     }
     let mut effects = Vec::new();
     // A shared hit lands after its stack update and every ally's share.

@@ -189,6 +189,7 @@ pub enum BuffActKind {
     MustCritAndFixTempAttr,
     Forbid,
     Frozen,
+    Freeze,
     Seal,
     Sleep,
     CantGetExskill,

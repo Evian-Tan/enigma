@@ -170,6 +170,8 @@ buff_act_definitions! {
     // 天使娜娜's 魅惑: the holder cannot act (its attack transfer is the buff's 835 feature).
     (842, "Charm") => Charm, effect_time_subscription: false,
         supports: |args| args.is_empty(), state_consumer: true, card_block: Every, wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(842, "Charm"), &[EffectType::Charm as i32]));
+    (710, "Freeze") => Freeze, effect_time_subscription: false,
+        supports: |args| args.is_empty(), state_consumer: true, wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(710, "Freeze"), &[EffectType::Freeze as i32]));
     (706, "PassiveSkillInvalid") => PassiveSkillInvalid, effect_time_subscription: false,
         supports: |args| args.is_empty(), state_consumer: true, blocks_passive_rules: true, wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(706, "PassiveSkillInvalid"), &[EffectType::Passiveskillinvalid as i32]));
     (402, "Petrified") => Petrified, event: EventKind::TargetAttacked, frame: CausingFrame,
