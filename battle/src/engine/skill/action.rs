@@ -138,6 +138,8 @@ pub struct SkillActionEvent {
     pub guard_break_count: i32,
     pub additional_moxie: i32,
     pub extra_skill_kind: i32,
+    /// A played card its own data made an extra action (see TargetContext::played_card_extra).
+    pub played_card_extra: bool,
     pub mode: SkillExecutionMode,
     pub teammate_injury_count: i32,
     pub teammate_injury_count_not_reset: i32,
@@ -190,6 +192,8 @@ pub struct ActionEvent {
     pub moxie_spent: i32,
     pub trigger: SkillTrigger,
     pub extra_skill_kind: i32,
+    /// A played card its own data made an extra action (see TargetContext::played_card_extra).
+    pub played_card_extra: bool,
     pub mode: SkillExecutionMode,
     pub is_interval: bool,
     pub assassinate: bool,
@@ -222,6 +226,7 @@ impl ActionEvent {
         context.additional_moxie = self.additional_moxie;
         context.active_skill_mode = self.mode;
         context.extra_skill_kind = self.extra_skill_kind;
+        context.played_card_extra = self.played_card_extra;
         context.action_damage_amount = self.damage_amount;
         context.action_dealt_damage = self.damage_amount > 0;
         context.action_kill_count = self.kill_count;

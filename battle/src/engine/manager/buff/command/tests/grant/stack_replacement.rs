@@ -36,6 +36,7 @@ fn pardon_blocks_only_the_control_created_by_stack_replacement() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -130,6 +131,7 @@ fn a_full_infatuation_stack_turns_into_charm_unless_the_target_resists() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 

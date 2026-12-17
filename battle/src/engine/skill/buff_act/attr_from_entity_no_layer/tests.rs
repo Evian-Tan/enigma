@@ -65,6 +65,7 @@ fn past_shadows_snapshots_source_attack_once_and_projects_both_attributes() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -105,6 +106,7 @@ fn past_shadows_snapshots_source_attack_once_and_projects_both_attributes() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
     assert_eq!(managers.buff.fixed_attribute_delta(10, AttrId::Attack), 72);

@@ -298,6 +298,7 @@ fn allied_extra_transfer_records_and_snapshots_team_attributes() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
     let added = changes.change.added.unwrap();

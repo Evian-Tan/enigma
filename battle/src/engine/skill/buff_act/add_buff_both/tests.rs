@@ -71,6 +71,7 @@ fn grants_configured_buffs_to_enemy_and_allies_then_removes_carrier() {
         effect_tag: 0,
         additional_moxie: 0,
         extra_skill_kind: 0,
+        played_card_extra: false,
         assassinate: false,
         ignore_riposte: false,
         damage_amount: 0,

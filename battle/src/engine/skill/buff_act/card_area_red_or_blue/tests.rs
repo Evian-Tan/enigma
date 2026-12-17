@@ -87,3 +87,63 @@ fn only_left_and_overlap_cards_lengthen_listed_statuses() {
     let destiny = CardAreaRule::from_args(7, &[4, 1, 1, 1, 2, 3, 5, 6, 10]).unwrap();
     assert_eq!(destiny.duration_bonus_for(LEFT, 10), 1);
 }
+
+#[test]
+fn the_duration_bonus_reaches_every_kind_of_grant() {
+    use crate::engine::{
+        manager::buff::{BuffCommand, BuffGrant, SharedAttributeGrant, SourceRelativeBuffGrant},
+        skill::rule::{CommandOrigin, DefinitionKey, RuleDomain},
+    };
+
+    crate::test_support::init_config();
+    let grant = |buff_id| BuffGrant {
+        origin: CommandOrigin {
+            domain: RuleDomain::Behavior,
+            key: DefinitionKey::new(1, "AddBuff"),
+        },
+        source_uid: 1,
+        target_uid: 2,
+        buff_id,
+        amount: None,
+        occurrences: 1,
+        child_uid_reservations: 0,
+        extra_rounds: 0,
+    };
+    // 慷慨之歌 rides a shared-attribute grant, 心理慰藉 a plain one (60039), and a batch holds two.
+    let mut ops = vec![
+        RuleOp::Command(BattleCommand::Buff(BuffCommand::GrantSharedAttribute(
+            SharedAttributeGrant {
+                grant: grant(30870311),
+                attr_snapshots: Vec::new(),
+                relation: None,
+            },
+        ))),
+        RuleOp::Command(BattleCommand::Buff(BuffCommand::Grant(grant(30800112)))),
+        RuleOp::Command(BattleCommand::Buff(BuffCommand::GrantSourceRelative(
+            SourceRelativeBuffGrant {
+                grant: grant(305211),
+                act_info: Vec::new(),
+                relation: None,
+            },
+        ))),
+        RuleOp::Command(BattleCommand::BuffBatch(vec![
+            BuffCommand::Grant(grant(31100201)),
+            BuffCommand::GrantUsingChildUid(grant(31100201)),
+        ])),
+    ];
+    let mut seen = Vec::new();
+    for op in &mut ops {
+        for_each_grant_mut(op, &mut |grant| {
+            grant.extra_rounds += 1;
+            seen.push(grant.buff_id);
+        });
+    }
+    assert_eq!(seen, [30870311, 30800112, 305211, 31100201, 31100201]);
+
+    // The categories behind the statuses of the 2026-12-14 capture: stats up, positive status,
+    // stats down; a shield (7) is not on 强梁既出's list.
+    assert_eq!(buff_category(30870311), Some(1));
+    assert_eq!(buff_category(30800112), Some(5));
+    assert_eq!(buff_category(305211), Some(2));
+    assert_eq!(buff_category(30470153), Some(7));
+}

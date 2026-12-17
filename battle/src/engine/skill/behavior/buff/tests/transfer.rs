@@ -388,6 +388,7 @@ fn consume_layer_and_team_grant_uses_the_consumed_amount() {
             amount: Some(5),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
     let behavior = ParsedBehavior::from_spec(

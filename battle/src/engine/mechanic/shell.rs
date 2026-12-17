@@ -185,6 +185,7 @@ fn deploy(
             amount: Some(amount),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))?,
     ];
     Ok(ShellChanges {
@@ -293,6 +294,7 @@ fn retrieve(
             amount: Some(amount),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))?,
     ];
     Ok(ShellChanges {

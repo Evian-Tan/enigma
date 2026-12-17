@@ -55,7 +55,8 @@ impl BuffManager {
                 hp,
                 request.source_uid,
                 definition.effective_type_id(),
-            );
+            )
+            + request.extra_rounds;
         definition.duration = crate::engine::skill::buff_act::buff_round_add::extend_duration(
             definition.duration,
             duration_delta,

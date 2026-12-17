@@ -201,6 +201,7 @@ fn action_event(
         additional_moxie: execution.context.additional_moxie,
         red_or_blue_spend: execution.context.red_or_blue_spend,
         extra_skill_kind: execution.context.extra_skill_kind,
+        played_card_extra: execution.context.played_card_extra,
         mode: invocation.mode,
         teammate_injury_count: execution.teammate_injury_count,
         teammate_injury_count_not_reset: execution.teammate_injury_count,

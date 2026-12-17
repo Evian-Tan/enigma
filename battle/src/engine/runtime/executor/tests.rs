@@ -66,6 +66,7 @@ fn crystal_card_does_not_consume_buff_uids() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))),
     )
     .unwrap() else {
@@ -101,6 +102,7 @@ fn exact_rule_command_reaches_the_buff_transaction() {
         amount: None,
         occurrences: 1,
         child_uid_reservations: 0,
+        extra_rounds: 0,
     })));
     let mut events = EventBus::default();
 
@@ -219,6 +221,7 @@ fn buff_events_are_available_between_fifo_commands() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })))
     };
 
@@ -695,6 +698,7 @@ fn partial_resistance_resists_on_a_crit_style_roll() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })))
     };
 
@@ -832,6 +836,7 @@ fn moving_a_mark_removes_it_from_the_sources_previous_holder() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })),
     )
     .unwrap();

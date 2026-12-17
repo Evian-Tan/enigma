@@ -149,6 +149,7 @@ fn rolling_smog_selects_one_child_from_the_assist_boss_layers() {
                 amount: Some(1),
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }))
             .unwrap();
     };

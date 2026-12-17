@@ -65,6 +65,7 @@ fn disconcert_blocks_moxie_gain_and_allows_harmonization() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }))
             .unwrap();
     }
@@ -300,6 +301,7 @@ fn moxie_reduction_immunity_blocks_reduction_but_allows_spending() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
 
@@ -382,6 +384,7 @@ fn moxie_transfer_respects_reduction_immunity() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap()
         .change
@@ -478,6 +481,7 @@ fn moxie_reduction_immunity_precedes_resistance() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
     let buff_uid = granted.change.added.unwrap().buff.uid.unwrap();

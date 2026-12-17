@@ -47,6 +47,7 @@ fn passive_keeps_its_configured_recipient_on_the_normal_uid_lane() {
         amount: None,
         occurrences: 1,
         child_uid_reservations: 0,
+        extra_rounds: 0,
     };
     run(
         &mut managers,

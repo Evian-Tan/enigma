@@ -35,6 +35,7 @@ fn grant_plan_removes_incoming_exclusions_before_add() {
                 amount: Some(0),
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -79,6 +80,7 @@ fn counted_refresh_only_reserves_children_during_initial_materialization() {
             amount: None,
             occurrences,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -168,6 +170,7 @@ fn existing_count_refresh_does_not_shift_the_next_layered_buff_uid() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -188,6 +191,7 @@ fn existing_count_refresh_does_not_shift_the_next_layered_buff_uid() {
                 amount: None,
                 occurrences: 3,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -241,6 +245,7 @@ fn existing_refresh_count_reserves_the_next_normal_uid() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -293,6 +298,7 @@ fn explicit_count_refresh_reuses_the_existing_instance_uid() {
                 amount: Some(3),
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -351,6 +357,7 @@ fn counted_storage_refresh_reserves_child_uids() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -368,6 +375,7 @@ fn counted_storage_refresh_reserves_child_uids() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -472,6 +480,7 @@ fn shared_group_capacity_evicts_the_oldest_uid_before_the_new_copy() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -536,6 +545,7 @@ fn reserved_grant_uid_is_claimed_after_intervening_allocations() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -595,6 +605,7 @@ fn ally_action_grants_use_the_configured_uid_for_special_self_layers() {
         amount: Some(1),
         occurrences: 1,
         child_uid_reservations: 0,
+        extra_rounds: 0,
     };
 
     let default_plan = manager
@@ -656,6 +667,7 @@ fn repeated_configured_grants_refresh_count_on_the_existing_uid() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 

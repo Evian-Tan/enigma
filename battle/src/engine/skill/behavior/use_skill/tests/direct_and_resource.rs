@@ -508,6 +508,7 @@ fn per_consume_ex_point_direct_use_skill_casts_before_spending_common_moxie() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             },
         ))
         .unwrap();

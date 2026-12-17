@@ -161,6 +161,7 @@ fn buff_commands_do_not_mutate_the_separately_owned_eureka_cap() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
 

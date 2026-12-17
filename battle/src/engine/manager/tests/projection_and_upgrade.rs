@@ -393,6 +393,7 @@ fn hero_upgrade_applies_configured_buffs_as_one_child_uid_sequence() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
     assert_eq!(

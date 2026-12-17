@@ -103,6 +103,20 @@ pub(super) fn change_queued_ranks(
     })
 }
 
+/// The queued cards as played, zones stamped and before any rank-up: the official 304 lists
+/// them in play order (capture of 2026-12-14, 1554), a cardless 鼓舞之歌 as uid 0.
+pub(super) fn report_queued_areas(manager: &mut CardManager, origin: CommandOrigin) -> CardChanges {
+    let cards = manager
+        .played()
+        .iter()
+        .map(|played| played.card.clone())
+        .collect();
+    CardChanges {
+        operation: Some(CardChange::QueuedAreas { cards }),
+        ..CardChanges::new(Some(origin), CardChangeKind::QueuedAreasReported)
+    }
+}
+
 pub(super) fn complete_action_phase(
     manager: &mut CardManager,
     origin: CommandOrigin,

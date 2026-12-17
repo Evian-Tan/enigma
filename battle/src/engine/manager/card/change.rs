@@ -41,6 +41,10 @@ pub enum CardChange {
         cards: Vec<CardInfo>,
         team_type: i32,
     },
+    /// The queued cards with their 强梁既出 zones (ToCardAreaRedOrBlue).
+    QueuedAreas {
+        cards: Vec<CardInfo>,
+    },
     AddHand {
         target_uid: i64,
         card: CardInfo,

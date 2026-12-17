@@ -48,6 +48,7 @@ fn overflow_fails_before_card_or_carrier_mutation() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
     managers

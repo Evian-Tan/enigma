@@ -129,6 +129,7 @@ fn a_cycle_reserve_enters_after_the_action_without_promoting_ordinary_deaths() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }))
             .unwrap();
         let mut catalog = SkillEffectCatalog::from_fight(crate::test_support::game_data(), &fight);
@@ -228,6 +229,7 @@ fn a_cycle_reserve_enters_after_the_action_without_promoting_ordinary_deaths() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
     let recipients = halo

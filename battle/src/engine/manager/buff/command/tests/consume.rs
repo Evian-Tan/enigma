@@ -583,6 +583,7 @@ fn one_counted_grant_emits_refresh_wire_markers_once_for_the_transaction() {
                 amount: Some(5),
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();

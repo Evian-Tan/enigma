@@ -1261,3 +1261,44 @@ fn any_skill_active_use_skips_casts_that_are_not_an_active_use() {
     // ... but not an incantation 加护 replaced in the queue or a 1139 special skill.
     assert!(!matches(crate::engine::skill::target::NOT_ACTIVE_SKILL_SLOT));
 }
+
+#[test]
+fn a_played_card_made_an_extra_action_is_still_an_active_use() {
+    init_config();
+    let fight = Fight {
+        attacker: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(10),
+                current_hp: Some(1),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let pool = TargetPool::from_fight(&fight);
+    let condition = exact_condition(502210, "ActiveUseSkill", &["0"]);
+    let matches = |played_card_extra| {
+        condition_matches(
+            &condition,
+            10,
+            &[10],
+            None,
+            &pool,
+            TargetContext {
+                active_skill_source_uid: 10,
+                active_skill_mode: crate::engine::skill::action::SkillExecutionMode::Active,
+                active_skill_slot: 1,
+                direct_skill_body: true,
+                extra_skill_kind: 1,
+                played_card_extra,
+                ..Default::default()
+            },
+        )
+    };
+
+    // 梁月's 狂想4 驱祟在外 at 4+ 傩舞 still counts its own 宣威 (official 2026-12-14 captures) ...
+    assert!(matches(true));
+    // ... while an extra action granted by an effect is not an active use.
+    assert!(!matches(false));
+}

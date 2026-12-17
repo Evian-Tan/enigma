@@ -70,6 +70,7 @@ fn impromptu() -> BattleEvent {
         guard_break_count: 0,
         additional_moxie: 0,
         extra_skill_kind: 0,
+        played_card_extra: false,
         mode: SkillExecutionMode::Nested,
         teammate_injury_count: 0,
         teammate_injury_count_not_reset: 0,

@@ -64,6 +64,7 @@ pub fn rule_ops(context: &mut RuntimeContext<'_>) -> Option<Vec<BuffActRuleOp>> 
         amount: Some(amount),
         occurrences: 1,
         child_uid_reservations: 0,
+        extra_rounds: 0,
     })));
     Some(vec![BuffActRuleOp {
         source: BuffActFrameSource::Applier,

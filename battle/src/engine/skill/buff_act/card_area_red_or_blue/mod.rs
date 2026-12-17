@@ -13,18 +13,19 @@
 //! - left/overlap cards add the duration bonus to the statuses of the listed categories they
 //!   apply (除厄 granted for 2 rounds instead of 1).
 
-use sonettobuf::effect_type_enum::EffectType;
-
 use crate::engine::{
     event::payload::BattleEvent,
     manager::{
         BattleManagers,
+        buff::{BuffCommand, BuffGrant},
         card::{CardCommand, QueuedCardRankChange},
     },
     skill::{
+        action::SkillExecutionMode,
         buff_act::registry::BuffActKind,
         rule::output::{BattleCommand, RuleOp},
         subscriber::BuffActSubscriber,
+        target::TargetContext,
     },
 };
 
@@ -96,6 +97,84 @@ pub fn active(managers: &BattleManagers, team: i32) -> Option<CardAreaRule> {
     CardAreaRule::from_args(act.owner_uid, &act.args).filter(|rule| rule.size > 0)
 }
 
+/// The left-zone bonus on the statuses a played card applies, carried by the grants themselves.
+///
+/// Official capture of 2026-12-14 (1554, 10 rounds): the status comes in one BUFFADD that already
+/// has the longer duration, whatever path grants it — 慷慨之歌 and 热忱之歌 (shared crit grants),
+/// 心理慰藉 (60039), 固有习性's on-hit 受创减免降低 on the enemy (overlap card: 2 rounds instead of
+/// 1), a new 3-round 傩舞 group. Older instances of the same buff keep their time, and a status
+/// with no duration (坚固) stays without one.
+pub fn apply_duration_bonus(
+    managers: &BattleManagers,
+    source_team: i32,
+    context: &TargetContext,
+    ops: &mut [RuleOp],
+) {
+    let active_card = matches!(
+        context.active_skill_mode,
+        SkillExecutionMode::Active | SkillExecutionMode::DirectBig
+    ) && context.direct_skill_body
+        && (context.extra_skill_kind == 0 || context.played_card_extra)
+        && context.active_card_index > 0;
+    if !active_card || ops.is_empty() {
+        return;
+    }
+    let Some(area) = managers
+        .card
+        .played()
+        .iter()
+        .find(|played| played.card_index == context.active_card_index)
+        .and_then(|played| played.card.area_red_or_blue)
+    else {
+        return;
+    };
+    if !matches!(area, LEFT | BOTH) {
+        return;
+    }
+    let Some(rule) = active(managers, source_team) else {
+        return;
+    };
+    for op in ops {
+        for_each_grant_mut(op, &mut |grant| {
+            let bonus = buff_category(grant.buff_id)
+                .map_or(0, |category| rule.duration_bonus_for(area, category));
+            grant.extra_rounds = grant.extra_rounds.saturating_add(bonus);
+        });
+    }
+}
+
+/// The buff-type category (skill_bufftype.type) of a buff: 1 stats up, 2 stats down, 3 counter,
+/// 5 positive status, 6 negative status, 10 force field, ...
+fn buff_category(buff_id: i32) -> Option<i32> {
+    let game = config::configs::get();
+    let buff = game.skill_buff.get(buff_id)?;
+    let type_id = if buff.type_id == 0 { buff.id } else { buff.type_id };
+    Some(game.skill_bufftype.get(type_id)?.r#type)
+}
+
+fn for_each_grant_mut(op: &mut RuleOp, apply: &mut impl FnMut(&mut BuffGrant)) {
+    fn command(command: &mut BuffCommand, apply: &mut impl FnMut(&mut BuffGrant)) {
+        match command {
+            BuffCommand::Grant(grant)
+            | BuffCommand::GrantOnDeath(grant)
+            | BuffCommand::GrantUsingChildUid(grant) => apply(grant),
+            BuffCommand::GrantRelated(related) => apply(&mut related.grant),
+            BuffCommand::GrantSourceRelative(stateful) => apply(&mut stateful.grant),
+            BuffCommand::GrantSharedAttribute(shared) => apply(&mut shared.grant),
+            _ => {}
+        }
+    }
+    match op {
+        RuleOp::Command(BattleCommand::Buff(buff)) => command(buff, apply),
+        RuleOp::Command(BattleCommand::BuffBatch(batch)) => {
+            for buff in batch {
+                command(buff, apply);
+            }
+        }
+        _ => {}
+    }
+}
+
 pub fn rule_ops(
     managers: &BattleManagers,
     subscriber: &BuffActSubscriber,
@@ -113,15 +192,12 @@ pub fn rule_ops(
     if *team != subscriber.team_type || rule.size == 0 || *action_count == 0 {
         return Some(Vec::new());
     }
-    let mut ops = vec![RuleOp::EffectMarker {
-        target_uid: 0,
-        effect_type: EffectType::Tocardarearedorblue as i32,
-        effect_num: 0,
-        effect_num1: None,
-        config_effect: 0,
-        reserve_id: None,
-        reserve_str: None,
-    }];
+    // The 304 lists the queued cards with their zones (official capture of 2026-12-14).
+    let mut ops = vec![RuleOp::Command(BattleCommand::Card(
+        CardCommand::ReportQueuedAreas {
+            origin: super::command_origin(subscriber)?,
+        },
+    ))];
     if rule.rank_bonus > 0 {
         let changes: Vec<_> = managers
             .card

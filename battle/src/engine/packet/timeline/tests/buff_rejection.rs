@@ -36,6 +36,7 @@ fn buff_rejection_reports_the_committed_behavior_opcode() {
             amount: Some(15),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
     assert_eq!(changes.origin, origin);

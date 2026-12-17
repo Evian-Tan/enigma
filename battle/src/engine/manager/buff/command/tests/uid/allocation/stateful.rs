@@ -189,6 +189,7 @@ fn repeated_grant_is_planned_by_the_manager() {
         amount: None,
         occurrences: 4,
         child_uid_reservations: 0,
+        extra_rounds: 0,
     });
     let planned = manager.plan(&HpManager::default(), command).unwrap();
     let plan = grant_plan(&planned);
@@ -207,6 +208,7 @@ fn repeated_grant_is_planned_by_the_manager() {
                 amount: None,
                 occurrences: 4,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -248,6 +250,7 @@ fn shared_uid_protocol_aggregates_repeated_layer_without_instance_reservations()
                 amount: None,
                 occurrences: 4,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -296,6 +299,7 @@ fn shared_uid_layer_refresh_reserves_child_lane_before_the_next_grant() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();

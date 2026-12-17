@@ -90,6 +90,7 @@ fn field_reward_waits_for_grant_even_when_the_gain_uses_another_frame() {
                 amount,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }))),
             trigger,
             skill_execution: None,

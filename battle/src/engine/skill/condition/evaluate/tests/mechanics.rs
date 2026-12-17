@@ -867,6 +867,7 @@ fn granted_battle_tag_is_live_only_for_the_effective_buff() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
     assert!(matches(&managers));

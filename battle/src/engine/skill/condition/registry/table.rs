@@ -379,7 +379,13 @@ condition_definitions! {
     [22204] "BeAttacked" => trigger::parse_target_attacked, incoming_attack_modifier(after_shared_hit(event_trigger(EventKind::TargetAttacked, None)));
     [22211] "BeAttacked" => trigger::parse_target_attacked, released_target_hit(event_trigger(EventKind::TargetAttacked, None));
     [22209] "BeAttacked" => trigger::parse_target_attacked, psychube_after_hit_observers(event_trigger(EventKind::TargetAttacked, None));
-    [22213] "BeAttacked" => trigger::parse_ally_attacked, before_publish(ally_of_attacked_target_observes(event_trigger(EventKind::SkillAction, Some(SkillPhase::HitPassives))));
+    // "己方受到攻击后" waits for the attacker's AfterHit phase to close. Officially (新鬃毛 ×4,
+    // 1554, 1939, 1950: 87 enemy attacks) 兔毛手袋's 30470171 always follows 维拉's force-field
+    // heal and the attacker's 主动行动后 passive (超脱 109380006), and comes before 除厄 (899,
+    // after the action), so 维拉's 70% check does not see its HP loss. 哑谜's 循环链 +1 lands in
+    // the same place, ahead of 兔毛手袋 (2026-12-14 23:38 capture, 10 Boss attacks), after the
+    // hit's own 535214 check: a 5th stack waits for the next ally action (535215).
+    [22213] "BeAttacked" => trigger::parse_ally_attacked, after_hit_observers(before_publish(ally_of_attacked_target_observes(event_trigger(EventKind::SkillAction, Some(SkillPhase::HitPassives)))));
     [695213] "ShareDamage" => trigger::parse_share_damage, repeats_per_share_recipient(once_per_event_batch(event_trigger(EventKind::DamageShared, None)));
     [1001203] "Assassinate" => trigger::parse_assassinate, event_trigger(EventKind::SkillAction, Some(SkillPhase::Immediate));
     [1001204] "Assassinate" => trigger::parse_assassinate, event_trigger(EventKind::SkillAction, None);

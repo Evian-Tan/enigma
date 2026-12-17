@@ -44,7 +44,7 @@ pub(super) fn active_use_skill(
     };
     context.direct_skill_body
         && active
-        && context.extra_skill_kind == 0
+        && (context.extra_skill_kind == 0 || context.played_card_extra)
         && active_skill_has_real_source(pool, context)
         && active_use_slot_matches(*slot, context.active_skill_slot)
 }
@@ -77,7 +77,7 @@ pub(super) fn active_use_skill_by_source(
                 | crate::engine::skill::action::SkillExecutionMode::DirectBig
                 | crate::engine::skill::action::SkillExecutionMode::Device
         )
-        && context.extra_skill_kind == 0
+        && (context.extra_skill_kind == 0 || context.played_card_extra)
         && active_skill_has_real_source(pool, context)
         && (*slot == 0 || context.active_skill_slot == *slot)
         && condition_targets.contains(&context.active_skill_source_uid)
@@ -97,7 +97,7 @@ pub(super) fn attack_target_buff_group(
     let caster_uid = context.active_skill_source_uid;
     context.direct_skill_body
         && context.active_skill_mode == SkillExecutionMode::Active
-        && context.extra_skill_kind == 0
+        && (context.extra_skill_kind == 0 || context.played_card_extra)
         && context.active_skill_is_attack
         && condition_targets.contains(&caster_uid)
         && managers.is_some_and(|managers| {

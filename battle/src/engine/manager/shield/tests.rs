@@ -688,6 +688,7 @@ fn shared_family_shield_carrier_uses_its_configured_uid_lane() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
     let mut shield = command();

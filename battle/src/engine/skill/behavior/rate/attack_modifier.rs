@@ -381,7 +381,12 @@ pub(crate) fn incoming_target_attack_modifiers(
         ),
     );
     for passive_skill in passive_skills {
-        if context.target_observed_extra_action {
+        // Only a passive with no skill effect of its own is read as a buff definition. One with
+        // an effect merely shares its id with a buff: 太阳的宠臣's 将归来的 109380003 is not
+        // 保守主义 109380003, and in the official capture of 2026-12-14 (1554) extra actions
+        // against it keep their full crit (八灵震慴 22746 and 66118 with it, 0.72x and 0.67x
+        // under the stray -50% crit rate / -70% crit damage).
+        if context.target_observed_extra_action && effects.get(passive_skill).is_none() {
             let attributes = managers
                 .buff
                 .definition_features(passive_skill)

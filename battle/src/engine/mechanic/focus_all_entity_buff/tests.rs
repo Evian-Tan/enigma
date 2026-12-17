@@ -140,6 +140,7 @@ fn transaction_alternates_exact_removals_and_layer_refreshes() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
             None,
         )
@@ -160,6 +161,7 @@ fn transaction_stops_at_capacity_and_ignores_source() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }))
             .unwrap();
     }
@@ -196,6 +198,7 @@ fn multi_layer_donor_fails_before_any_focus_mutation() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
     assert_eq!(managers.buff.buff_id_amount(-1, 303901411), 2);

@@ -91,6 +91,7 @@ fn recipient_reward_follows_the_field_level_skill() {
             amount: Some(amount),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
     run(&mut managers, BattleCommand::Buff(grant(11, 15)));

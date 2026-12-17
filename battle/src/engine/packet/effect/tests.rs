@@ -584,6 +584,7 @@ fn capped_timed_layer_refresh_keeps_command_marker_without_transaction_event() {
                 amount: Some(6),
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -623,6 +624,7 @@ fn capped_timed_layer_refresh_keeps_command_marker_without_transaction_event() {
                 amount: Some(6),
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();

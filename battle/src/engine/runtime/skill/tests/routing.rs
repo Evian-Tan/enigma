@@ -368,6 +368,103 @@ fn ritual_dance_threshold_updates_the_current_action_before_lifecycle_publicatio
 }
 
 #[test]
+fn a_played_card_reads_ritual_dance_before_its_own_stack() {
+    crate::test_support::init_config();
+
+    // 梁月 with 强梁既出's left-zone mark 31100561 (her card adds a 傩舞 first) plays the 狂想4
+    // 驱祟在外 from her hand. Officially it is an extra action only when 4 傩舞 were there before
+    // the card (1554 r8, 1939 r3/r5/r7/r9) and not when its own +1 makes 4 (1950 r3).
+    let opening = |layer| {
+        let fight = Fight {
+            attacker: Some(FightTeam {
+                entitys: vec![FightEntityInfo {
+                    uid: Some(10),
+                    team_type: Some(1),
+                    current_hp: Some(10_000),
+                    attr: Some(HeroAttribute {
+                        hp: Some(10_000),
+                        attack: Some(1_000),
+                        ..Default::default()
+                    }),
+                    buffs: vec![
+                        BuffInfo {
+                            uid: Some(1_001),
+                            buff_id: Some(31100201),
+                            from_uid: Some(10),
+                            layer: Some(layer),
+                            ..Default::default()
+                        },
+                        BuffInfo {
+                            uid: Some(1_002),
+                            buff_id: Some(31100561),
+                            from_uid: Some(10),
+                            ..Default::default()
+                        },
+                    ],
+                    ..Default::default()
+                }],
+                ..Default::default()
+            }),
+            defender: Some(FightTeam {
+                entitys: vec![FightEntityInfo {
+                    uid: Some(-1),
+                    team_type: Some(2),
+                    current_hp: Some(10_000),
+                    attr: Some(HeroAttribute {
+                        hp: Some(10_000),
+                        defense: Some(100),
+                        mdefense: Some(100),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let managers = BattleManagers::seeded(&fight);
+        let pool = TargetPool::from_fight(&fight);
+        let catalog = SkillEffectCatalog::from_game_db(config::configs::get());
+        let mut invocation: SkillInvocation = SkillRequest {
+            source_uid: 10,
+            skill_id: 31100534,
+        }
+        .into();
+        invocation.target = SkillTarget::Explicit(-1);
+        invocation.card_index = 1;
+        invocation.mode = crate::engine::skill::action::SkillExecutionMode::Active;
+        let mut execution = SkillExecution::new(TargetContext::default());
+        // The decision is in place after the first emission, before any of the card's own
+        // effects (its +1 傩舞 included) has been committed.
+        emit_ops(
+            invocation,
+            &managers,
+            &pool,
+            &catalog,
+            &mut RoundDeterminism::default(),
+            &mut execution,
+            &SkillOpTrigger::Active,
+        )
+        .unwrap();
+        (
+            execution.context.extra_skill_kind,
+            execution.context.played_card_extra,
+            execution.context.target_observed_extra_action,
+        )
+    };
+
+    assert_eq!(opening(3), (0, false, false));
+    assert_eq!(
+        opening(4),
+        (
+            crate::engine::skill::condition::extra::ExtraSkillKind::ExtraAction.id(),
+            true,
+            true,
+        )
+    );
+}
+
+#[test]
 fn buff_count_multiplier_runs_after_damage_for_every_action_target() {
     crate::test_support::init_config();
     const CHIRP_SIGNAL: i32 = 116_385_671;

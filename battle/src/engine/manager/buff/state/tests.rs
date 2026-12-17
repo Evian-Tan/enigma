@@ -50,6 +50,7 @@ fn poison_keeps_each_buff_uid_attack_snapshot_independent() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
     let first_uid = managers
@@ -144,6 +145,7 @@ fn poison_snapshot_includes_active_flat_attack_attributes() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap()
         .change
@@ -200,6 +202,7 @@ fn source_max_hp_dot_keeps_one_snapshot_when_layers_refresh() {
             amount: Some(layer),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
     let buff_uid = managers
@@ -247,6 +250,7 @@ fn entity_scale_grant_starts_with_neutral_offset() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap()
         .change

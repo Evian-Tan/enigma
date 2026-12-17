@@ -211,6 +211,7 @@ fn consume_card_add_buff_emits_consumption_before_the_optional_grant() {
                 amount: Some(25),
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
                 ..
             }))),
             RuleOp::ActionHandSettlement { .. }

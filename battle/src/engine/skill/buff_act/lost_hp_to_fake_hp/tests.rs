@@ -222,6 +222,7 @@ fn granting_remembrance_embeds_state_without_a_separate_initial_marker() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
     let added = changes.change.added.expect("Remembrance should be granted");

@@ -49,6 +49,7 @@ fn relic_might_uses_the_careers_recommended_stats() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }))
             .unwrap()
             .change

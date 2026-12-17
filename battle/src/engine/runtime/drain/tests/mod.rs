@@ -52,6 +52,7 @@ fn normal_buff_consequence_selects_the_root_uid_lane() {
         amount: Some(1),
         occurrences: 1,
         child_uid_reservations: 0,
+        extra_rounds: 0,
     };
 
     assert_eq!(
@@ -81,6 +82,7 @@ fn source_relative_grant_keeps_snapshot_when_selecting_a_uid_lane() {
         amount: None,
         occurrences: 2,
         child_uid_reservations: 0,
+        extra_rounds: 0,
     };
     let act_info = vec![BuffActInfo {
         act_id: Some(1131),

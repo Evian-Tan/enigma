@@ -175,6 +175,7 @@ fn grant_buff(runtime: &mut BattleRuntime, source_uid: i64, target_uid: i64, buf
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
 }

@@ -109,6 +109,7 @@ fn team_buff_layers_pay_accepted_enemy_grants_at_settlement() {
             amount: Some(layer),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
     let mut apply = |grants| {

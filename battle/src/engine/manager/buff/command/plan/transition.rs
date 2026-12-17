@@ -45,6 +45,7 @@ impl BuffManager {
                 input: GrantInput::StackReplacement,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
                 uid_mode: if prior_uids.is_empty() {
                     GrantUidMode::Configured
                 } else {
@@ -204,6 +205,7 @@ impl BuffManager {
                 },
                 occurrences: 1,
                 child_uid_reservations,
+                extra_rounds: 0,
                 uid_mode: GrantUidMode::Configured,
             },
             inputs,

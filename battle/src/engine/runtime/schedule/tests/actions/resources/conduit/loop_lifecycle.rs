@@ -50,6 +50,7 @@ fn conduit_attacks_complete_loop_chain_and_grant_moxie() {
                 amount: Some(3),
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             },
         ))
         .unwrap();
@@ -171,6 +172,7 @@ fn conduit_attacks_keep_their_lifecycle_without_becoming_active_incantations() {
                 amount: Some(1),
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             },
         ))
         .unwrap();

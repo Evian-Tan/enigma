@@ -34,6 +34,8 @@ pub struct BuffGrant {
     pub amount: Option<i32>,
     pub occurrences: u32,
     pub child_uid_reservations: u32,
+    /// Rounds added to the configured duration when the grant lands (强梁既出's left zone).
+    pub extra_rounds: i32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,6 +83,8 @@ pub(super) struct GrantRequest {
     pub input: GrantInput,
     pub occurrences: u32,
     pub child_uid_reservations: u32,
+    /// Rounds added to the configured duration when the grant lands (强梁既出's left zone).
+    pub extra_rounds: i32,
     pub uid_mode: GrantUidMode,
 }
 
@@ -126,6 +130,7 @@ impl From<&BuffGrant> for GrantRequest {
             input: grant.amount.map_or(GrantInput::Default, GrantInput::Layer),
             occurrences: grant.occurrences,
             child_uid_reservations: grant.child_uid_reservations,
+            extra_rounds: grant.extra_rounds,
             uid_mode: GrantUidMode::Configured,
         }
     }

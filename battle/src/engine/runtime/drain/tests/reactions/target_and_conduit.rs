@@ -176,8 +176,12 @@ fn main_ally_effects_keep_the_selected_target_on_reaction_frames() {
     );
 }
 
+// 哑谜 (Enigma) gains 循环链 when an ally is attacked (22213), after the attacker's AfterHit. The
+// hit's own threshold check (535214) has already read 4, so the 5th stack waits for the next ally
+// action to complete (535215). Official 2026-12-14 23:38 capture: Boss attacks in rounds 5 and 11
+// brought 4 stacks to 5 and 闭环规律 31430181 was cast only after 兔毛手袋's 炼金容器 follow-up.
 #[test]
-fn be_attacked_reaction_commits_before_same_hit_threshold() {
+fn ally_attacked_stack_waits_for_the_next_ally_action() {
     crate::test_support::init_config();
     let entity = |uid, team_type, passive_skill| FightEntityInfo {
         uid: Some(uid),
@@ -249,6 +253,7 @@ fn be_attacked_reaction_commits_before_same_hit_threshold() {
             guard_break_count: 0,
             additional_moxie: 0,
             extra_skill_kind: 0,
+            played_card_extra: false,
             mode: SkillExecutionMode::Active,
             teammate_injury_count: 0,
             teammate_injury_count_not_reset: 0,
@@ -277,7 +282,33 @@ fn be_attacked_reaction_commits_before_same_hit_threshold() {
     )
     .unwrap();
 
-    assert_eq!(managers.buff.buff_id_amount(10, 31430151), 0);
+    assert_eq!(managers.buff.buff_id_amount(10, 31430151), 5);
+    assert!(
+        !result
+            .frames
+            .iter()
+            .any(|frame| frame_contains_skill(frame, 31430181))
+    );
+
+    let result = run_event(
+        &mut managers,
+        &pool,
+        &catalog,
+        &mut RoundDeterminism::default(),
+        TargetContext::default(),
+        BattleEvent::AllyAction(crate::engine::skill::action::ActionEvent {
+            source_uid: 11,
+            skill_id: 1163855063,
+            target_uid: -1,
+            target_uids: vec![-1],
+            is_attack: true,
+            mode: SkillExecutionMode::Nested,
+            ..Default::default()
+        }),
+    )
+    .unwrap();
+
+    assert!(managers.buff.buff_id_amount(10, 31430151) < 5);
     assert!(
         result
             .frames
@@ -574,6 +605,7 @@ fn contract_psychube_buffs_the_owner_then_the_selected_bound_ally() {
             guard_break_count: 0,
             additional_moxie: 0,
             extra_skill_kind: 0,
+            played_card_extra: false,
             mode: crate::engine::skill::action::SkillExecutionMode::Active,
             teammate_injury_count: 0,
             teammate_injury_count_not_reset: 0,

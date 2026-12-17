@@ -54,6 +54,7 @@ fn death_refresh_command() -> BuffCommand {
         amount: None,
         occurrences: 1,
         child_uid_reservations: 0,
+        extra_rounds: 0,
     })
 }
 
@@ -69,6 +70,7 @@ fn capped_death_grant_command() -> BuffCommand {
         amount: None,
         occurrences: 1,
         child_uid_reservations: 0,
+        extra_rounds: 0,
     })
 }
 

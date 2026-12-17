@@ -45,6 +45,7 @@ fn replacing_hp_rate_keeps_the_aggregate_and_the_clamped_current_hp() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }))
             .unwrap();
         let mut observed = Vec::new();
@@ -214,6 +215,7 @@ fn halo_children_leave_refresh_marker_ownership_to_their_fanout() {
             amount: Some(1),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
     managers.execute_buff(grant()).unwrap();

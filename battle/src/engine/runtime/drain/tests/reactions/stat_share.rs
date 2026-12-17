@@ -40,6 +40,7 @@ fn stat_shares_use_max_hp_without_capacity() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })))
     };
     let drain = |managers: &mut BattleManagers, ops: Vec<RuleOp>| {

@@ -58,6 +58,7 @@ fn grant(managers: &mut BattleManagers, buff_id: i32) -> crate::engine::manager:
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap()
 }

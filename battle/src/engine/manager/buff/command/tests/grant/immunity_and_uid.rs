@@ -27,6 +27,7 @@ fn independent_instances_use_consecutive_normal_uids() {
             amount: Some(1),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -78,6 +79,7 @@ fn include_type_sixteen_refreshes_count_on_the_existing_uid() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -139,6 +141,7 @@ fn status_immunity_rejects_the_grant_and_consumes_its_charge() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -200,6 +203,7 @@ fn static_control_immunity_rejects_without_consuming_the_carrier() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -254,6 +258,7 @@ fn full_daze_resistance_resists_daze_like_immunity() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -328,6 +333,7 @@ fn team_status_immunity_consumes_the_shared_carrier_budget() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -392,6 +398,7 @@ fn rejected_layer_buff_uses_its_configured_child_uid_lane() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -429,6 +436,7 @@ fn child_uid_grant_refreshes_an_existing_single_buff() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -489,6 +497,7 @@ fn grant_snapshots_attribute_from_current_injury_bank() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -536,6 +545,7 @@ fn enhanced_passive_variant_retains_its_state_and_silently_consumes_the_attempt_
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 

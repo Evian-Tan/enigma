@@ -62,6 +62,7 @@ fn scheduled_poison_settles_hags_bane_in_buff_order_and_preserves_duration_lock(
                     amount,
                     occurrences: 1,
                     child_uid_reservations: 0,
+                    extra_rounds: 0,
                 }))
                 .unwrap()
                 .change
@@ -145,6 +146,7 @@ fn scheduled_poison_settles_hags_bane_in_buff_order_and_preserves_duration_lock(
                     amount: None,
                     occurrences: 1,
                     child_uid_reservations: 0,
+                    extra_rounds: 0,
                 }))
                 .unwrap();
         }

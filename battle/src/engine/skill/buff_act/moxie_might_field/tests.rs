@@ -96,6 +96,7 @@ fn moxie_field_samples_only_its_lifetime_payments_at_ally_preparation() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })))
     };
     let cast = |mode| {

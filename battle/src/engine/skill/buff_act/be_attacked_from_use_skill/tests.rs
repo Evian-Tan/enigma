@@ -157,3 +157,18 @@ fn the_round_cap_is_shared_by_every_ally_copy() {
         rule_ops(&managers, &subscriber(20, 2), &hit(20)).is_some_and(|ops| casts(&ops).is_some())
     );
 }
+
+#[test]
+fn the_heal_is_an_extra_action() {
+    // Official capture of 2026-12-14 (1554): every 无言的歌 the force field casts sets off 梁月's
+    // 狂想1 ("when another ally performs an extra action").
+    let managers = managers(600, 1_000);
+    let ops = rule_ops(&managers, &subscriber(10, 1), &hit(10)).unwrap();
+    let [RuleOp::Skill(invocation)] = ops.as_slice() else {
+        panic!("one cast expected, got {ops:?}");
+    };
+    assert_eq!(
+        invocation.extra_skill_kind,
+        Some(crate::engine::skill::condition::extra::ExtraSkillKind::ExtraAction)
+    );
+}

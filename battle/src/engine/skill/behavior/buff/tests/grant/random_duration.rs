@@ -488,6 +488,7 @@ fn stacks_granted_as_copies_split_into_a_normal_then_child_grant() {
         amount,
         occurrences: 1,
         child_uid_reservations: 0,
+        extra_rounds: 0,
     };
 
     let BattleCommand::BuffBatch(commands) =

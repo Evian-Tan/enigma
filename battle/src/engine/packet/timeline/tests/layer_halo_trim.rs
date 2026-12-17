@@ -56,6 +56,7 @@ fn each_layered_halo_stack_keeps_its_own_copies_and_trims_them_per_ally() {
             amount,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
     let copy_uids = |change: &crate::engine::manager::buff::BuffChanges| {

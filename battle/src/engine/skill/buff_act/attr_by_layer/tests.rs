@@ -72,6 +72,7 @@ impl Battle {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }))
             .unwrap()
             .change
@@ -199,6 +200,7 @@ fn pinpointed_marks_attributes_on_add_but_not_on_stack_gain() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap()
         .change

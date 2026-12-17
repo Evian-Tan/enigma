@@ -65,6 +65,7 @@ fn welding_accrues_after_settled_mental_hits_and_stops_at_the_cap() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap()
         .change

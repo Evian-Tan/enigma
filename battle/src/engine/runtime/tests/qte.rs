@@ -96,6 +96,7 @@ fn ezio_cloth_choice_runs_the_configured_skill_and_advances_qte_state() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             },
         ))
         .unwrap();
@@ -512,6 +513,7 @@ fn ally_psychube_assassination_waits_for_the_synchronization_finisher() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             },
         ))
         .unwrap();

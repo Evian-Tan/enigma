@@ -66,7 +66,7 @@ pub(super) fn prepare<'a>(
         invocation.target_observed_extra_action.unwrap_or(
             invocation.extra_skill_kind
                 == Some(crate::engine::skill::condition::extra::ExtraSkillKind::ExtraAction),
-        );
+        ) || execution.context.played_card_extra;
     invocation.mode = action_mode(invocation.mode, invocation.extra_skill_kind);
     if invocation.mode.publishes_completion() {
         execution.judged_rank.get_or_insert_with(|| {
@@ -117,10 +117,14 @@ pub(super) fn prepare<'a>(
         .catalog()
         .damage_target_count_kind(execution.context.logic_target);
     execution.context.red_or_blue_spend = invocation.red_or_blue_spend;
-    execution.context.extra_skill_kind = invocation
-        .extra_skill_kind
-        .map(|kind| kind.id())
-        .unwrap_or_else(|| catalog.extra_kind(invocation.plan.skill_id));
+    execution.context.extra_skill_kind = if execution.context.played_card_extra {
+        crate::engine::skill::condition::extra::ExtraSkillKind::ExtraAction.id()
+    } else {
+        invocation
+            .extra_skill_kind
+            .map(|kind| kind.id())
+            .unwrap_or_else(|| catalog.extra_kind(invocation.plan.skill_id))
+    };
     if matches!(
         invocation.mode,
         crate::engine::skill::action::SkillExecutionMode::Direct
@@ -317,6 +321,12 @@ pub(super) fn prepare<'a>(
         execution.configured_targets = Some(configured_targets);
     }
     if !resuming_phase && active_phase == Some(SkillPhase::Immediate) {
+        if played_card_turns_extra(invocation, effect, managers, pool, determinism, execution) {
+            execution.context.played_card_extra = true;
+            execution.context.extra_skill_kind =
+                crate::engine::skill::condition::extra::ExtraSkillKind::ExtraAction.id();
+            execution.context.target_observed_extra_action = true;
+        }
         if let Some(modifier) = invocation.rate_modifier {
             execution.modifiers.rates.push(modifier);
         }
@@ -509,6 +519,54 @@ pub(super) fn prepare<'a>(
         },
         outputs,
     )))
+}
+
+/// Whether the played card's own 60271#1 makes this action an extra action. It is read once, as
+/// the action starts and before any of the card's effects (see
+/// `behavior::general::makes_played_card_extra`).
+fn played_card_turns_extra(
+    invocation: &SkillInvocation,
+    effect: &crate::engine::skill::effect::slot::ParsedSkillEffect,
+    managers: &BattleManagers,
+    pool: &TargetPool,
+    determinism: &mut RoundDeterminism,
+    execution: &SkillExecution,
+) -> bool {
+    if execution.context.played_card_extra
+        || !behavior::general::is_played_card(&execution.context)
+    {
+        return false;
+    }
+    effect
+        .slots
+        .iter()
+        .enumerate()
+        .filter(|(_, slot)| behavior::general::makes_played_card_extra(&slot.behavior))
+        .filter(|(slot_index, _)| invocation.condition_slots.includes(*slot_index))
+        .any(|(_, slot)| {
+            let conditions = satisfied_card_enchants(&slot.conditions, &invocation.card_enchants);
+            let condition_targets = if conditions.is_empty() {
+                Vec::new()
+            } else {
+                TargetResolver::resolve(
+                    &slot.condition_target,
+                    invocation.plan.skill_id,
+                    invocation.plan.source_uid,
+                    pool,
+                    determinism,
+                    Some(managers),
+                    execution.context,
+                )
+            };
+            conditions_match(
+                &conditions,
+                invocation.plan.source_uid,
+                &condition_targets,
+                Some(managers),
+                pool,
+                execution.context,
+            )
+        })
 }
 
 fn selected_target_order(target: SkillTarget, configured_targets: &[i64]) -> Option<Vec<i64>> {

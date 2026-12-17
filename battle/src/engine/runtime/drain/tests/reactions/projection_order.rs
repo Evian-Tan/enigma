@@ -70,6 +70,7 @@ fn synchronization_action_publishes_card_state_after_the_skill() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
     let catalog = SkillEffectCatalog::from_roots(
@@ -183,6 +184,7 @@ fn each_change_attr_one_way_hp_replacement_releases_before_buff_deletion() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })))
     };
     let first = run(
@@ -308,6 +310,7 @@ fn bendith_buff_drain_projects_add_remove_and_recast_in_capture_order() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })))
     };
     let remove = || {

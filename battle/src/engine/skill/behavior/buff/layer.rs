@@ -24,6 +24,7 @@ pub(super) fn multiply_buff_count_ops(
                     amount: None,
                     occurrences: 1,
                     child_uid_reservations: 0,
+                    extra_rounds: 0,
                 })))
             })
             .collect(),
@@ -65,6 +66,7 @@ pub(super) fn add_buff_by_layer_ops(
             amount: Some(amount),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }),
     ))])
 }
@@ -112,6 +114,7 @@ pub(super) fn add_buff_by_team_layer_ops(
             amount: Some(amount),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }),
     ))])
 }
@@ -168,6 +171,7 @@ pub(super) fn add_buff_by_layer_range_ops(
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }),
     ))])
 }
@@ -224,6 +228,7 @@ pub(super) fn consume_buff_layer_and_team_grant_ops(
             amount: Some(amount),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })))
     }));
     Some(ops)
@@ -266,6 +271,7 @@ pub(super) fn add_buff_from_enemy_burn_ops(
             amount: Some(amount),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }),
     ))])
 }

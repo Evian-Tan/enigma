@@ -195,6 +195,7 @@ fn runtime_view_sees_buffs_and_deaths_applied_after_fight_setup() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             },
         ))
         .unwrap();

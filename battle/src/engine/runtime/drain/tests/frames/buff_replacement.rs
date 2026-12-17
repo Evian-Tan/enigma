@@ -63,6 +63,7 @@ fn drain_grant_to(
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))),
         trigger: SkillOpTrigger::Active,
         skill_execution: None,

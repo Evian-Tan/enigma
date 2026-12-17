@@ -33,6 +33,7 @@ fn ordinary_grant_keeps_origin_and_uses_manager_uid_policy() {
                 amount: Some(0),
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();

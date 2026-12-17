@@ -45,6 +45,7 @@ impl BehaviorHandler for Handler {
                         amount: spend.grant_amount(),
                         occurrences: 1,
                         child_uid_reservations: 0,
+                        extra_rounds: 0,
                     }),
                 },
             ))]);

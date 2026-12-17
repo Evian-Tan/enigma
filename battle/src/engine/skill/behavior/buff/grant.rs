@@ -40,6 +40,7 @@ pub(super) fn grant_command(
         amount: behavior.arg(1),
         occurrences,
         child_uid_reservations: 0,
+        extra_rounds: 0,
     })
     .map(|grant| {
         if matches!(
@@ -190,6 +191,7 @@ pub(super) fn random_pool_grant_commands(
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             },
         ))));
     }

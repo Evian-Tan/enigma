@@ -77,7 +77,7 @@ fn round_end_strikes_the_weakest_enemy_and_spends_the_last_round() {
     assert_eq!(cast_target(&ops), Some((1, 31_100_111, -2)));
     assert!(ops.iter().any(|op| matches!(
         op,
-        RuleOp::Command(BattleCommand::Buff(BuffCommand::RemoveAfterTrigger(remove)))
+        RuleOp::Command(BattleCommand::Buff(BuffCommand::RemoveDetonated(remove)))
             if remove.target_uid == 2 && remove.selector == BuffRemoveSelector::Uid(900)
     )));
 }
@@ -187,4 +187,73 @@ fn nothing_happens_when_no_enemy_is_left() {
         &round_end(),
     );
     assert!(ops.is_empty());
+}
+
+/// An enemy action against the holder (uid 2) at `phase`.
+fn enemy_attack(phase: crate::engine::skill::action::SkillPhase) -> BattleEvent {
+    BattleEvent::SkillAction(crate::engine::skill::action::SkillActionEvent {
+        attack_afflatus: Default::default(),
+        trigger: Default::default(),
+        source_uid: -1,
+        card_index: 0,
+        skill_id: 109_380_001,
+        target_uid: 2,
+        target_uids: vec![1, 2],
+        attacked_target_uids: vec![1, 2],
+        phase,
+        skill_slot: 1,
+        is_attack: true,
+        rank: 0,
+        skill_type: 0,
+        effect_tag: 1,
+        assassinate: false,
+        ignore_riposte: false,
+        damage_amount: 100,
+        kill_count: 0,
+        crit_count: 0,
+        guard_break_count: 0,
+        additional_moxie: 0,
+        extra_skill_kind: 0,
+        played_card_extra: false,
+        mode: SkillExecutionMode::Active,
+        teammate_injury_count: 0,
+        teammate_injury_count_not_reset: 0,
+        team_injury_count_round: 0,
+        card_enchants: Vec::new(),
+        buff_additions: Default::default(),
+        red_or_blue_spend: Default::default(),
+    })
+}
+
+#[test]
+fn an_enemy_attack_is_answered_once_when_its_action_closes() {
+    use crate::engine::{event::subscription::ReactionTiming, skill::action::SkillPhase};
+
+    crate::test_support::init_config();
+    // Official captures of 2026-12-12..14 (20 samples): being attacked is read once per enemy
+    // action, and the cast comes after that action's other reactions.
+    let ops = ops_for(&fight(1), EventKind::SkillAction, &enemy_attack(SkillPhase::HitPassives));
+    assert_eq!(cast_target(&ops), Some((1, 31_100_111, -1)));
+    for phase in [
+        SkillPhase::Immediate,
+        SkillPhase::Damage,
+        SkillPhase::AfterDamage,
+        SkillPhase::AfterHit,
+    ] {
+        assert!(
+            ops_for(&fight(1), EventKind::SkillAction, &enemy_attack(phase)).is_empty(),
+            "{phase:?}"
+        );
+    }
+    let definition = super::super::registry::find(899, "ProtectTargetUseSkill").unwrap();
+    assert_eq!(
+        definition.runtime.timing_for(
+            BattleManagers::seeded(&fight(1)).catalog(),
+            31_100_121,
+            &[31_100_111],
+            EventKind::SkillAction,
+        ),
+        ReactionTiming::AfterAction
+    );
+    assert!(!definition.runtime.events.contains(&EventKind::BeAttacked));
 }

@@ -25,7 +25,7 @@ use crate::engine::{
         },
     },
     skill::{
-        action::{SkillInvocation, SkillRequest, SkillTarget, SkillTrigger},
+        action::{SkillInvocation, SkillPhase, SkillRequest, SkillTarget, SkillTrigger},
         condition::extra::ExtraSkillKind,
         rule::output::{BattleCommand, RuleOp},
         subscriber::BuffActSubscriber,
@@ -64,8 +64,15 @@ pub fn rule_ops(
                 .or(action.primary_target_uid)
                 .unwrap_or(action.target_uid)
         }
-        BattleEvent::Hit(hit) if hit.target_uid == holder && is_enemy(hit.source_uid) => {
-            hit.source_uid
+        // Being attacked: once per enemy action, read with its hit passives; the registry holds
+        // the cast until the action closes, after the action's other reactions.
+        BattleEvent::SkillAction(action)
+            if action.phase == SkillPhase::HitPassives
+                && action.is_attack
+                && is_enemy(action.source_uid)
+                && action.attacked_target_uids.contains(&holder) =>
+        {
+            action.source_uid
         }
         BattleEvent::BuffsSettled(_) | BattleEvent::Kind(EventKind::RoundEndFinalSettlement) => {
             match pool
@@ -115,7 +122,9 @@ pub fn rule_ops(
     cast.trigger = SkillTrigger::ProtectTarget;
     let origin = super::command_origin(subscriber)?;
     let spend = if remaining <= 1 {
-        BuffCommand::RemoveAfterTrigger(BuffRemove {
+        // The last round spent: the BUFFDEL carries duration 0, as officially (1554 rounds 1, 3,
+        // 9, 10); a plain trigger removal would keep the 1.
+        BuffCommand::RemoveDetonated(BuffRemove {
             origin,
             target_uid: holder,
             selector: BuffRemoveSelector::Uid(subscriber.buff_uid),

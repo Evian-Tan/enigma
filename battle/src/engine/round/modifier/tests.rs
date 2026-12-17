@@ -63,6 +63,7 @@ fn battle_rule_add_act_reads_the_active_buff_condition() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             },
         ))
         .unwrap();
@@ -90,6 +91,7 @@ fn battle_rule_add_act_reads_the_active_buff_condition() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             },
         ))
         .unwrap();
@@ -157,6 +159,7 @@ fn active_buff_action_modifier_applies_to_its_own_living_team() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             },
         ))
         .unwrap();
@@ -181,6 +184,7 @@ fn active_buff_action_modifier_applies_to_its_own_living_team() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             },
         ))
         .unwrap();

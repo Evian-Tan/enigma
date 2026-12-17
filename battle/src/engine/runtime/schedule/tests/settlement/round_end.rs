@@ -446,6 +446,7 @@ fn final_settlement_runs_side_expiry_reactions_before_entity_expiry() {
                     amount: None,
                     occurrences: 1,
                     child_uid_reservations: 0,
+                    extra_rounds: 0,
                 },
             ),
         )
@@ -612,6 +613,7 @@ fn wangqi_return_uses_its_lifecycle_frame_after_final_settlement() {
                     amount: None,
                     occurrences: 1,
                     child_uid_reservations: 0,
+                    extra_rounds: 0,
                 },
             ))
             .unwrap();

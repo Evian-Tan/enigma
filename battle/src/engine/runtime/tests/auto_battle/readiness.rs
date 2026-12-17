@@ -367,6 +367,7 @@ fn auto_round_spends_no_action_points_for_all_bendith_owner_skills() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
 

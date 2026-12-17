@@ -52,6 +52,7 @@ fn living_special_defender_settles_poison_while_reserve_waits() {
                     amount: None,
                     occurrences: 1,
                     child_uid_reservations: 0,
+                    extra_rounds: 0,
                 },
             ))
             .unwrap()

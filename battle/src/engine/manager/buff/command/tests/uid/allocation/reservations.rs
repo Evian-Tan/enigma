@@ -39,6 +39,7 @@ fn attacker_assist_uses_its_resolved_team_uid_lane() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -99,6 +100,7 @@ fn grant_reservations_advance_the_uid_lane_even_when_the_buff_refreshes() {
                 amount: Some(1),
                 occurrences: 1,
                 child_uid_reservations: 1,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -148,6 +150,7 @@ fn heat_scale_counter_reapply_keeps_state_and_consumes_one_normal_uid() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
     let initial = manager
@@ -218,6 +221,7 @@ fn include_type_seven_does_not_reserve_hidden_uids() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -262,6 +266,7 @@ fn hidden_sixteen_layer_buff_reserves_a_child_before_explicit_first_grant() {
                 amount: Some(2),
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -276,6 +281,7 @@ fn hidden_sixteen_layer_buff_reserves_a_child_before_explicit_first_grant() {
                 amount: Some(2),
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -322,6 +328,7 @@ fn preceding_child_allocation_satisfies_the_explicit_layer_reservation() {
                 amount: Some(1),
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -336,6 +343,7 @@ fn preceding_child_allocation_satisfies_the_explicit_layer_reservation() {
                 amount: Some(1),
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -374,6 +382,7 @@ fn kept_permanent_buff_regrant_consumes_one_normal_uid() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
     let initial_uid = manager

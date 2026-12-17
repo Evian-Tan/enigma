@@ -69,6 +69,7 @@ fn delegated_self_ultimate_reaction_keeps_the_action_anchor() {
             guard_break_count: 0,
             additional_moxie: 0,
             extra_skill_kind: 0,
+            played_card_extra: false,
             mode: SkillExecutionMode::DirectBig,
             teammate_injury_count: 0,
             teammate_injury_count_not_reset: 0,

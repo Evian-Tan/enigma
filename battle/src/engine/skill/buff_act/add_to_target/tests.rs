@@ -73,6 +73,7 @@ fn exact_buff_act_produces_a_manager_owned_grant() {
             amount: Some(3),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })) if key.matches(503, "AddToTarget")
     ));
 }
@@ -378,6 +379,7 @@ fn limited_attack_target_grant_consumes_one_configured_use() {
         guard_break_count: 0,
         additional_moxie: 0,
         extra_skill_kind: 0,
+        played_card_extra: false,
         mode: SkillExecutionMode::Nested,
         teammate_injury_count: 0,
         teammate_injury_count_not_reset: 0,

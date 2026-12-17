@@ -34,6 +34,7 @@ pub(super) fn spread_buff_ops(
                     amount: Some(amount),
                     occurrences: 1,
                     child_uid_reservations: 0,
+                    extra_rounds: 0,
                 })))
             })
             .collect(),
@@ -99,6 +100,7 @@ pub(super) fn sort_buff_by_hp_ops(
                     amount: Some(assigned),
                     occurrences: 1,
                     child_uid_reservations: 0,
+                    extra_rounds: 0,
                 },
             ))));
         }

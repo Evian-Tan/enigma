@@ -57,6 +57,7 @@ fn seed_threshold(managers: &mut BattleManagers, uid: i64, team: i32) -> i64 {
             amount: Some(1),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
 

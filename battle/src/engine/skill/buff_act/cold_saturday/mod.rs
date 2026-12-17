@@ -374,6 +374,7 @@ fn spend_ops(
             amount: Some(spent),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })))],
     };
     ops.push(RuleOp::Command(BattleCommand::Buff(BuffCommand::Consume(BuffConsume {
@@ -449,6 +450,7 @@ fn exit_ops(
             amount: Some(layers),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))));
     }
     let falling = !managers.can_fire_buff_act(bearer_uid, subscriber.buff_uid, FALLING, 1);

@@ -47,7 +47,10 @@ fn hit_recipient_attr_fix_only_applies_to_hits_it_receives() {
 }
 
 #[test]
-fn incoming_extra_action_modifier_requires_target_observation() {
+fn a_passive_with_its_own_effect_is_not_read_as_the_buff_sharing_its_id() {
+    // 太阳的宠臣's passive 将归来的 109380003 shares its id with 保守主义 109380003. Officially
+    // extra actions against it keep their crit (capture of 2026-12-14, 1554: 八灵震慴 22746 and
+    // 66118 and 除厄's casts match only without the -50% crit rate / -70% crit damage).
     crate::test_support::init_config();
     let effects = SkillEffectCatalog::from_roots(config::configs::get(), [109380003], []);
     let fight = Fight {
@@ -102,13 +105,12 @@ fn incoming_extra_action_modifier_requires_target_observation() {
         )
         .attack_attributes
     };
-    let penalty = vec![(AttrId::CriticalRate, -500), (AttrId::CriticalDmg, -700)];
-    assert_eq!(
+    assert!(
         modifiers_for(
             crate::engine::skill::condition::extra::ExtraSkillKind::ExtraAction,
             true
-        ),
-        penalty
+        )
+        .is_empty()
     );
     assert!(
         modifiers_for(

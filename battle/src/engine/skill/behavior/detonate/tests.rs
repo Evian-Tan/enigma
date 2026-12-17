@@ -75,6 +75,7 @@ fn detonate_resolves_and_removes_the_hags_bane_instance() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap()
         .change

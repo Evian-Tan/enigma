@@ -120,6 +120,7 @@ pub(super) fn grants(
                 amount: None,
                 occurrences: bullet.entry.stacks,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             },
         ))));
     }

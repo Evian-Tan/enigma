@@ -77,6 +77,7 @@ fn grant(managers: &mut BattleManagers, buff_id: i32) -> BattleEvent {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
     let added = changes.change.added.as_ref().expect("buff added");
@@ -149,6 +150,7 @@ fn source_relative_grant_leads_with_target_zero_snapshot_markers() {
                     amount: None,
                     occurrences: 1,
                     child_uid_reservations: 0,
+                    extra_rounds: 0,
                 },
                 act_info: act_info.clone(),
                 relation: None,
@@ -187,6 +189,7 @@ fn critical_damage_snapshot_is_capped_and_lasts_until_removal() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }))
             .unwrap();
         let expected_str = format!("203#{expected}");

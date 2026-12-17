@@ -195,3 +195,46 @@ fn ezio_damage_rate_marker_keeps_its_exact_opcode() {
         100017
     );
 }
+
+#[test]
+fn set_extra_type_leaves_a_played_card_to_its_action_start() {
+    let managers = BattleManagers::default();
+    let pool = TargetPool::default();
+    let mut determinism = RoundDeterminism::default();
+    let mut modifiers = SkillModifiers::default();
+    let mut target = TargetContext {
+        active_card_index: 1,
+        active_skill_mode: crate::engine::skill::action::SkillExecutionMode::Active,
+        direct_skill_body: true,
+        ..Default::default()
+    };
+    let behavior = ParsedBehavior::from_spec(
+        BehaviorSpec::new(60271, "SetExtraType"),
+        vec![1],
+        Vec::new(),
+    );
+
+    let ops = behavior::rule_ops(
+        BehaviorOpContext {
+            source_uid: 10,
+            source_team: 1,
+            target_uid: 10,
+            active_skill_id: 31100534,
+            transfer_count: 1,
+            event: None,
+            managers: &managers,
+            pool: &pool,
+            determinism: &mut determinism,
+            modifiers: &mut modifiers,
+            target: &mut target,
+        },
+        &behavior,
+    )
+    .unwrap();
+
+    // The 4-傩舞 check ran before the card's own +1; reading it again in slot order would count
+    // that +1 (official 1950 round 3: 3 stacks before the card, not an extra action).
+    assert!(ops.is_empty());
+    assert_eq!(target.extra_skill_kind, 0);
+    assert!(!target.played_card_extra);
+}

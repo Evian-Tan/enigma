@@ -3,6 +3,7 @@ use crate::engine::{
     manager::BattleManagers,
     skill::{
         action::{BuffActRoundCap, SkillInvocation, SkillRequest, SkillTarget},
+        condition::extra::ExtraSkillKind,
         rule::output::RuleOp,
         subscriber::BuffActSubscriber,
     },
@@ -41,6 +42,10 @@ pub fn rule_ops(
     }
     .into();
     invocation.target = SkillTarget::Explicit(subscriber.owner_uid);
+    // An extra action, like 除厄's casts: in the official capture of 2026-12-14 (1554) every
+    // 无言的歌 that 维拉's hidden force field casts sets off 梁月's 狂想1 ("when another ally
+    // performs an extra action"), at least 8 times in 10 rounds.
+    invocation.extra_skill_kind = Some(ExtraSkillKind::ExtraAction);
     invocation.round_cap = Some(BuffActRoundCap {
         owner_uid: subscriber.source_uid,
         buff_uid: 0,

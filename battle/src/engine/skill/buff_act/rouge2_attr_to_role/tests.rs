@@ -168,6 +168,7 @@ fn hp_rule_shifts_current_and_max_on_add_and_remove() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 2,
+            extra_rounds: 0,
         }))
         .unwrap();
     assert!(rejected.change.added.is_none());
@@ -182,6 +183,7 @@ fn hp_rule_shifts_current_and_max_on_add_and_remove() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
     let mut clean = BattleManagers::seeded(&fight(vec![rouge2(MODE_DATA)], false));
@@ -194,6 +196,7 @@ fn hp_rule_shifts_current_and_max_on_add_and_remove() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
     assert_eq!(
@@ -287,6 +290,7 @@ fn mode_hp_and_rate_buffs_settle_against_the_same_basis() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
     let remove_mode_bonus = BuffCommand::Remove(BuffRemove {

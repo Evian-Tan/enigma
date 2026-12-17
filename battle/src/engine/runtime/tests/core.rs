@@ -169,6 +169,7 @@ fn wave_replacement_keeps_waiting_reserves_out_of_halo_fanout() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
 
@@ -486,6 +487,7 @@ fn end_fight_statistics_project_owned_runtime_history() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
 
@@ -560,6 +562,7 @@ fn v7_end_fight_statistics_include_attacker_side_buff_history() {
                     amount: None,
                     occurrences: 1,
                     child_uid_reservations: 0,
+                    extra_rounds: 0,
                 }))
                 .unwrap();
         }

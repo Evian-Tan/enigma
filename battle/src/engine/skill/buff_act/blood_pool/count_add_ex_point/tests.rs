@@ -40,6 +40,7 @@ fn setup_reports_only_applied_threshold_rewards() {
                 amount: Some(1),
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             },
         ))
         .unwrap();
@@ -137,6 +138,7 @@ fn event_does_not_emit_a_marker_before_the_threshold_crosses() {
                 amount: Some(1),
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             },
         ))
         .unwrap();
@@ -178,6 +180,7 @@ fn event_does_not_emit_a_marker_before_the_threshold_crosses() {
         guard_break_count: 0,
         additional_moxie: 0,
         extra_skill_kind: 0,
+        played_card_extra: false,
         mode: crate::engine::skill::action::SkillExecutionMode::Active,
         teammate_injury_count: 0,
         teammate_injury_count_not_reset: 0,

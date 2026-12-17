@@ -38,6 +38,7 @@ fn grants_one_layer_per_configured_hp_loss_count() {
         amount: None,
         occurrences: 1,
         child_uid_reservations: 0,
+        extra_rounds: 0,
     };
     let tracker_uid = managers
         .execute_buff(BuffCommand::Grant(tracker))

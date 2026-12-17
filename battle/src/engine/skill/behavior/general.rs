@@ -154,10 +154,35 @@ pub(super) struct SetExtraTypeHandler;
 
 impl BehaviorHandler for SetExtraTypeHandler {
     fn emit_ops(context: BehaviorOpContext<'_>, behavior: &ParsedBehavior) -> Option<Vec<RuleOp>> {
-        context.target.extra_skill_kind =
-            super::super::condition::extra::skill_kind_from_is_extra(behavior.arg(0)?)?.id();
+        let kind = super::super::condition::extra::skill_kind_from_is_extra(behavior.arg(0)?)?;
+        // A played card's 60271#1 was settled when its action started (see
+        // `makes_played_card_extra`); in slot order it would read the card's own later effects.
+        if !(makes_played_card_extra(behavior) && is_played_card(context.target)) {
+            context.target.extra_skill_kind = kind.id();
+        }
         Some(Vec::new())
     }
+}
+
+/// 60271#1 ("this action is an extra action") on an actively played card. Officially it is
+/// decided before the card's effects run, and the card still counts as actively played:
+/// 梁月's 狂想4 驱祟在外 ("4+ 傩舞") read the stacks before its own +1 (1950 round 3: 3 before,
+/// not extra), and psychube 434211 counted those casts as both an active use (434211/434221)
+/// and an extra action (434231/434241) at their SkillEffectStarted (1554, 1939: 5 casts).
+/// Riposte-typed cards (60271#3: 3094, 3140) keep the slot-order reading; no capture has them.
+pub(crate) fn makes_played_card_extra(behavior: &ParsedBehavior) -> bool {
+    behavior.spec.kind == BehaviorKind::SetExtraType && behavior.arg(0) == Some(1)
+}
+
+pub(crate) fn is_played_card(context: &crate::engine::skill::target::TargetContext) -> bool {
+    use crate::engine::skill::action::SkillExecutionMode;
+
+    context.direct_skill_body
+        && context.active_card_index > 0
+        && matches!(
+            context.active_skill_mode,
+            SkillExecutionMode::Active | SkillExecutionMode::DirectBig
+        )
 }
 
 pub(super) struct DamageRateMarkerHandler;

@@ -108,6 +108,7 @@ fn obscurity_expiry_reactions_are_sibling_skill_frames() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -317,6 +318,7 @@ fn obscurity_break_enters_the_witness_round_on_the_next_round() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();

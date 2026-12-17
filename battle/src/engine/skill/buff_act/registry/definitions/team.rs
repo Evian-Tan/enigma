@@ -115,9 +115,13 @@ buff_act_definitions! {
             DefinitionKey::new(896, "CardAreaRedOrBlue"),
             &[EffectType::Cardarearedorblue as i32],
         ));
+    // "Being attacked" is read once per enemy action and cast when that action closes, after its
+    // other reactions (official captures, 20 samples: after 维拉's heals, the attacker's own
+    // after-action passives and 兔毛手袋's follow-ups).
     (899, "ProtectTargetUseSkill") => ProtectTargetUseSkill, effect_time_subscription: false,
-        events: [EventKind::AllyAction, EventKind::BeAttacked, EventKind::RoundEndFinalSettlement],
+        events: [EventKind::AllyAction, EventKind::SkillAction, EventKind::RoundEndFinalSettlement],
         actor: OwnerOrTarget,
+        timings: [EventKind::SkillAction => AfterAction],
         scoped_runtime: |context| buff_act::protect_target_use_skill::scoped_rule_ops(context.managers, context.pool, context.subscriber, context.event?),
         supports: buff_act::protect_target_use_skill::supports, references: references_for_feature,
         // 除厄's grant carries one NONE record before its two ATTR records (official captures

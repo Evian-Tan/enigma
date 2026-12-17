@@ -637,6 +637,12 @@ pub(super) fn emit(
                     skill_id: invocation.plan.skill_id,
                     key: definition.key,
                 })?;
+                crate::engine::skill::buff_act::card_area_red_or_blue::apply_duration_bonus(
+                    managers,
+                    source_team,
+                    &execution.context,
+                    &mut behavior_ops,
+                );
                 use crate::engine::skill::condition::registry::ChildTargetSource;
                 let child_target = match child_target_source {
                     ChildTargetSource::Behavior => None,

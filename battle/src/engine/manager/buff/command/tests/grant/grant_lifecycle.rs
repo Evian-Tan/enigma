@@ -33,6 +33,7 @@ fn passive_attribute_copies_preserve_marker_regrant() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
     let first = manager.execute(&hp, grant(12590011)).unwrap().change;
@@ -108,6 +109,7 @@ fn external_refresh_keeps_the_current_applier() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -156,6 +158,7 @@ fn provoke_regrant_replaces_the_held_copy_and_reserves_one_uid() {
         amount: None,
         occurrences: 1,
         child_uid_reservations: 0,
+        extra_rounds: 0,
     });
     let plan = manager.plan(&hp, command.clone()).unwrap();
     assert_eq!(grant_plan(&plan).post_add_uids.len(), 1);
@@ -222,6 +225,7 @@ fn replacement_removal_clears_the_stale_duration() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -268,6 +272,7 @@ fn counted_channel_starts_from_its_configured_private_count() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap()
@@ -291,6 +296,7 @@ fn counted_channel_starts_from_its_configured_private_count() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap()
@@ -340,6 +346,7 @@ fn configured_round_bonus_extends_matching_buff_at_grant_time() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap()
@@ -396,6 +403,7 @@ fn configured_type_round_bonus_extends_matching_buff_at_grant_time() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap()
@@ -455,6 +463,7 @@ fn configured_type_round_bonus_scales_with_source_buff_count() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap()
@@ -482,6 +491,7 @@ fn work_as_one_grant_acknowledges_its_installed_follow_up() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -565,6 +575,7 @@ fn timed_fixed_hurt_reserves_the_next_normal_uid_after_its_first_add() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -620,6 +631,7 @@ fn fixed_hurt_without_duration_ticks_does_not_reserve_a_normal_uid() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -704,6 +716,7 @@ fn action_expired_add_to_target_carrier_reserves_child_before_reapply() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
     let first = manager
@@ -807,6 +820,7 @@ fn emitter_attack_count_carrier_reserves_two_normal_uids_before_reapply() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -873,6 +887,7 @@ fn unrelated_bare_include_type_seven_does_not_reserve_emitter_uids() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -904,4 +919,59 @@ fn unrelated_bare_include_type_seven_does_not_reserve_emitter_uids() {
     assert_eq!(first, 1002);
     assert!(grant.pre_add_uids.is_empty());
     assert_eq!(grant.uid.unwrap().uid, 1004);
+}
+
+#[test]
+fn a_grant_lands_with_its_extra_rounds_on_new_time_only() {
+    // 强梁既出's left zone (official capture of 2026-12-14, 1554): 慷慨之歌 comes in one BUFFADD
+    // lasting 3, 坚固 keeps no duration, and a new 傩舞 group of 3 leaves the older group's time.
+    crate::test_support::init_config();
+    let fight = Fight {
+        version: Some(7),
+        attacker: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(10),
+                current_hp: Some(100),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let mut hp = HpManager::default();
+    hp.seed(&fight);
+    let mut manager = BuffManager::default();
+    manager.seed(&fight);
+    let grant = |buff_id, extra_rounds| {
+        BuffCommand::Grant(BuffGrant {
+            origin: CommandOrigin {
+                domain: RuleDomain::Behavior,
+                key: DefinitionKey::new(1, "AddBuff"),
+            },
+            source_uid: 10,
+            target_uid: 10,
+            buff_id,
+            amount: None,
+            occurrences: 1,
+            child_uid_reservations: 0,
+            extra_rounds,
+        })
+    };
+    let duration_of = |manager: &BuffManager, buff_id: i32| {
+        manager
+            .active_for(10)
+            .filter(|buff| buff.buff_id == Some(buff_id))
+            .map(|buff| buff.duration.unwrap_or_default())
+            .collect::<Vec<_>>()
+    };
+
+    manager.execute(&hp, grant(30870311, 1)).unwrap();
+    assert_eq!(duration_of(&manager, 30870311), [3]);
+    manager.execute(&hp, grant(302, 1)).unwrap();
+    assert_eq!(duration_of(&manager, 302), [0]);
+    manager.execute(&hp, grant(31100201, 0)).unwrap();
+    manager.execute(&hp, grant(31100201, 1)).unwrap();
+    let mut nuo = duration_of(&manager, 31100201);
+    nuo.sort_unstable();
+    assert_eq!(nuo, [2, 3]);
 }

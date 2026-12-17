@@ -367,6 +367,7 @@ fn final_settlement_casts_for_each_remaining_lock() {
             amount: Some(3),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
     assert_eq!(managers.buff.buff_id_or_type_amount(owner_uid, lock), 3);

@@ -58,6 +58,7 @@ fn repeats_each_poison_per_layer_without_spending_duration_or_changing_credit() 
                 amount: None,
                 occurrences,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }))
             .unwrap()
             .change

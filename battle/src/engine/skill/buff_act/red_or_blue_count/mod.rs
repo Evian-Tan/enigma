@@ -162,7 +162,7 @@ fn zone_color(
         action.mode,
         SkillExecutionMode::Active | SkillExecutionMode::DirectBig
     );
-    if !active || action.card_index <= 0 || action.extra_skill_kind != 0 {
+    if !active || action.card_index <= 0 || (action.extra_skill_kind != 0 && !action.played_card_extra) {
         return None;
     }
     let area = managers

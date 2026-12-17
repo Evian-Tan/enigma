@@ -280,6 +280,7 @@ fn feral_instinct_keeps_injuries_across_rounds_and_restarts_on_a_new_grant() {
         amount: None,
         occurrences: 1,
         child_uid_reservations: 0,
+        extra_rounds: 0,
     })));
     let result = run(
         &mut managers,

@@ -68,6 +68,7 @@ fn skill_action_event(extra_skill_kind: i32, crit_count: i32) -> BattleEvent {
         guard_break_count: 0,
         additional_moxie: 0,
         extra_skill_kind,
+        played_card_extra: false,
         mode: SkillExecutionMode::Active,
         teammate_injury_count: 0,
         teammate_injury_count_not_reset: 0,

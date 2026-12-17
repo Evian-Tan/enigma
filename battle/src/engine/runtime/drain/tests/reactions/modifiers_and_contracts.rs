@@ -363,6 +363,7 @@ fn actual_contract_bound_death_clears_buffs_and_cards_through_the_drain() {
                     amount: Some(1),
                     occurrences: 1,
                     child_uid_reservations: 0,
+                    extra_rounds: 0,
                 }))
                 .unwrap();
         };

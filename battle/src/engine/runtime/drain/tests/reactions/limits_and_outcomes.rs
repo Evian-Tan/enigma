@@ -301,6 +301,7 @@ fn restrained_ultimate_consumes_bedrock_before_damage_once_per_round() {
                 amount: Some(10),
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             },
         )))],
     )

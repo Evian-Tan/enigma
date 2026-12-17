@@ -85,6 +85,7 @@ pub(super) fn hero_grant_command(
         amount: None,
         occurrences: context.transfer_count.max(0) as u32,
         child_uid_reservations: 0,
+        extra_rounds: 0,
     }))
 }
 
@@ -238,6 +239,7 @@ pub(super) fn source_relative_attribute_snapshot_grant_ops(
                 amount: behavior.arg(1),
                 occurrences: context.transfer_count.max(0) as u32,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             },
             act_info,
             relation: None,
@@ -285,6 +287,7 @@ pub(super) fn consume_card_grant_ops(
                 amount: Some(amount),
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             },
         ))));
     }

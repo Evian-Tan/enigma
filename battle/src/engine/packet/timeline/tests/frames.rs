@@ -314,6 +314,7 @@ fn timed_stack_trim_stays_before_the_new_stack() {
             amount: Some(2),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
 

@@ -167,6 +167,7 @@ fn poison_tick_emits_its_registered_marker_before_the_damage() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             },
         ))
         .unwrap()
@@ -638,6 +639,7 @@ fn caster_scaled_dot_keeps_its_grant_snapshot_and_commits_hp_loss() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             },
         ))
         .unwrap()
@@ -657,6 +659,7 @@ fn caster_scaled_dot_keeps_its_grant_snapshot_and_commits_hp_loss() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             },
         ))
         .unwrap();
@@ -739,6 +742,7 @@ fn holder_scaled_dot_reads_current_hp_when_the_action_triggers() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             },
         ))
         .unwrap()

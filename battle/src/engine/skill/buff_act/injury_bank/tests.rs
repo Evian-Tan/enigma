@@ -73,6 +73,7 @@ fn injury_bank_grant_publishes_the_initialized_holder_snapshot() {
                     amount: None,
                     occurrences: 1,
                     child_uid_reservations: 0,
+                    extra_rounds: 0,
                 },
             )))],
         )
@@ -293,6 +294,7 @@ fn solace_snapshots_empathy_as_flat_attack_on_grant() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap()
         .change

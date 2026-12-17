@@ -281,7 +281,7 @@ fn linked_damage_main_rate_follows_the_explicit_action_target() {
 }
 
 #[test]
-fn extra_action_penalties_follow_their_target_and_source_owners() {
+fn extra_action_penalty_follows_the_source_owner_only() {
     crate::test_support::init_config();
     let resolve = |with_target_passive: bool, with_source_penalty: bool| {
         let fight = Fight {
@@ -425,8 +425,9 @@ fn extra_action_penalties_follow_their_target_and_source_owners() {
     let target_penalized = resolve(true, false);
     let source_penalized = resolve(false, true);
 
-    assert!(target_penalized.0 < baseline.0);
-    assert!(target_penalized.1 < baseline.1);
+    // 太阳的宠臣's passive 109380003 is not 保守主义 109380003 (official capture of 2026-12-14):
+    // only 保守主义 on the attacker cuts its extra actions.
+    assert_eq!(target_penalized, baseline);
     assert!(source_penalized.0 < baseline.0);
     assert_eq!(source_penalized.1, baseline.1);
 }

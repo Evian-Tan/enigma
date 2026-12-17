@@ -96,6 +96,7 @@ fn ai_actions_see_provoke_added_after_the_target_pool_was_built() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             },
         ))
         .unwrap();

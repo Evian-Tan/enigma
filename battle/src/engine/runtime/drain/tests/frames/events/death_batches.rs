@@ -181,6 +181,7 @@ fn subscriber_death_batch_cleans_each_defeated_halo_emitter() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }))
             .unwrap();
     }

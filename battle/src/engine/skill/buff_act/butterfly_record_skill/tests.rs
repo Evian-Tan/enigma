@@ -56,6 +56,7 @@ fn check_selection(caster_uid: i64, skill_id: i32) {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
     let buff_uid = grant.change.added.as_ref().unwrap().buff.uid.unwrap();

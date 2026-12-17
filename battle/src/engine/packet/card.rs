@@ -105,6 +105,18 @@ impl CardPacket {
                 ..Default::default()
             },
             CardChange::CardsPush { cards, team_type } => Self::cards_push(cards, team_type),
+            CardChange::QueuedAreas { cards } => ActEffect {
+                target_id: Some(0),
+                effect_type: Some(EffectType::Tocardarearedorblue as i32),
+                effect_num: Some(0),
+                config_effect: Some(0),
+                buff_act_id: Some(0),
+                reserve_id: Some(0),
+                team_type: Some(0),
+                effect_num1: Some(0),
+                card_info_list: wire_cards(cards),
+                ..Default::default()
+            },
             CardChange::AddHand { target_uid, card } => Self::add_hand_card(target_uid, card),
             CardChange::PrecastPrinted { card } => ActEffect {
                 target_id: card.uid,

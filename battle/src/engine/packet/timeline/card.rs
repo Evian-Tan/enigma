@@ -152,6 +152,12 @@ pub(super) fn project_card(
             sovereign::initial_boost(boost)
         }
         CardChangeKind::Moved => Vec::new(),
+        CardChangeKind::QueuedAreasReported => changes
+            .operation
+            .clone()
+            .map(CardPacket::from_change)
+            .into_iter()
+            .collect(),
         CardChangeKind::SovereignUnlocked => {
             let change = changes
                 .operation

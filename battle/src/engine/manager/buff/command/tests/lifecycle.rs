@@ -12,6 +12,7 @@ fn grant(target_uid: i64, buff_id: i32) -> BuffCommand {
         amount: None,
         occurrences: 1,
         child_uid_reservations: 0,
+        extra_rounds: 0,
     })
 }
 
@@ -559,6 +560,7 @@ fn stack_transition_is_part_of_the_grant_plan() {
                 amount: Some(4),
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();

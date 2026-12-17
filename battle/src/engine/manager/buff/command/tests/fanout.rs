@@ -50,6 +50,7 @@ fn burn_cap_uses_each_team_aura_once() {
                 amount: Some(50),
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -84,6 +85,7 @@ fn accumulate_updates_a_layer_without_echoing_the_previous_value() {
             amount: Some(6),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -142,6 +144,7 @@ fn halo_fanout_targets_and_child_uids_are_planned() {
                 amount: Some(2),
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -206,6 +209,7 @@ fn halo_children_keep_the_grant_source_separate_from_the_carrier() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -234,6 +238,7 @@ fn halo_children_keep_the_grant_source_separate_from_the_carrier() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -445,6 +450,7 @@ fn defeated_halo_emitter_removes_opposing_team_children() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -495,6 +501,7 @@ fn song_halo_from_one_emitter() -> (BuffManager, HpManager) {
                     amount: None,
                     occurrences: 1,
                     child_uid_reservations: 0,
+                    extra_rounds: 0,
                 }),
             )
             .unwrap();
@@ -652,6 +659,7 @@ fn base_halo_regrant_refreshes_the_same_team_instances() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -739,6 +747,7 @@ fn base_halo_grant_and_regrant_include_defeated_active_roster_children() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -807,6 +816,7 @@ fn opposing_team_halo_fanout_uses_the_configured_scope() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -856,6 +866,7 @@ fn layered_master_halo_refreshes_existing_allied_copies() {
             amount: Some(amount),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -963,6 +974,7 @@ fn layered_halo_copies_follow_their_master_duration_without_their_own_updates() 
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -1037,6 +1049,7 @@ fn layered_halo_copies_outlive_a_master_removed_before_expiry() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -1097,6 +1110,7 @@ fn unlinked_layered_halo_copy_follows_the_stack_that_refreshes_it() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -1182,6 +1196,7 @@ fn inactive_ally_keeps_its_layered_halo_copy_trim_in_its_own_entry() {
             amount,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
     let first = manager.execute(&hp, grant(None)).unwrap();
@@ -1252,6 +1267,7 @@ fn identical_indefinite_halo_grant_keeps_master_and_children() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -1304,6 +1320,7 @@ fn halo_layer_refresh_reserves_parent_and_child_uids() {
             amount: Some(99),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -1355,6 +1372,7 @@ fn halo_refresh_follows_the_entity_owners_roster_order() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -1403,6 +1421,7 @@ fn identical_hidden_permanent_marker_grant_keeps_its_uid() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 

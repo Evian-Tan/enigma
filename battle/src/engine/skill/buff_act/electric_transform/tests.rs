@@ -95,6 +95,7 @@ fn recorded_team_damage_bonus_keeps_its_separate_multiplier_lane() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }))
         .unwrap();
 

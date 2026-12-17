@@ -55,6 +55,7 @@ fn rapport_debuff_projects_add_remove_and_recast_in_capture_order() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })))
     };
     let remove = || {
@@ -252,6 +253,7 @@ fn assist_boss_attack_passive_resolves_from_the_derived_skill_cast_event() {
         guard_break_count: 0,
         additional_moxie: 0,
         extra_skill_kind: 0,
+        played_card_extra: false,
         mode: crate::engine::skill::action::SkillExecutionMode::Active,
         teammate_injury_count: 0,
         teammate_injury_count_not_reset: 0,

@@ -62,6 +62,7 @@ fn committed_spend_preserves_outputs_and_cannot_overdraw() {
             amount: Some(1),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }),
     };
 

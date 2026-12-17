@@ -171,6 +171,7 @@ fn bloodtithe_spend_keeps_atomic_changes_in_their_semantic_frames() {
                 amount: Some(1),
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         })),
         trigger: SkillOpTrigger::Setup {

@@ -647,6 +647,10 @@ pub enum CardCommand {
         origin: CommandOrigin,
         card: CardInfo,
     },
+    /// 强梁既出 announcing the queued cards with their zones (ToCardAreaRedOrBlue 304).
+    ReportQueuedAreas {
+        origin: CommandOrigin,
+    },
 }
 
 impl CardCommand {
@@ -657,6 +661,7 @@ impl CardCommand {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CardChangeKind {
+    QueuedAreasReported,
     SovereignCharged,
     SovereignUnlocked,
     HedoneUnlocked,

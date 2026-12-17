@@ -70,6 +70,7 @@ fn partially_capped_aggregate_stack_update_consumes_one_attempt_uid() {
                 amount: Some(2),
                 occurrences: 3,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -84,6 +85,7 @@ fn partially_capped_aggregate_stack_update_consumes_one_attempt_uid() {
                 amount: None,
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -109,6 +111,7 @@ fn layered_refresh_plans_update_and_capped_noop() {
             amount: Some(amount),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -156,6 +159,7 @@ fn capped_self_grant_records_acquisition_without_adding_layers() {
             amount: Some(amount),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -255,6 +259,7 @@ fn timed_stacks_share_the_configured_cap_across_durations() {
         amount: None,
         occurrences: 1,
         child_uid_reservations: 0,
+        extra_rounds: 0,
     };
 
     let capped_manager = manager(&[(1001, -2, 2, 1)]);
@@ -322,6 +327,7 @@ fn version_seven_capped_layer_refresh_consumes_its_attempt_uid() {
             amount: Some(amount),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -373,6 +379,7 @@ fn version_seven_reserves_only_the_first_capped_attempt_per_carrier_in_a_transac
             amount: Some(1),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -428,6 +435,7 @@ fn configured_max_layer_modifier_raises_its_target_buff_cap_for_allies() {
             amount: Some(amount),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -465,6 +473,7 @@ fn direct_layer_refresh_uses_only_the_manager_owned_update_uid() {
             amount: Some(1),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -497,6 +506,7 @@ fn first_mutation_promotes_restored_layered_state_to_a_managed_uid() {
                 amount: Some(2),
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -531,6 +541,7 @@ fn repeated_restored_grants_preserve_configured_layer_progress() {
                 amount: Some(2),
                 occurrences: 1,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -578,6 +589,7 @@ fn zero_count_special_layer_refresh_uses_the_manager_owned_update_uid() {
                 amount: None,
                 occurrences: 2,
                 child_uid_reservations: 0,
+                extra_rounds: 0,
             }),
         )
         .unwrap();
@@ -604,6 +616,7 @@ fn repeated_direct_layer_grant_does_not_use_stacked_instance_reservations() {
         amount: None,
         occurrences: 6,
         child_uid_reservations: 0,
+        extra_rounds: 0,
     });
 
     let planned = manager.plan(&HpManager::default(), command).unwrap();
@@ -672,6 +685,7 @@ fn rejected_stacked_grant_advances_capped_siblings_in_the_same_transaction() {
             amount: None,
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 
@@ -730,6 +744,7 @@ fn timed_independent_stacks_trim_older_layers_at_the_shared_cap() {
             amount: Some(amount),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         })
     };
 

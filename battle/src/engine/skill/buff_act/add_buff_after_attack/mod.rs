@@ -35,6 +35,7 @@ pub fn rule_ops(subscriber: &BuffActSubscriber, event: &BattleEvent) -> Option<V
             amount: Some(*amount),
             occurrences: 1,
             child_uid_reservations: 0,
+            extra_rounds: 0,
         }),
     ))])
 }
