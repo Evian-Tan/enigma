@@ -511,6 +511,11 @@ condition_definitions! {
     [47209] "HurtNotRestraint" => parse::hurt_not_restrained, after_shared_hit(predicate(&[EventKind::TargetAttacked]));
     [53201] "HurtNumType" => parse::damage_target_count_kind, predicate(&[]);
     [53203] "HurtNumType" => parse::damage_target_count_kind, predicate(&[]);
+    // When attacked, by the attack's target kind (1 single, 2 multi): passive 2225 "受到的群体伤害
+    // 降低25%，受到的单体伤害提升25%" (142 stages). Official 1618 (4-4): AoE hits on 奥利图欧 are
+    // ours − 250 in the regular term (3150 vs 3918), single hits + 250 (24724 vs 20736); 露西's
+    // 动能守恒, a nested 60053 cast on a death, gets the AoE − 250 too (20390 vs 25245).
+    [53204] "HurtNumType" => parse::incoming_damage_target_count_kind, incoming_attack_modifier(event_trigger(EventKind::SkillAction, None));
     [53208] "HurtNumType" => parse::damage_target_count_kind, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage));
     [53209] "HurtNumType" => parse::received_damage_target_count_kind, received_target_count(predicate(&[EventKind::TargetAttacked]));
     [53210] "HurtNumType" => parse::damage_target_count_kind, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit));

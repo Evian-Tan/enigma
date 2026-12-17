@@ -113,6 +113,40 @@ fn damage_target_count_kind_rejects_non_attacks() {
 }
 
 #[test]
+fn incoming_target_count_kind_reads_the_received_attack_even_from_a_nested_cast() {
+    // 2225 "受到的群体伤害降低25%，受到的单体伤害提升25%": 露西's 动能守恒 is a nested cast whose
+    // context keeps the triggering death's flags (not an attack), yet it is an AoE hit.
+    init_config();
+    let mass = exact_condition(53204, "HurtNumType", &["2"]);
+    let single = exact_condition(53204, "HurtNumType", &["1"]);
+    let pool = target_pool();
+    let matches = |condition: &ParsedCondition, kind| {
+        conditions_match(
+            std::slice::from_ref(condition),
+            -1,
+            &[-1],
+            None,
+            &pool,
+            TargetContext {
+                active_skill_is_attack: false,
+                damage_target_count_kind: kind,
+                ..Default::default()
+            },
+        )
+    };
+
+    assert!(matches(&mass, 2));
+    assert!(!matches(&mass, 1));
+    assert!(matches(&single, 1));
+    assert!(!matches(&single, 2));
+    assert_eq!(
+        crate::engine::skill::condition::registry::find_key(53204, "HurtNumType")
+            .and_then(|definition| definition.attack_modifier_side),
+        Some(crate::engine::skill::condition::registry::AttackModifierSide::IncomingTarget)
+    );
+}
+
+#[test]
 fn all_in_buff_type_requires_every_condition_target() {
     init_config();
     let fight = Fight {

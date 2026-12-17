@@ -601,6 +601,9 @@ pub(super) fn condition_kind_matches(
         ParsedConditionKind::DamageTargetCountKind(kind) => {
             context.active_skill_is_attack && context.damage_target_count_kind == *kind
         }
+        ParsedConditionKind::IncomingDamageTargetCountKind(kind) => {
+            context.damage_target_count_kind == *kind
+        }
         ParsedConditionKind::ReceivedDamageTargetCountKind(kind) => {
             context.damage_target_count_kind == *kind
                 && context.hit_target_uid != 0

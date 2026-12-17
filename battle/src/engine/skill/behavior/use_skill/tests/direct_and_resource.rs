@@ -842,6 +842,8 @@ fn direct_use_skill_two_preserves_the_configured_reinforced_subtype() {
                 && invocation.target
                     == crate::engine::skill::action::SkillTarget::Explicit(-1)
                 && invocation.extra_skill_kind == Some(ExtraSkillKind::Reinforced)
+                && invocation.mode
+                    == crate::engine::skill::action::SkillExecutionMode::NestedExtra
     ));
 }
 

@@ -268,10 +268,10 @@ pub enum ParsedConditionKind {
         indicator_id: i32,
         threshold: i32,
     },
+    /// Another ally gaining power `power_id`: one count per `per_point` gained.
     PowerIncrChange {
         power_id: i32,
-        compare_code: i32,
-        threshold: i32,
+        per_point: i32,
     },
     PowerOverflow {
         power_id: i32,
@@ -412,6 +412,9 @@ pub enum ParsedConditionKind {
     ActiveSkillEffectTag(Vec<i32>),
     DamageTargetCountKind(i32),
     ReceivedDamageTargetCountKind(i32),
+    /// The target kind (1 single, 2 multi) of the attack being received, as an incoming-attack
+    /// modifier reads it: also for nested casts, whose context keeps the triggering action's flags.
+    IncomingDamageTargetCountKind(i32),
     SourceDamageType(crate::engine::skill::target::EntityDamageType),
     AttackerDamageType(crate::engine::skill::target::EntityDamageType),
     IncomingRealityAttack,
@@ -729,6 +732,16 @@ pub(super) fn received_damage_target_count_kind(
     raw_args: &[String],
 ) -> Option<ParsedConditionKind> {
     Some(ParsedConditionKind::ReceivedDamageTargetCountKind(
+        first_i32(raw_args)?,
+    ))
+}
+
+pub(super) fn incoming_damage_target_count_kind(
+    _: i32,
+    _: &str,
+    raw_args: &[String],
+) -> Option<ParsedConditionKind> {
+    Some(ParsedConditionKind::IncomingDamageTargetCountKind(
         first_i32(raw_args)?,
     ))
 }

@@ -124,7 +124,7 @@ fn lost_power_direct_cast_targets_the_eureka_consumer() {
 fn another_eureka_condition_ignores_stale_lost_power_context() {
     assert_eq!(
         child_target(
-            condition(589, "PowerIncrChange", &["1", "1", "1"]),
+            condition(589, "PowerIncrChange", &["1", "1", "2"]),
             DefinitionKey::new(589, "PowerIncrChange"),
             TargetContext {
                 runtime_target_uid: 20,

@@ -356,3 +356,33 @@ fn conduit_cost_keeps_owner_team_and_side_scopes_distinct() {
         3
     );
 }
+
+#[test]
+fn another_allys_power_gain_counts_each_point_but_the_owners_own_does_not() {
+    // 露西's "其他友方每获得1点灵光" (589#1#1#2): 北方哨歌 (11) gaining 灵光 fires it per point.
+    let managers = BattleManagers::default();
+    let pool = attacker_pool();
+    let parsed = power_increase(589, "PowerIncrChange", &["1".into(), "1".into(), "2".into()])
+        .expect("the one shape in the data parses");
+    let condition = condition(parsed);
+    let gain = |target_uid, applied_delta| ResourceEvent::Eureka {
+        target_uid,
+        eureka_id: 1,
+        applied_delta,
+        overflow: 0,
+    };
+    let count = |event| {
+        event_conditions_count(
+            std::slice::from_ref(&condition),
+            context(event, 10, &[10], &managers, &pool),
+        )
+    };
+
+    assert_eq!(count(gain(11, 1)), 1);
+    assert_eq!(count(gain(11, 2)), 2);
+    assert_eq!(count(gain(10, 1)), 0);
+    assert_eq!(count(gain(11, -1)), 0);
+    assert!(
+        power_increase(589, "PowerIncrChange", &["1".into(), "1".into(), "1".into()]).is_none()
+    );
+}

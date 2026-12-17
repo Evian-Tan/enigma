@@ -511,6 +511,9 @@ impl BehaviorHandler for Handler {
                 invocation.target =
                     crate::engine::skill::action::SkillTarget::Explicit(context.target_uid);
                 invocation.extra_skill_kind = skill_kind_from_is_extra(*extra_kind);
+                // A spell of its own (露西's 动能守恒 "视为2阶咒语"): official 1618 (4-4) ends its
+                // step with 北方哨歌's 融合主义 for its crits, apart from the card's.
+                invocation.mode = crate::engine::skill::action::SkillExecutionMode::NestedExtra;
                 Some(vec![RuleOp::Skill(invocation)])
             }
             BehaviorKind::DirectUseSkillPrev => {

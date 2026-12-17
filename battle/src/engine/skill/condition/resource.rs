@@ -201,12 +201,16 @@ pub fn progress_band(_: i32, _: &str, args: &[String]) -> Option<ParsedCondition
     })
 }
 
+/// `[power, per point, 2]`, the one shape in the data (露西's 30860151/30864156: "其他友方每获得1点
+/// 激情或灵光"). Official 1618 (4-4): each +1 灵光 北方哨歌 gains fires it once, before the hit;
+/// the old reading (gain ≥ 2) never fired.
 pub fn power_increase(_: i32, _: &str, args: &[String]) -> Option<ParsedConditionKind> {
-    let [power_id, compare_code, threshold] = parse_fixed(args)?;
-    Some(ParsedConditionKind::PowerIncrChange {
+    let [power_id, per_point, 2] = parse_fixed(args)? else {
+        return None;
+    };
+    (power_id > 0 && per_point > 0).then_some(ParsedConditionKind::PowerIncrChange {
         power_id,
-        compare_code,
-        threshold,
+        per_point,
     })
 }
 
@@ -405,8 +409,7 @@ fn event_condition_count(
         }
         ParsedConditionKind::PowerIncrChange {
             power_id,
-            compare_code,
-            threshold,
+            per_point,
         } => {
             let ResourceEvent::Eureka {
                 target_uid,
@@ -417,17 +420,15 @@ fn event_condition_count(
             else {
                 return 0;
             };
-            i32::from(
-                eureka_id == *power_id
-                    && super::evaluate::compare_resource(applied_delta, *compare_code, *threshold)
-                    && event_in_scope(
-                        target_uid,
-                        source_uid,
-                        condition_targets,
-                        condition_target_code,
-                        pool,
-                    ),
-            )
+            let other_ally = target_uid != source_uid
+                && pool
+                    .team_type(source_uid)
+                    .is_some_and(|team| pool.team_type(target_uid) == Some(team));
+            if eureka_id == *power_id && applied_delta > 0 && other_ally {
+                applied_delta / (*per_point).max(1)
+            } else {
+                0
+            }
         }
         ParsedConditionKind::PowerOverflow {
             power_id,
