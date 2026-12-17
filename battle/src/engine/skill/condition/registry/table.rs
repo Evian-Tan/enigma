@@ -65,8 +65,12 @@ condition_definitions! {
     [304] "None" => none::round_end_after_settlement, reaction_targets_owner(event_trigger(EventKind::RoundEndAfterSettlement, None));
     [402 as AFTER_ATTACK_KEY] "None" => none::skill_after_attack, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit));
     [552402] "Random" => parse::random, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit));
+    // 10-22's 110160143 (颂祷: a normal spell repeats at 50%, "502208#2&19#110160101&552208#500"),
+    // official 1040 000221: two of the minions' attacks under 颂祷 repeated.
+    [552208] "Random" => parse::random, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage));
     [620402] "CurrSkillLevel" => active_skill::rank, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit));
     [931] "None" => none::impromptu_resolved, event_trigger(EventKind::ImpromptuResolved, None);
+    [19] "HasBuffId" => buff::buff_present, filters_behavior_targets(predicate(&[]));
     [19002] "HasBuffId" => buff::buff_present, companion_setup(filters_behavior_targets(predicate(&[])), &[(SetupStage::EnterFight, 0)]);
     [19003] "HasBuffId" => buff::buff_present, filters_behavior_targets(predicate(&[EventKind::BuffAdded, EventKind::BuffChanged]));
     [19004] "HasBuffId" => buff::buff_present, filters_behavior_targets(predicate(&[EventKind::BuffAdded, EventKind::BuffChanged]));
@@ -182,9 +186,10 @@ condition_definitions! {
     [42209] "HasTypeBuffMoreThan" => buff::visible_stacked_status_types_at_least, after_shared_hit(predicate(&[EventKind::TargetAttacked]));
     [43203] "HasTypeBuffLessThan" => buff::visible_stacked_status_below, predicate(&[]);
     [42208] "HasTypeBuffMoreThan" => buff::buff_status_at_least, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage));
-    // Round end: 10-22's 110160145 casts 守护圣所 once per 2/4/6 negative statuses on the
-    // 乐园回响 holder (capture 1040: 1, 1, 2, 1 casts). Counted like 42208, per buff.
-    [42304] "HasTypeBuffMoreThan" => buff::buff_status_at_least, reaction_targets_owner(event_trigger(EventKind::RoundEndAfterSettlement, None));
+    // Round end: 10-22's 110160145 casts 守护圣所 once per 2/4/6 "kinds or layers" of
+    // 状态异常 on the 乐园回响 holder. Captures 1024 + 1040 (16 rounds) count buff types whose
+    // own status is 6, stacked ones (深寒) by layer; 护盾 (status 7, include 6) is not counted.
+    [42304] "HasTypeBuffMoreThan" => buff::visible_stacked_status_types_at_least, reaction_targets_owner(event_trigger(EventKind::RoundEndAfterSettlement, None));
     [512210] "HasTypeBuffIdsLessThan" => buff::buff_status_at_most, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit));
     [51213999] "HasTypeIdBuffMoreThan" => buff::buff_type_at_least, predicate(&[EventKind::BuffAdded, EventKind::BuffChanged]);
     [51104] "HasTypeIdBuffMoreThan" => buff::buff_type_at_least, setup_in_side_frame(setup_route(SetupStage::RoundStart, 4, &[EventKind::BuffChanged]));

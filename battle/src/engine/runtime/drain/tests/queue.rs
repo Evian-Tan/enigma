@@ -1,6 +1,7 @@
 use super::*;
 
 mod action_reactions;
+mod attacked_targets;
 mod buff_reentry;
 mod completion;
 mod defeating_hit;

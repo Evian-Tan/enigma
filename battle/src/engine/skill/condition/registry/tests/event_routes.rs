@@ -1191,7 +1191,8 @@ fn trigger_families_reject_unconfigured_ids_and_wrong_types() {
 fn unregistered_family_parsers_do_not_bypass_exact_lookup() {
     for (opcode, type_name, args) in [
         (45, "HeroRoundInterval", vec!["1".into()]),
-        (19, "HasBuffId", vec!["101".into()]),
+        // Bare 19 is registered since 10-22's 110160143 needs it; 19005 still is not.
+        (19005, "HasBuffId", vec!["101".into()]),
         (51, "HasTypeIdBuffMoreThan", vec!["101".into(), "1".into()]),
         (6208, "UseSkillStar", vec!["2".into()]),
         (616208, "TeammateAliveNumNoSp", vec!["2".into()]),

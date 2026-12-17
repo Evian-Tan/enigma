@@ -1,5 +1,8 @@
 use super::*;
 use crate::engine::fight::versions::FightVersion;
+
+/// Behavior target 204: the targets of the skill being cast.
+const ATTACKED_TARGETS_CODE: i32 = 204;
 use crate::engine::{
     event::payload::BattleEvent,
     skill::target::request::{ALL_ENEMIES_TARGET_CODE, MAIN_ALLIES_TARGET_CODE},
@@ -429,15 +432,29 @@ pub(super) fn emit(
             slot,
             condition_uses_active_skill_targets || condition_uses_hit_targets,
         );
+        // 204 on an attack's after-damage slot names every target the attack reached: official
+        // 1024/1040, 10-22's 统筹仪式 gives each of its 2 targets 2 random statuses (20022 on 204
+        // after condition 208) and 1 more each under 颂祷 (after 19208); 愚信 110160144, a passive
+        // answering a minion's 2-target attack, gives each of them one (1040 000221).
+        let reaches_attacked_targets = slot.target.code == ATTACKED_TARGETS_CODE
+            && match (trigger, selected_event) {
+                (SkillOpTrigger::Active, _) => invocation.phase == Some(SkillPhase::AfterDamage),
+                (_, Some(BattleEvent::SkillAction(action))) => {
+                    action.phase == SkillPhase::AfterDamage
+                }
+                _ => false,
+            };
         let uses_committed_hits = active_phase.is_some()
             && has_row_damage
-            && condition_uses_hit_targets
-            && (uses_action_targets
-                || (definition.binds_primary_hits
-                    && slot.target.code == ALL_ENEMIES_TARGET_CODE
-                    && slot.target.raw.is_empty()
-                    && managers.fight_version() == FightVersion::V7));
-        let event_targets = if condition_uses_hit_targets && slot.target.code != SOURCE_TARGET_CODE
+            && (reaches_attacked_targets
+                || condition_uses_hit_targets
+                    && (uses_action_targets
+                        || (definition.binds_primary_hits
+                            && slot.target.code == ALL_ENEMIES_TARGET_CODE
+                            && slot.target.raw.is_empty()
+                            && managers.fight_version() == FightVersion::V7)));
+        let event_targets = if (condition_uses_hit_targets || reaches_attacked_targets)
+            && slot.target.code != SOURCE_TARGET_CODE
         {
             selected_event.and_then(active_skill_hit_targets)
         } else if condition_uses_active_skill_targets && uses_action_targets {
@@ -445,7 +462,7 @@ pub(super) fn emit(
         } else {
             None
         };
-        let targets_are_hits = condition_uses_hit_targets
+        let targets_are_hits = (condition_uses_hit_targets || reaches_attacked_targets)
             && definition.target_emission_mode != behavior::registry::TargetEmissionMode::Owner
             && (event_targets.is_some() || uses_committed_hits);
         let mut targets =
