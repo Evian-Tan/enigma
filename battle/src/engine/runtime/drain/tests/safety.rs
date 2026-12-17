@@ -17,7 +17,8 @@ fn queued(op: RuleOp) -> QueuedOp {
 
 #[test]
 fn failed_once_per_action_condition_remains_eligible_until_it_fires() {
-    let condition_key = DefinitionKey::new(1304, "LifeLess");
+    // 1209 is the once-per-action HP threshold (1304 checks at round end since official 0523).
+    let condition_key = DefinitionKey::new(1209, "LifeLess");
     let mut invocation: SkillInvocation = SkillRequest {
         source_uid: 10,
         skill_id: 2340,

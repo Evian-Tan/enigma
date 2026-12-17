@@ -189,17 +189,8 @@ fn active_fight_reconnects_from_its_committed_checkpoint() {
                         checkpoint_before
                     );
 
-                    let mut candidate = state.active_snapshot().unwrap();
-                    candidate
-                        .use_cloth_skill(UseClothSkillRequest {
-                            skill_id: Some(30010701),
-                            from_id: Some(0),
-                            r#type: Some(0),
-                            ..Default::default()
-                        })
-                        .unwrap();
-                    state.commit_active(&pool, 9, candidate).await.unwrap();
-
+                    // 3.7主角技-1 (30010701) swaps a 交感能量 card now, and this fight deals
+                    // none, so the committed rounds below carry the checkpoint.
                     let mut candidate = state.active_snapshot().unwrap();
                     candidate.begin_round(BeginRoundRequest::default()).unwrap();
                     state.commit_active(&pool, 9, candidate).await.unwrap();

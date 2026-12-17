@@ -105,10 +105,11 @@ fn life_threshold_reactions_observe_only_their_own_hp_loss() {
     };
     let mut subscribers = subscriber::EventSubscribers {
         skills: vec![
+            // 1304 checks at round end now (official 0523), so both slots use the HP-loss 1209.
             subscriber(-2, 1209, 6),
-            subscriber(-2, 1304, 11),
+            subscriber(-2, 1209, 11),
             subscriber(-1, 1209, 6),
-            subscriber(-1, 1304, 11),
+            subscriber(-1, 1209, 11),
         ],
         buff_acts: Vec::new(),
     };

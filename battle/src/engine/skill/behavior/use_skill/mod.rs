@@ -295,11 +295,14 @@ impl BehaviorHandler for Handler {
                     .into();
                 invocation.target =
                     crate::engine::skill::action::SkillTarget::Explicit(context.target_uid);
+                // 51213999 checks at the ally hit itself, after that hit's slots (official 0523):
+                // the cast is still the holder's 追加释放, as when the stack's grant drove it.
                 if matches!(context.event,
                     Some(BattleEvent::BuffAdded(change) | BattleEvent::BuffChanged(change))
                         if change.target_uid == context.source_uid
                             && change.buff_id == *buff_id
                             && change.after_amount > change.before_amount)
+                    || matches!(context.event, Some(BattleEvent::SkillAction(_)))
                 {
                     invocation.extra_skill_kind = Some(ExtraSkillKind::FollowUp);
                 }

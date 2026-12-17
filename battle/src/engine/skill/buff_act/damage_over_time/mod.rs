@@ -197,6 +197,11 @@ pub fn action_hurt_rule_ops(
 
 /// 202 round-end Dot: one tick per layer for a holder-max-HP Dot (深寒: official 1040/1134 tick
 /// the per-layer amount once for every layer), one summed tick otherwise.
+///
+/// The holder-max-HP ticks go into shields (`shielded_tick`): official 1119 (10-13) R1 each
+/// hero's 深寒 tick (214/185/338) left effectNum 0 under 炼金容器's shield, and in R2 维拉's 214
+/// left 93 once only 121 shield was left; 1040 (10-22) shows the same. Other 202 Dots keep the
+/// plain loss until a capture shows them.
 pub fn round_end_dot_rule_ops(
     managers: &BattleManagers,
     pool: &TargetPool,
@@ -205,6 +210,9 @@ pub fn round_end_dot_rule_ops(
 ) -> Vec<RuleOp> {
     if matches!(subscriber.args.as_slice(), [1, attr, _] if *attr == AttrId::Hp.id()) {
         layered_damage_rule_ops(managers, pool, determinism, subscriber)
+            .into_iter()
+            .map(shielded_tick)
+            .collect()
     } else {
         damage_rule_ops(managers, pool, determinism, subscriber)
     }

@@ -888,7 +888,12 @@ fn frost_ticks_its_first_grant_max_hp_once_per_layer() {
     )
     .into_iter()
     .filter_map(|op| match op {
-        RuleOp::Command(BattleCommand::Hp(HpCommand::Lose(loss))) => Some(loss.amount),
+        // Shield-absorbable genesis damage (official 1119 / 1040: the tick goes into shields).
+        RuleOp::Command(BattleCommand::Hp(HpCommand::Damage(damage)))
+            if damage.effect_kind == crate::engine::manager::hp::DamageEffectKind::Genesis =>
+        {
+            Some(damage.amount)
+        }
         _ => None,
     })
     .collect::<Vec<_>>();
