@@ -3,7 +3,7 @@ use crate::engine::{
         buff::{BuffCommand, BuffConsume, BuffSelector, DepletedBuff},
         card::{
             CardAddTemporary, CardAddUniversal, CardCommand, CardEnchantHand, CardEnergyChange,
-            CardMarkTemporary, CardQueueUse, EnchantedType, HandCardRankUp,
+            CardMarkTemporary, CardQueueUse, EnchantedType, HandCardRankDown, HandCardRankUp,
         },
         eureka::{EUREKA_RESOURCE_ID, EurekaChange, EurekaCommand},
     },
@@ -432,6 +432,38 @@ fn card_level_change_ops(
     context: BehaviorOpContext<'_>,
     behavior: &ParsedBehavior,
 ) -> Option<Vec<RuleOp>> {
+    // "命中时使其咒语阶次-N" (`1#0#-N`, 22 rows; `1#1#-1` reads "随机1张"): every one of the hit
+    // target's own spells drops N ranks, down to rank 1. 2-14's 40140241 dropped 北方哨歌's rank-2
+    // 30770122 to 30770121, the only card in hand above rank 1 (capture 2240, round 2).
+    if let [1, 0, delta] = behavior.args.as_slice()
+        && *delta < 0
+    {
+        let origin = super::command_origin(behavior)?;
+        let card = &context.managers.card;
+        return Some(
+            card.hand()
+                .iter()
+                .enumerate()
+                .filter(|(_, hand_card)| {
+                    hand_card.uid == Some(context.target_uid)
+                        && !hand_card.temp_card.unwrap_or_default()
+                        && hand_card.skill_id.is_some_and(|skill_id| {
+                            card.lower_rank_skill(context.target_uid, skill_id).is_some()
+                        })
+                })
+                .map(|(hand_index, _)| {
+                    RuleOp::Command(BattleCommand::Card(CardCommand::RankDownHand(
+                        HandCardRankDown {
+                            origin,
+                            owner_uid: context.target_uid,
+                            hand_index,
+                            levels: -*delta,
+                        },
+                    )))
+                })
+                .collect(),
+        );
+    }
     let (mode, count) = match behavior.args.as_slice() {
         [1, count, 1] if *count > 0 => (1, *count),
         [3, 1, 1] => (3, 1),
@@ -645,6 +677,12 @@ pub(super) fn supports_remove_buff_to_enchant(behavior: &ParsedBehavior) -> bool
 
 pub(super) fn supports_mark_hand_temporary(behavior: &ParsedBehavior) -> bool {
     behavior.args.as_slice() == [3, 0]
+}
+
+/// 50009 shares 50011's `mode#count#delta` shape; only `1#0#-N` (the hit target's spells drop N
+/// ranks) is witnessed (2-14 capture 2240). `1#1#-1`, `3#1#1` and the rest stay unsupported.
+pub(super) fn supports_hit_rank_down(behavior: &ParsedBehavior) -> bool {
+    matches!(behavior.args.as_slice(), [1, 0, delta] if *delta < 0)
 }
 
 pub(super) fn supports_card_level_change(behavior: &ParsedBehavior) -> bool {

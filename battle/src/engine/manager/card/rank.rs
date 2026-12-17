@@ -305,6 +305,60 @@ impl CardManager {
         })
     }
 
+    /// The owner's skill one rank below `skill_id`, when there is one.
+    pub(crate) fn lower_rank_skill(&self, owner_uid: i64, skill_id: i32) -> Option<i32> {
+        let current_rank = self.skill_rank(skill_id);
+        if current_rank <= 1 {
+            return None;
+        }
+        self.rank_up.iter().find_map(|((uid, lower), higher)| {
+            (*uid == owner_uid && *higher == skill_id && self.skill_rank(*lower) == current_rank - 1)
+                .then_some(*lower)
+        })
+    }
+
+    pub(super) fn rank_down_hand(
+        &mut self,
+        owner_uid: i64,
+        hand_index: usize,
+        levels: i32,
+    ) -> Result<CardRankChange, CardCommandError> {
+        let card = self
+            .deck
+            .hand()
+            .get(hand_index)
+            .filter(|card| card.uid == Some(owner_uid) && !card.temp_card.unwrap_or_default())
+            .ok_or(CardCommandError::InvalidCommand)?;
+        let original = card.skill_id.ok_or(CardCommandError::InvalidCommand)?;
+        let mut skill_id = original;
+        for _ in 0..levels.max(0) {
+            let Some(lower) = self.lower_rank_skill(owner_uid, skill_id) else {
+                break;
+            };
+            skill_id = lower;
+        }
+        if skill_id == original {
+            return Err(CardCommandError::InvalidCommand);
+        }
+        let rank_delta = self.skill_rank(skill_id) - self.skill_rank(original);
+        let card = self
+            .deck
+            .hand_mut()
+            .get_mut(hand_index)
+            .ok_or(CardCommandError::InvalidCommand)?;
+        card.skill_id = Some(skill_id);
+        Ok(CardRankChange {
+            owner_uid,
+            card_index: i32::try_from(hand_index)
+                .ok()
+                .and_then(|index| index.checked_add(1))
+                .ok_or(CardCommandError::InvalidCommand)?,
+            card: card.clone(),
+            rewritten: false,
+            rank_delta,
+        })
+    }
+
     pub(super) fn rank_up_hand(
         &mut self,
         owner_uid: i64,

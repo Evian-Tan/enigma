@@ -471,6 +471,21 @@ pub(super) fn clear_hand_limit(
     CardChanges::new(Some(origin), CardChangeKind::HandLimitCleared)
 }
 
+pub(super) fn rank_down_hand(
+    manager: &mut CardManager,
+    change: HandCardRankDown,
+) -> Result<CardChanges, CardCommandError> {
+    let rank_results = vec![CardRankResult::Changed(Box::new(manager.rank_down_hand(
+        change.owner_uid,
+        change.hand_index,
+        change.levels,
+    )?))];
+    Ok(CardChanges {
+        rank_results,
+        ..CardChanges::new(Some(change.origin), CardChangeKind::HandRankChanged)
+    })
+}
+
 pub(super) fn rank_up_hand(
     manager: &mut CardManager,
     change: HandCardRankUp,

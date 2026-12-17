@@ -554,6 +554,9 @@ condition_definitions! {
     [1105] "LifeLess" => parse::hp_less, setup_route(SetupStage::AfterRoundStart, 0, &[]);
     [1203] "LifeLess" => parse::hp_less, predicate(&[]);
     [1204] "LifeLess" => parse::hp_less, incoming_attack_modifier(predicate(&[]));
+    // 2-14 2539 祈祷降临 `1301#400` ("当回合结束时，若生命低于40%"): official 2240 casts its ritual in
+    // the owner's round end after its actions, the lane 45304 uses (round 2, /12).
+    [1301] "LifeLess" => parse::hp_less, reaction_targets_owner(event_trigger(EventKind::RoundEndAfterSettlement, None));
     [1304] "LifeLess" => parse::hp_less, shares_limit_with_equal_threshold(event_target_observes(hp_thresholds(once_per_action(predicate(&[EventKind::HpLost])))));
     [1209] "LifeLess" => parse::hp_less, shares_limit_with_equal_threshold(event_target_observes(hp_thresholds(once_per_action(predicate(&[EventKind::HpLost])))));
     [2104] "LifeMore" => parse::hp_more, setup_route(SetupStage::RoundStartLate, 0, &[]);

@@ -431,6 +431,15 @@ pub struct HandCardRankUp {
     pub hand_index: usize,
 }
 
+/// One of the owner's hand cards drops `levels` ranks, stopping at rank 1 (50009 `1#0#-N`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HandCardRankDown {
+    pub origin: CommandOrigin,
+    pub owner_uid: i64,
+    pub hand_index: usize,
+    pub levels: i32,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CardDeckRankUpRange {
     pub origin: CommandOrigin,
@@ -636,6 +645,7 @@ pub enum CardCommand {
         changes: Vec<QueuedCardRankChange>,
     },
     RankUpHand(HandCardRankUp),
+    RankDownHand(HandCardRankDown),
     RankUpDeckRange(CardDeckRankUpRange),
     CompleteActionPhase {
         origin: CommandOrigin,

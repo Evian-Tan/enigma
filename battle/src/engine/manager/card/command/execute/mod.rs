@@ -149,6 +149,7 @@ pub(in crate::engine::manager::card) fn execute(
         }
         CardCommand::ReportQueuedAreas { origin } => queue::report_queued_areas(manager, origin),
         CardCommand::RankUpHand(change) => hand::rank_up_hand(manager, change)?,
+        CardCommand::RankDownHand(change) => hand::rank_down_hand(manager, change)?,
         CardCommand::RankUpDeckRange(change) => draw::rank_up_deck_range(manager, change)?,
         CardCommand::CompleteActionPhase {
             origin,

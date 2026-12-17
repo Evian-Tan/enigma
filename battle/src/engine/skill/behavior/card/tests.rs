@@ -775,3 +775,108 @@ fn deck_top_rank_correct_accepts_only_observed_argument_shape() {
         assert!(!crate::engine::skill::behavior::is_supported(&behavior));
     }
 }
+
+#[test]
+fn a_hit_drops_every_rankable_spell_of_the_target_one_rank() {
+    // 2-14 40140241 `50009#1#0#-1` ("命中时使其咒语阶次-1"): official capture 2240 round 2 turned
+    // 北方哨歌's rank-2 30770122 into 30770121; rank-1 cards and other owners' cards stay.
+    use crate::engine::runtime::determinism::RoundDeterminism;
+    use sonettobuf::{CardInfo, Fight, FightEntityInfo, FightTeam};
+
+    crate::test_support::init_config();
+    let fight = Fight {
+        attacker: Some(FightTeam {
+            entitys: vec![
+                FightEntityInfo {
+                    uid: Some(10),
+                    team_type: Some(1),
+                    current_hp: Some(100),
+                    skill_group1: vec![30770111, 30770112, 30770113],
+                    skill_group2: vec![30770121, 30770122, 30770123],
+                    ..Default::default()
+                },
+                FightEntityInfo {
+                    uid: Some(20),
+                    team_type: Some(1),
+                    current_hp: Some(100),
+                    skill_group1: vec![30470111, 30470112, 30470113],
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let card = |uid, skill_id| CardInfo {
+        uid: Some(uid),
+        skill_id: Some(skill_id),
+        ..Default::default()
+    };
+    let mut managers = crate::engine::manager::BattleManagers::seeded(&fight);
+    managers
+        .execute_card(CardCommand::Setup(crate::engine::manager::card::CardSetup {
+            hand: vec![
+                card(10, 30770122),
+                card(10, 30770111),
+                card(20, 30470112),
+                card(10, 30770113),
+            ],
+            draw_pile: Vec::new(),
+            deck_num: 4,
+        }))
+        .unwrap();
+    let pool = crate::engine::skill::target::TargetPool::from_fight(&fight);
+    let behavior = ParsedBehavior::new(50009, "CardLevelChange", vec![1, 0, -1]);
+    assert!(super::supports_hit_rank_down(&behavior));
+    assert!(!super::supports_hit_rank_down(&ParsedBehavior::new(
+        50009,
+        "CardLevelChange",
+        vec![1, 1, -1]
+    )));
+    let mut determinism = RoundDeterminism::default();
+    let mut modifiers = crate::engine::skill::action::SkillModifiers::default();
+    let mut target = crate::engine::skill::target::TargetContext::default();
+    let ops = Handler::emit_ops(
+        BehaviorOpContext {
+            source_uid: -1,
+            source_team: 2,
+            target_uid: 10,
+            active_skill_id: 0,
+            transfer_count: 1,
+            event: None,
+            managers: &managers,
+            pool: &pool,
+            determinism: &mut determinism,
+            modifiers: &mut modifiers,
+            target: &mut target,
+        },
+        &behavior,
+    )
+    .unwrap();
+    let indices = ops
+        .iter()
+        .map(|op| match op {
+            RuleOp::Command(BattleCommand::Card(CardCommand::RankDownHand(change))) => {
+                assert_eq!((change.owner_uid, change.levels), (10, 1));
+                change.hand_index
+            }
+            other => panic!("unexpected op {other:?}"),
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(indices, [0, 3]);
+    for op in ops {
+        let RuleOp::Command(BattleCommand::Card(command)) = op else {
+            unreachable!()
+        };
+        managers.execute_card(command).unwrap();
+    }
+    assert_eq!(
+        managers
+            .card
+            .hand()
+            .iter()
+            .filter_map(|card| card.skill_id)
+            .collect::<Vec<_>>(),
+        [30770121, 30770111, 30470112, 30770112]
+    );
+}

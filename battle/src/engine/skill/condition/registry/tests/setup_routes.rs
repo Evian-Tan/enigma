@@ -1223,3 +1223,13 @@ fn round_end_interval_counts_a_bare_period_from_round_one() {
         Some(ConditionRole::Trigger { event: EventKind::RoundEndAfterSettlement, .. })
     ));
 }
+
+#[test]
+fn round_end_life_below_threshold_fires_in_the_owners_round_end() {
+    // 2-14 2539 祈祷降临 `1301#400` casts 40140241 at the end of round 2 (capture 2240).
+    assert!(parse(1301, "LifeLess", &["400".into()]).is_some());
+    assert!(matches!(
+        find_key(1301, "LifeLess").map(|definition| definition.role),
+        Some(ConditionRole::Trigger { event: EventKind::RoundEndAfterSettlement, .. })
+    ));
+}
