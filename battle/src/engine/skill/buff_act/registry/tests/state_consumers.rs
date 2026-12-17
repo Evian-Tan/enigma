@@ -210,3 +210,13 @@ fn confusion_is_a_state_marker_announced_on_add() {
     assert!(has_destination(848, "Confusion", &[0]));
     assert!(definition.wire.is_some());
 }
+
+#[test]
+fn merge_moxie_upgrade_is_a_state_marker_announced_on_add() {
+    // 2-14 buff 70032 `606#1` ("咒语融合时，激情额外+1").
+    let definition = find(606, "ExPointCardUpgrade").unwrap();
+    assert_eq!(definition.kind, BuffActKind::ExPointCardUpgrade);
+    assert!(definition.supports.unwrap()(&[1]));
+    assert!(!definition.supports.unwrap()(&[0]));
+    assert!(definition.wire.is_some());
+}

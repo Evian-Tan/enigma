@@ -192,6 +192,10 @@ condition_definitions! {
     [51102] "HasTypeIdBuffMoreThan" => buff::buff_type_at_least, setup_route(SetupStage::RoundStartCondition, 102, &[]);
     [51103] "HasTypeIdBuffMoreThan" => buff::buff_type_at_least, setup_route(SetupStage::RoundStart, 1, &[]);
     [511201] "HasTypeBuffIdsMoreThan" => buff::buff_status_at_least, predicate(&[EventKind::BuffChanged]);
+    // Rule 1015 灾祸献祭 (70010 → 65010 `42102#3#2,4,6`, a passive on every unit): official H1-8
+    // capture 2234 R1 cleanses each enemy holding at least 3 debuffs of types 2/4/6 at its side's
+    // round start (5, 3 and 4 removed); one debuff (R2/R3) does not.
+    [42102] "HasTypeBuffMoreThan" => buff::visible_stacked_status_types_at_least, setup_route(SetupStage::RoundStartCondition, 102, &[]);
     [42201] "HasTypeBuffMoreThan" => buff::visible_status_threshold, attack_only(event_trigger(EventKind::SkillEffectStarted, Some(SkillPhase::Immediate)));
     [42203] "HasTypeBuffMoreThan" => buff::visible_stacked_status_types_at_least, reaction_targets_causing_frame(skip_energy_cards(event_trigger(EventKind::SkillEffectsPrepared, Some(SkillPhase::Immediate))));
     [42209] "HasTypeBuffMoreThan" => buff::visible_stacked_status_types_at_least, after_shared_hit(predicate(&[EventKind::TargetAttacked]));

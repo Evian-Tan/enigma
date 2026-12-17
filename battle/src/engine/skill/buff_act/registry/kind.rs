@@ -223,6 +223,7 @@ pub enum BuffActKind {
     ModifyMaxBurnLayers,
     MasterHalo,
     Confusion,
+    ExPointCardUpgrade,
     CureBeAttacked,
     MockTaunt,
     PerElectricAddBuff,

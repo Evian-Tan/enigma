@@ -324,11 +324,19 @@ pub(super) fn run_player_card_ops(
         if skills.len() > skill_count {
             let queued = skills.last_mut().expect("a played card records its skill");
             queued.before_rewards.append(&mut pending_rewards);
-            queued
-                .composed_owners
-                .extend(composed_owners.into_iter().map(|owner_uid| (owner_uid, 1)));
+            queued.composed_owners.extend(composed_owners.into_iter().map(|owner_uid| {
+                (
+                    owner_uid,
+                    super::super::card_rewards::composition_moxie(managers, owner_uid),
+                )
+            }));
         } else {
-            pending_rewards.extend(composed_owners.into_iter().map(|owner_uid| (owner_uid, 1)));
+            pending_rewards.extend(composed_owners.into_iter().map(|owner_uid| {
+                (
+                    owner_uid,
+                    super::super::card_rewards::composition_moxie(managers, owner_uid),
+                )
+            }));
         }
     }
     if skills.is_empty() {

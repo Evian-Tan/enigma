@@ -331,7 +331,12 @@ fn run_card_refill(
         let reward_owners = composed_owners
             .into_iter()
             .filter(|owner_uid| managers.ex_point.gains_composition_ex_point(*owner_uid))
-            .map(|owner_uid| (owner_uid, 1))
+            .map(|owner_uid| {
+                (
+                    owner_uid,
+                    super::card_rewards::composition_moxie(managers, owner_uid),
+                )
+            })
             .collect::<Vec<_>>();
         append_round_phase(
             &mut result,
@@ -413,15 +418,26 @@ fn settle_adjacent_cards(
         .collect::<Vec<_>>();
     append_round_phase(
         result,
-        run_card_composition_rewards(
-            managers,
-            pool,
-            catalog,
-            determinism,
-            context,
-            origin,
-            initial_composed.into_iter().map(|owner_uid| (owner_uid, 1)),
-        )?,
+        {
+            let initial_rewards = initial_composed
+                .into_iter()
+                .map(|owner_uid| {
+                    (
+                        owner_uid,
+                        super::card_rewards::composition_moxie(managers, owner_uid),
+                    )
+                })
+                .collect::<Vec<_>>();
+            run_card_composition_rewards(
+                managers,
+                pool,
+                catalog,
+                determinism,
+                context,
+                origin,
+                initial_rewards,
+            )?
+        },
     );
     append_round_phase(result, composition);
     Ok(())
@@ -489,7 +505,12 @@ pub fn run_ai_queue_refresh(
         .iter()
         .copied()
         .filter(|owner_uid| managers.ex_point.gains_composition_ex_point(*owner_uid))
-        .map(|owner_uid| (owner_uid, 1))
+        .map(|owner_uid| {
+            (
+                owner_uid,
+                super::card_rewards::composition_moxie(managers, owner_uid),
+            )
+        })
         .collect::<Vec<_>>();
     for rewards in composed_owners.chunk_by(|left, right| left.0 == right.0) {
         let ops = rewards.iter().copied().flat_map(|reward| {

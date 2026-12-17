@@ -1,5 +1,19 @@
 use crate::engine::{manager::ex_point::ExPointChange, skill::rule::CommandOrigin};
 
+/// Moxie one composition grants its owner: 1, plus any 606 ExPointCardUpgrade it holds.
+pub(super) fn composition_moxie(
+    managers: &crate::engine::manager::BattleManagers,
+    owner_uid: i64,
+) -> i32 {
+    1 + managers
+        .buff
+        .buff_act_scalar(
+            owner_uid,
+            crate::engine::skill::buff_act::registry::BuffActKind::ExPointCardUpgrade,
+        )
+        .max(0)
+}
+
 pub(super) fn changes(
     origin: CommandOrigin,
     rewards: impl IntoIterator<Item = (i64, i32)>,

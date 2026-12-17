@@ -256,6 +256,15 @@ fn remove_cards(
         .copied()
         .filter(|owner_uid| managers.ex_point.gains_composition_ex_point(*owner_uid))
         .collect::<Vec<_>>();
+    let composition_rewards = composed_owners
+        .into_iter()
+        .map(|owner_uid| {
+            (
+                owner_uid,
+                super::card_rewards::composition_moxie(managers, owner_uid),
+            )
+        })
+        .collect::<Vec<_>>();
     let mut rewards = run_card_composition_rewards(
         managers,
         pool,
@@ -263,7 +272,7 @@ fn remove_cards(
         determinism,
         context,
         origin,
-        composed_owners.into_iter().map(|owner_uid| (owner_uid, 1)),
+        composition_rewards,
     )?;
     promoted.outcomes.append(&mut rewards.outcomes);
     promoted.events.append(&mut rewards.events);

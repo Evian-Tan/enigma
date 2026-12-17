@@ -77,6 +77,10 @@ buff_act_definitions! {
     (840, "BeContractedBuff") => BeContractedBuff, effect_time_subscription: false,
         supports: |args| args.is_empty(), state_consumer: true,
         wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(840, "BeContractedBuff"), &[EffectType::Becontrancted as i32]));
+    // 2-14 rule 1008 秘术余波 → buff 70032 `606#1` ("咒语融合时，激情额外+1"): official 2240 R2 gives
+    // 兔毛手袋 and 北方哨歌 one more moxie per composition; the add shows an EXPOINTCARDUPGRADE marker.
+    (606, "ExPointCardUpgrade") => ExPointCardUpgrade,
+        effect_time_subscription: false, supports: |args| matches!(args, [amount] if *amount > 0), state_consumer: true, wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(606, "ExPointCardUpgrade"), &[EffectType::Expointcardupgrade as i32]));
     (607, "ExPointCardMove") => ExPointCardMove,
         effect_time_subscription: false, supports: |_| true, state_consumer: true, wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(607, "ExPointCardMove"), &[EffectType::Expointcardmove as i32]));
     (603, "ExPointCantAdd") => ExPointCantAdd,
