@@ -1487,3 +1487,156 @@ fn queued_move_does_not_grant_moxie_to_a_special_resource() {
     assert_eq!(managers.ex_point.get(20), 0);
     assert_eq!(managers.card.hand()[1].skill_id, Some(201));
 }
+
+fn confusion_fixture(confused: bool) -> (Fight, SkillEffectCatalog) {
+    let fight = Fight {
+        attacker: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(10),
+                team_type: Some(1),
+                current_hp: Some(100),
+                buffs: if confused {
+                    vec![BuffInfo {
+                        uid: Some(20),
+                        buff_id: Some(22300111),
+                        from_uid: Some(-1),
+                        duration: Some(1),
+                        ..Default::default()
+                    }]
+                } else {
+                    Vec::new()
+                },
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        defender: Some(FightTeam {
+            entitys: [-1, -2, -3]
+                .into_iter()
+                .map(|uid| FightEntityInfo {
+                    uid: Some(uid),
+                    team_type: Some(2),
+                    current_hp: Some(if uid == -2 { 0 } else { 100 }),
+                    ..Default::default()
+                })
+                .collect(),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let mut catalog = SkillEffectCatalog::default();
+    catalog.insert(ParsedSkillEffect {
+        skill_id: 100,
+        slots: Vec::new(),
+    });
+    (fight, catalog)
+}
+
+fn play_confusion_card(
+    confused: bool,
+    target_uid: i64,
+    determinism: &mut RoundDeterminism,
+) -> Option<i64> {
+    let (fight, catalog) = confusion_fixture(confused);
+    let pool = TargetPool::from_fight(&fight);
+    let mut managers = BattleManagers::seeded(&fight);
+    assert_eq!(
+        managers
+            .buff
+            .has_buff_act_kind(10, crate::engine::skill::buff_act::registry::BuffActKind::Confusion),
+        confused
+    );
+    managers
+        .execute_card(CardCommand::Setup(CardSetup {
+            hand: vec![CardInfo {
+                uid: Some(10),
+                skill_id: Some(100),
+                ..Default::default()
+            }],
+            draw_pile: Vec::new(),
+            deck_num: 1,
+        }))
+        .unwrap();
+    let result = run_player_action_queue(
+        BattleAccess::new(
+            &mut managers,
+            &pool,
+            &catalog,
+            determinism,
+            TargetContext::default(),
+        ),
+        [CardPlay {
+            origin: CARD_PLAY_ORIGIN,
+            hand_index: 0,
+            target_uid: Some(target_uid),
+            chosen_skill_id: None,
+            choice: None,
+            recorded_skill: None,
+        }],
+        1,
+        0,
+    )
+    .unwrap();
+    result.outcomes.iter().find_map(|outcome| {
+        let RuleOutcome::SkillLifecycle(
+            crate::engine::skill::action::SkillLifecycle::ActionCompleted(action),
+        ) = outcome
+        else {
+            return None;
+        };
+        (action.skill_id == 100).then_some(action.target_uid)
+    })
+}
+
+#[test]
+fn a_confused_spell_lands_on_the_recorded_living_enemy() {
+    // 13-7 capture 2200 R3: 北方哨歌, confused, selected 敌1 three times and hit 敌1, 敌2, 敌3.
+    init_config();
+    let mut determinism = RoundDeterminism::default();
+    determinism.replace_confused_target_choices([
+        crate::engine::runtime::determinism::ConfusedTargetChoice {
+            card_index: 1,
+            source_uid: 10,
+            target_uid: -3,
+        },
+    ]);
+    assert_eq!(play_confusion_card(true, -1, &mut determinism), Some(-3));
+}
+
+#[test]
+fn a_confused_spell_without_a_record_draws_a_living_enemy() {
+    init_config();
+    for _ in 0..4 {
+        let target = play_confusion_card(true, -1, &mut RoundDeterminism::default());
+        assert!(matches!(target, Some(-1 | -3)), "{target:?}");
+    }
+    // A recorded pick naming a dead enemy is not followed.
+    let mut determinism = RoundDeterminism::default();
+    determinism.replace_confused_target_choices([
+        crate::engine::runtime::determinism::ConfusedTargetChoice {
+            card_index: 1,
+            source_uid: 10,
+            target_uid: -2,
+        },
+    ]);
+    let target = play_confusion_card(true, -1, &mut determinism);
+    assert!(matches!(target, Some(-1 | -3)), "{target:?}");
+}
+
+#[test]
+fn an_unconfused_or_ally_aimed_card_keeps_its_target() {
+    init_config();
+    let recorded = || {
+        let mut determinism = RoundDeterminism::default();
+        determinism.replace_confused_target_choices([
+            crate::engine::runtime::determinism::ConfusedTargetChoice {
+                card_index: 1,
+                source_uid: 10,
+                target_uid: -3,
+            },
+        ]);
+        determinism
+    };
+    assert_eq!(play_confusion_card(false, -1, &mut recorded()), Some(-1));
+    assert_eq!(play_confusion_card(true, 10, &mut recorded()), Some(10));
+}

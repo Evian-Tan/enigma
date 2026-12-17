@@ -200,3 +200,13 @@ fn healing_taken_modifier_is_an_exact_static_consumer() {
     }
     assert!(find(601, "InjuryAbsorb").is_none());
 }
+
+#[test]
+fn confusion_is_a_state_marker_announced_on_add() {
+    // All five 848 buffs (混乱 22300111 and its copies) are `848#0`.
+    let definition = find(848, "Confusion").unwrap();
+    assert_eq!(definition.kind, BuffActKind::Confusion);
+    assert!(definition.supports.unwrap()(&[0]));
+    assert!(has_destination(848, "Confusion", &[0]));
+    assert!(definition.wire.is_some());
+}

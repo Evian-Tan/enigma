@@ -392,6 +392,13 @@ impl BattleRuntime {
         self.determinism.replace_refill_conversion_choices(choices);
     }
 
+    pub fn seed_confused_target_choices(
+        &mut self,
+        choices: impl IntoIterator<Item = determinism::ConfusedTargetChoice>,
+    ) {
+        self.determinism.replace_confused_target_choices(choices);
+    }
+
     pub fn observed_refill_sources(
         &self,
         before: &[CardInfo],

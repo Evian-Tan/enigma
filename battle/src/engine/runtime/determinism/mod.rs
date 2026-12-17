@@ -89,6 +89,15 @@ pub struct HandRankChoice {
     pub hand_index: usize,
 }
 
+/// The enemy a confused unit's played card officially landed on (act 848), keyed by the
+/// card's play index and caster. Replays seed these from the captured card steps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConfusedTargetChoice {
+    pub card_index: i32,
+    pub source_uid: i64,
+    pub target_uid: i64,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RefillConversionChoice {
     pub hand_index: usize,
@@ -141,6 +150,7 @@ pub struct RoundDeterminism {
     hand_card_choices: VecDeque<HandCardChoice>,
     hand_enchant_choices: Vec<HandEnchantChoice>,
     refill_conversion_choices: VecDeque<RefillConversionChoice>,
+    confused_target_choices: VecDeque<ConfusedTargetChoice>,
     card_energy_allocations: VecDeque<Vec<CardInfo>>,
     permille_rolls: VecDeque<i32>,
     crit_seed: u64,
@@ -755,6 +765,35 @@ impl RoundDeterminism {
         choices: impl IntoIterator<Item = RefillConversionChoice>,
     ) {
         self.refill_conversion_choices = choices.into_iter().collect();
+    }
+
+    pub fn replace_confused_target_choices(
+        &mut self,
+        choices: impl IntoIterator<Item = ConfusedTargetChoice>,
+    ) {
+        self.confused_target_choices = choices.into_iter().collect();
+    }
+
+    /// The candidate a confused unit's card lands on: the recorded pick for this play when
+    /// one names a candidate, otherwise a uniform draw (the selected enemy included).
+    pub(crate) fn confused_target_index(
+        &mut self,
+        card_index: i32,
+        source_uid: i64,
+        candidates: &[i64],
+    ) -> Option<usize> {
+        if let Some(position) = self
+            .confused_target_choices
+            .iter()
+            .position(|choice| choice.card_index == card_index && choice.source_uid == source_uid)
+            && let Some(recorded) = self.confused_target_choices.remove(position)
+            && let Some(index) = candidates
+                .iter()
+                .position(|uid| *uid == recorded.target_uid)
+        {
+            return Some(index);
+        }
+        self.lua_random_index(candidates.len())
     }
 
     pub(crate) fn refill_conversion_index(

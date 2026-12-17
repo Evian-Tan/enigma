@@ -523,6 +523,37 @@ pub(super) fn run_player_card_ops(
         {
             skill.target = crate::engine::skill::action::SkillTarget::Explicit(replacement_uid);
         }
+        // 【混乱】 (act 848, "咒语有概率会选择错误的目标"): a confused unit's spell aimed at an
+        // enemy lands on a living enemy drawn at random, the selected one included. Official
+        // 13-7 (captures 1651, 2200): of 8 such spells 2 kept 敌1, 3 went to 敌2 and 3 to 敌3,
+        // none to an ally. The ultimate (a ritual, not a spell) kept its target; cards aimed at
+        // allies are left alone until a sample shows them.
+        if source_alive
+            && is_card_action
+            && !is_ultimate
+            && let crate::engine::skill::action::SkillTarget::Explicit(target_uid) = skill.target
+            && managers.buff.has_buff_act_kind(
+                source_uid,
+                crate::engine::skill::buff_act::registry::BuffActKind::Confusion,
+            )
+            && pool
+                .team_type(source_uid)
+                .zip(pool.team_type(target_uid))
+                .is_some_and(|(source_team, target_team)| source_team != target_team)
+        {
+            let candidates = pool
+                .runtime_view(managers)
+                .field_enemies(source_uid)
+                .iter()
+                .map(|entity| entity.uid)
+                .filter(|uid| managers.hp.current(*uid) > 0)
+                .collect::<Vec<_>>();
+            if let Some(index) =
+                determinism.confused_target_index(skill.card_index, source_uid, &candidates)
+            {
+                skill.target = crate::engine::skill::action::SkillTarget::Explicit(candidates[index]);
+            }
+        }
         let logic_target = match skill.target {
             crate::engine::skill::action::SkillTarget::LogicRule(code) => code,
             _ => catalog.logic_target(skill.plan.skill_id),

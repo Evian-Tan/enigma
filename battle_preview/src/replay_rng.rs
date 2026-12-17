@@ -130,6 +130,7 @@ pub fn seed_round_determinism(
     // The deal after actions draws teamACards2; the round-start refill then draws teamACards1.
     runtime.seed_card_draws(captured_round_draws(round));
     runtime.seed_refill_conversion_choices(refill_conversion::choices(runtime, round));
+    runtime.seed_confused_target_choices(confused_target_choices(round));
     runtime.seed_crystal_cards(
         round
             .before_cards1
@@ -433,6 +434,22 @@ fn moxie_reduction_resistance_choices(
         visit(catalog, step, &mut choices);
     }
     choices
+}
+
+/// Every played card's official main target, from the top-level card steps. The engine reads
+/// one only when the caster is confused (act 848) and redraws that card's target.
+fn confused_target_choices(round: &FightRound) -> Vec<battle::tooling::replay::ConfusedTargetChoice> {
+    round
+        .fight_step
+        .iter()
+        .filter_map(|step| {
+            Some(battle::tooling::replay::ConfusedTargetChoice {
+                card_index: step.card_index.filter(|index| *index > 0)?,
+                source_uid: step.from_id.filter(|uid| *uid != 0)?,
+                target_uid: step.to_id.filter(|uid| *uid != 0)?,
+            })
+        })
+        .collect()
 }
 
 fn skill_target_choices(
