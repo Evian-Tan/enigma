@@ -1233,3 +1233,17 @@ fn round_end_life_below_threshold_fires_in_the_owners_round_end() {
         Some(ConditionRole::Trigger { event: EventKind::RoundEndAfterSettlement, .. })
     ));
 }
+
+#[test]
+fn stubborn_lost_life_steps_modify_incoming_hits() {
+    assert_eq!(
+        parse(12204, "LostLifePer", &["100".into()]),
+        Some(ParsedConditionKind::PerLostHp {
+            interval_permille: 100
+        })
+    );
+    assert_eq!(
+        find_key(12204, "LostLifePer").and_then(|definition| definition.attack_modifier_side),
+        Some(AttackModifierSide::IncomingTarget)
+    );
+}

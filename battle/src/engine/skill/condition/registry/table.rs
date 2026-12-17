@@ -570,6 +570,10 @@ condition_definitions! {
     [72203] "LifePerGapTimes" => hp::per_gap_times, predicate(&[EventKind::HpLost]);
     [72204] "LifePerGapTimes" => hp::per_gap_times, incoming_attack_modifier(predicate(&[EventKind::HpLost]));
     [12203] "LostLifePer" => hp::per_lost_hp, predicate(&[EventKind::HpLost]);
+    // 2202 顽固 `12204#100` → `10004#205#-50` ("每损失10%的生命，受到伤害降低5%"): official H1-11 capture
+    // 0041 takes 5% off per full 10% the holder had lost before the hit (88% → 1 step, 79% → 2,
+    // 68% → 3, 58% → 4).
+    [12204] "LostLifePer" => hp::per_lost_hp, incoming_attack_modifier(predicate(&[EventKind::HpLost]));
     [623203] "HpLostRatio" => hp::per_lost_hp, predicate(&[EventKind::HpLost]);
     [623204] "HpLostRatio" => hp::per_lost_hp, incoming_attack_modifier(predicate(&[EventKind::HpLost]));
     [30208] "AttackCrit" => parse::attack_crit, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage));
