@@ -83,15 +83,7 @@ fn attribute_main_hit(effect_id: i32) -> bool {
         .is_some_and(|catalog| catalog.skill_is_rateless_attack(effect_id))
 }
 
-/// 10-4's 基金会支援 110030132 ("10006#1#101#50", no damage rate): officially a normal hit
-/// (effect 2, damageFromType 1, configEffect -1) of 2 × floor(target max HP × 5%) — 2668 on
-/// the 26699 boss in all 11 casts of captures 0056/1114/1128/1134, with or without buffs on
-/// it. Where the doubling comes from is not known; it is kept as observed.
-fn attribute_main_hit_amount(managers: &crate::engine::manager::BattleManagers, target_uid: i64, rate: i32) -> i32 {
-    let max_hp = i64::from(managers.hp.max(target_uid).max(0));
-    let share = i32::try_from(max_hp * i64::from(rate) / 1000).unwrap_or(i32::MAX);
-    share.saturating_mul(2)
-}
+
 
 pub fn supports_bloodlust(behavior: &ParsedBehavior) -> bool {
     matches!(behavior.args.as_slice(), [rate] if *rate > 0)
@@ -689,15 +681,29 @@ impl BehaviorHandler for Handler {
         if matches!(
             (behavior.spec.key.opcode, behavior.spec.kind),
             (10006, BehaviorKind::Damage)
-        ) && let [1, _, rate] = behavior.args.as_slice()
-            && attribute_main_hit(behavior.effect_id)
+        ) && attribute_main_hit(behavior.effect_id)
         {
+            // 10-4's 基金会支援 110030132 ("10006#1#101#50", no damage rate of its own) is the
+            // skill's hit: officially effect 2, damageFromType 1, configEffect -1, while its
+            // amount is the genesis one — 5% of the boss's 26699 max HP is 1334, doubled by the
+            // boss's hidden 被动增益 11410041 (519#1000): 2668 in all 11 casts (0056/1114/1128/1134).
+            let amount = origin::floored_amount(
+                context.source_uid,
+                context.target_uid,
+                origin::OriginRuntime {
+                    managers: context.managers,
+                    pool: context.pool,
+                    skill_id: context.active_skill_id,
+                    performs_extra_action,
+                },
+                behavior,
+            )?;
             return Some(vec![RuleOp::Command(BattleCommand::Hp(HpCommand::Damage(
                 HpDamage {
                     origin,
                     source_uid: context.source_uid,
                     target_uid: context.target_uid,
-                    amount: attribute_main_hit_amount(context.managers, context.target_uid, *rate),
+                    amount,
                     config_effect: -1,
                     effect_kind: DamageEffectKind::Normal,
                     typed_attack: None,

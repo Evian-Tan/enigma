@@ -56,6 +56,25 @@ pub(super) fn amount(
     Some(trace.amount)
 }
 
+/// The attribute share floored before the genesis modifiers apply: 10-4's 基金会支援 hits the
+/// 26699 boss under 519#1000 for 2 × 1334 = 2668 (all 11 official casts), not 2669.
+pub(super) fn floored_amount(
+    source_uid: i64,
+    target_uid: i64,
+    runtime: OriginRuntime<'_>,
+    behavior: &ParsedBehavior,
+) -> Option<i32> {
+    let [mode, raw_attr, rate] = behavior.args.as_slice() else {
+        return None;
+    };
+    let attr_id = AttrId::from_raw(*raw_attr)?;
+    let basis_uid = if *mode == 0 { source_uid } else { target_uid };
+    let share =
+        i64::from(runtime.managers.origin_attribute(basis_uid, attr_id)) * i64::from(*rate) / 1000;
+    let multiplier = genesis_multiplier(runtime.managers, source_uid, target_uid, runtime);
+    Some(i32::try_from(share * i64::from(multiplier) / 1000).unwrap_or(i32::MAX))
+}
+
 fn critical_multiplier(
     source_uid: i64,
     target_uid: i64,

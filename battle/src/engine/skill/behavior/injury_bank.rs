@@ -180,9 +180,21 @@ fn damage(
     if *permille <= 0 {
         return None;
     }
+    // Genesis damage: the stored 移情 × rate, floored, then scaled by the genesis modifiers of
+    // both sides (official 1128, 10-4: stored 287 → 344 hits the minions for 368 and the boss,
+    // under 被动增益's 519#1000, for 712 — ×1.07 and ×2.07; stored 572 → 686: 734 and 1420).
+    let multiplier = crate::engine::damage::modifiers::genesis_multiplier(
+        context.managers,
+        context.source_uid,
+        context.target_uid,
+        crate::engine::damage::modifiers::GenesisSource::Direct,
+    );
     let amount =
         crate::engine::skill::buff_act::injury_bank::state(context.managers, context.source_uid)
-            .map(|state| state.current * *permille / 1000)
+            .map(|state| {
+                let share = i64::from(state.current) * i64::from(*permille) / 1000;
+                i32::try_from(share * i64::from(multiplier) / 1000).unwrap_or(i32::MAX)
+            })
             .unwrap_or_default();
     if amount <= 0 {
         return Some(Vec::new());

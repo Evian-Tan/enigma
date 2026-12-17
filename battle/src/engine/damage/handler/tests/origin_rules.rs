@@ -691,14 +691,21 @@ fn direct_damage_uses_after_add_damage_bonus_snapshot() {
     ));
 }
 
-// 10-4's 基金会支援 110030132 ("10006#1#101#50", no damage rate of its own) hits the boss for a
-// normal 2 × floor(max HP × 5%): 2668 on 26699 in all 11 official casts (0056/1114/1128/1134).
+// 10-4's 基金会支援 110030132 ("10006#1#101#50", no damage rate of its own) is the skill's
+// normal hit, its amount genesis: floor(26699 × 5%) = 1334, doubled by the boss's hidden
+// 被动增益 11410041 (519#1000) — 2668 in all 11 official casts (0056/1114/1128/1134).
 #[test]
 fn a_rateless_attack_s_max_hp_damage_is_its_normal_hit() {
     init_config();
     let mut boss = entity(-1, 2, 6, 1_406, 785);
     boss.current_hp = Some(26_699);
     boss.attr.as_mut().unwrap().hp = Some(26_699);
+    boss.buffs = vec![BuffInfo {
+        uid: Some(1),
+        buff_id: Some(11410041),
+        from_uid: Some(-1),
+        ..Default::default()
+    }];
     let fight = Fight {
         defender: Some(FightTeam {
             entitys: vec![boss],

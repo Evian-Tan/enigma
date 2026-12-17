@@ -417,3 +417,85 @@ fn injury_bank_damage_reacts_to_a_heal_received_by_its_holder() {
         assert_eq!(managers.hp.current(target_uid), 1_050);
     }
 }
+
+// 卡卡尼亚's 30800162 deals genesis damage: the stored 移情 × 1.2, scaled by the target's genesis
+// modifiers. Official 1128 (10-4): stored 287 hits the minions for 368 and the boss, under its
+// hidden 被动增益 11410041 (519#1000), for 712.
+#[test]
+fn injury_bank_damage_takes_the_targets_genesis_modifiers() {
+    use crate::engine::manager::hp::{HpCommand, HpHeal, HpHealKind};
+
+    crate::test_support::init_config();
+    let entity = |uid, team, position| FightEntityInfo {
+        uid: Some(uid),
+        team_type: Some(team),
+        position: Some(position),
+        current_hp: Some(10_000),
+        attr: Some(HeroAttribute {
+            hp: Some(20_000),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let fight = Fight {
+        version: Some(7),
+        attacker: Some(FightTeam {
+            entitys: vec![
+                FightEntityInfo {
+                    passive_skill: vec![30800162],
+                    buffs: vec![BuffInfo {
+                        uid: Some(20),
+                        buff_id: Some(30800142),
+                        from_uid: Some(10),
+                        act_common_params: Some("770#287#2518".to_owned()),
+                        ..Default::default()
+                    }],
+                    ..entity(10, 1, 1)
+                },
+                entity(11, 1, 2),
+            ],
+            ..Default::default()
+        }),
+        defender: Some(FightTeam {
+            entitys: vec![
+                FightEntityInfo {
+                    buffs: vec![BuffInfo {
+                        uid: Some(30),
+                        buff_id: Some(11410041),
+                        from_uid: Some(-1),
+                        ..Default::default()
+                    }],
+                    ..entity(-1, 2, 1)
+                },
+                entity(-2, 2, 2),
+            ],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let catalog = SkillEffectCatalog::from_fight(config::configs::get(), &fight);
+    let pool = TargetPool::from_fight(&fight);
+    let mut managers = BattleManagers::seeded(&fight);
+    run(
+        &mut managers,
+        &pool,
+        &catalog,
+        &mut RoundDeterminism::default(),
+        TargetContext::default(),
+        [RuleOp::Command(BattleCommand::Hp(HpCommand::Heal(HpHeal {
+            origin: CommandOrigin {
+                domain: RuleDomain::Behavior,
+                key: DefinitionKey::new(20001, "Heal"),
+            },
+            source_uid: 11,
+            target_uid: 10,
+            amount: 50,
+            config_effect: 20001,
+            kind: HpHealKind::Normal,
+        })))],
+    )
+    .unwrap();
+    // 287 × 1.2 = 344: ×1 on the plain enemy, ×2 under 519#1000.
+    assert_eq!(10_000 - managers.hp.current(-2), 344);
+    assert_eq!(10_000 - managers.hp.current(-1), 688);
+}
