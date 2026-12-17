@@ -217,6 +217,17 @@ impl SkillExecution {
         execution
     }
 
+    /// A cast queued with its own execution still pays what its invocation carries.
+    pub(in crate::engine::runtime) fn adopt_payment(
+        &mut self,
+        payment: crate::engine::skill::action::ActionPayment,
+    ) {
+        if self.payment.is_none() {
+            self.context.action_moxie_cost = Some(payment.spent());
+            self.payment = Some(payment);
+        }
+    }
+
     pub(super) fn take_payment(&mut self) -> Option<crate::engine::skill::action::ActionPayment> {
         self.payment.take()
     }

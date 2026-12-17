@@ -326,7 +326,15 @@ pub(super) fn drain_skill(
             defeated_owner_card_cleanups.push(death.transition());
         }
     }
-    let mut execution = skill_execution.unwrap_or_else(|| SkillExecution::new(context));
+    let own_payment = invocation.own_payment.take();
+    let mut execution = match (skill_execution, own_payment) {
+        (Some(mut execution), Some(payment)) => {
+            execution.adopt_payment(payment);
+            execution
+        }
+        (Some(execution), None) => execution,
+        (None, payment) => SkillExecution::with_payment(context, payment),
+    };
     if matches!(trigger, SkillOpTrigger::Event(_)) {
         execution.set_causing_skill_target(
             active_skill_target_uid(&result.frames, &frame_path).unwrap_or_default(),

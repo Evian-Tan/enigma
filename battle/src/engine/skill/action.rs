@@ -275,6 +275,9 @@ pub struct SkillInvocation {
     pub additional_moxie: i32,
     pub moxie_spent: i32,
     pub(crate) paid_ultimate: Option<PaidUltimate>,
+    /// Moxie the cast pays inside its own step, like a played ultimate (an enemy's own
+    /// ultimate forced by 50008, 2-14's 2539).
+    pub(crate) own_payment: Option<crate::engine::skill::action::ActionPayment>,
     pub condition_key: Option<DefinitionKey>,
     pub(crate) passive_source: crate::engine::entity::passive::PassiveSourceKind,
     pub(crate) reaction_multiplicity_key: Option<DefinitionKey>,
@@ -362,6 +365,7 @@ impl From<SkillRequest> for SkillInvocation {
             additional_moxie: 0,
             moxie_spent: 0,
             paid_ultimate: None,
+            own_payment: None,
             condition_key: None,
             passive_source: Default::default(),
             reaction_multiplicity_key: None,

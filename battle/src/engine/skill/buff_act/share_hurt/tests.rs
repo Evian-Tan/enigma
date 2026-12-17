@@ -382,3 +382,41 @@ fn a_leeching_hit_heals_the_attacker_after_every_piece() {
         .collect::<Vec<_>>()
     );
 }
+
+#[test]
+fn a_hit_a_shield_takes_whole_leeches_nothing() {
+    // 2-14 (0351): the boss's 40140211 (+20% 吸血) hit two shielded heroes for 27 and 30, all
+    // absorbed (reduceShieldBuffMap), and no BLOODLUST followed; a hit that takes HP still heals.
+    let mut managers = managers(&[], 3);
+    managers.hp.lose(-1, 5_000, 0, None).unwrap();
+    managers
+        .execute_hp(HpCommand::GrantShield(crate::engine::manager::hp::ShieldGrant {
+            origin: CommandOrigin {
+                domain: RuleDomain::Skill,
+                key: DefinitionKey::new(1, "TestShield"),
+            },
+            source_uid: 11,
+            target_uid: 11,
+            amount: 5_000,
+            max: 5_000,
+            new_carrier_uid: None,
+        }))
+        .unwrap();
+    let leeching = |target_uid| HpDamage {
+        leech: Some(crate::engine::manager::hp::HpLeech {
+            rate: 300,
+            efficacy: 1000,
+            hit_amount: 2102,
+        }),
+        ..hit(target_uid, HurtDamageFromType::Skill)
+    };
+
+    let absorbed = managers.execute_hp(HpCommand::Damage(leeching(11))).unwrap();
+    assert_eq!(managers.hp.current(11), 10_000);
+    assert!(absorbed.leech.is_none());
+    assert_eq!(managers.hp.current(-1), 5_000);
+
+    let taken = managers.execute_hp(HpCommand::Damage(leeching(12))).unwrap();
+    assert!(taken.leech.is_some());
+    assert!(managers.hp.current(-1) > 5_000);
+}

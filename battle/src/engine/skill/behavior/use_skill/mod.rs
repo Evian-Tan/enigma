@@ -134,6 +134,51 @@ pub(super) fn supports_crystal_reuse(behavior: &ParsedBehavior) -> bool {
             && EmanationKind::from_id(*crystal_type).is_some())
 }
 
+/// An enemy forced into its own ultimate (`50008` of a skill with a bigSkillPoint) pays its moxie,
+/// up to that cost, as the first thing in the cast's step: 2-14's 2539 (回合末低于 40%) casts
+/// 40140241 with EXPOINTCHANGE -5 at 5 moxie (2240 ×3, 0351 ×2) and -1 at 1 (0351).
+fn attach_enemy_ultimate_payment(
+    context: &BehaviorOpContext<'_>,
+    behavior: &ParsedBehavior,
+    skill_id: i32,
+    cast: &mut RuleOp,
+) {
+    let RuleOp::Skill(invocation) = cast else {
+        return;
+    };
+    if invocation.plan.skill_id != skill_id
+        || invocation.plan.source_uid != context.source_uid
+        || context.pool.team_type(context.source_uid) != Some(2)
+    {
+        return;
+    }
+    let cost = context.managers.catalog().skill_big_skill_point(skill_id);
+    let paid = context
+        .managers
+        .ex_point
+        .get(context.source_uid)
+        .min(cost)
+        .max(0);
+    let Some(origin) = super::command_origin(behavior) else {
+        return;
+    };
+    if paid > 0 {
+        invocation.own_payment = Some(crate::engine::skill::action::ActionPayment {
+            cost: crate::engine::manager::ex_point::ExPointCommand::Spend(
+                crate::engine::manager::ex_point::ExPointChange {
+                    origin,
+                    source_uid: context.source_uid,
+                    target_uid: context.source_uid,
+                    delta: -paid,
+                    config_effect: 0,
+                    effect_type: sonettobuf::effect_type_enum::EffectType::Expointchange as i32,
+                },
+            ),
+            composition: Vec::new(),
+        });
+    }
+}
+
 impl BehaviorHandler for Handler {
     fn emit_runtime_ops(
         context: BehaviorOpContext<'_>,
@@ -158,8 +203,9 @@ impl BehaviorHandler for Handler {
                 return Some(Vec::new());
             }
             let target = direct::aim(&context, slot, catalog, skill_id);
-            let cast = defeat_counter::cast(&context, slot, skill_id, target)
+            let mut cast = defeat_counter::cast(&context, slot, skill_id, target)
                 .unwrap_or_else(|| direct::cast(&context, skill_id, target));
+            attach_enemy_ultimate_payment(&context, &slot.behavior, skill_id, &mut cast);
             return Some(vec![cast]);
         }
         let repeat = ultimate_repeat::UltimateRepeat::from_slot(slot);
@@ -510,7 +556,9 @@ impl BehaviorHandler for Handler {
                 {
                     return Some(Vec::new());
                 }
-                Some(vec![direct::cast(&context, skill_id, context.target_uid)])
+                let mut cast = direct::cast(&context, skill_id, context.target_uid);
+                attach_enemy_ultimate_payment(&context, behavior, skill_id, &mut cast);
+                Some(vec![cast])
             }
             BehaviorKind::DirectUseSkill2 => {
                 let [skill_id, _, _, extra_kind] = behavior.args.as_slice() else {

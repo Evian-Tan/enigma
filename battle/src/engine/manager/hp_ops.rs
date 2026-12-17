@@ -555,9 +555,15 @@ impl BattleManagers {
                 entity: Box::new(entity),
             });
         }
+        // A hit that takes no HP leeches nothing: 2-14 (0351) the boss's 40140211 (+20% 吸血)
+        // hit two shielded heroes for 27/30, all absorbed (reduceShieldBuffMap), and gave no
+        // BLOODLUST; every official lifesteal after a hit follows one that took HP. Partly
+        // absorbed hits are unsampled and keep leeching on the hit.
+        let took_nothing = changes.hp.filter(hp::HpChange::is_loss).is_none();
         changes.leech = plan
             .leech
             .as_ref()
+            .filter(|_| !took_nothing)
             .and_then(|leech| leech.commit(&mut self.hp, leech.holder_amount));
         let transfer_heals = self.commit_absorb_transfers(command, &changes);
         crate::engine::damage::export::settlement(
