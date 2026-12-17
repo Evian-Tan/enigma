@@ -637,6 +637,37 @@ impl BuffPlan {
         Some((plan.route.source_uid, plan.route.buff_id))
     }
 
+    /// Holder attributes a fresh instance keeps from its first grant (captures 1040, 1134):
+    /// 深寒 (202 `[1, Hp, ‰]`) ticks off the holder's max HP of that moment, layers added later
+    /// included, and 伤口 (721 `[1, attr, ‰]`) off the holder's attribute when it was put on.
+    pub(crate) fn holder_snapshot_route(
+        &self,
+    ) -> Option<(i64, Vec<crate::engine::entity::attr::AttrId>)> {
+        use crate::engine::{entity::attr::AttrId, skill::buff_act::registry::BuffActKind};
+        let plan = match &self.action {
+            BuffPlanAction::Grant(plan) => plan.as_ref(),
+            _ => return None,
+        };
+        self.added_buff_uid()?;
+        let attrs = plan
+            .definition
+            .features()
+            .iter()
+            .filter(|feature| feature.arguments_supported)
+            .filter_map(|feature| {
+                let [_, mode, attr, ..] = feature.values.as_slice() else {
+                    return None;
+                };
+                match feature.kind? {
+                    BuffActKind::Dot if *mode == 1 && *attr == AttrId::Hp.id() => Some(AttrId::Hp),
+                    BuffActKind::DotNoLimit if *mode == 1 => AttrId::from_raw(*attr),
+                    _ => None,
+                }
+            })
+            .collect::<Vec<_>>();
+        (!attrs.is_empty()).then_some((plan.route.target_uid, attrs))
+    }
+
     pub(crate) fn each_change_attr_route(&self) -> Option<(i64, i64, i32)> {
         let plan = match &self.action {
             BuffPlanAction::Grant(plan) => plan.as_ref(),

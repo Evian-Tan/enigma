@@ -123,6 +123,19 @@ impl BattleManagers {
             );
             plan.add_attr_snapshots(values);
         }
+        if let Some((holder_uid, attrs)) = plan.holder_snapshot_route() {
+            let values = attrs
+                .into_iter()
+                .map(|attr| {
+                    let value = match attr {
+                        crate::engine::entity::attr::AttrId::Hp => self.hp.max(holder_uid),
+                        other => self.origin_attribute(holder_uid, other),
+                    };
+                    (holder_uid, attr, value)
+                })
+                .collect();
+            plan.add_attr_snapshots(values);
+        }
         Ok(plan)
     }
 

@@ -53,8 +53,18 @@ pub fn rule_ops(
     } else {
         attr_uid
     };
+    // 伤口 keeps the holder's attribute from when it was put on (capture 1040: 253 after
+    // 尘酿鹰 arrived, 295 after it expired).
+    let attribute = (*mode == 1)
+        .then(|| {
+            managers
+                .buff
+                .attr_snapshot(subscriber.buff_uid, subscriber.owner_uid, attr_id)
+        })
+        .flatten()
+        .unwrap_or_else(|| managers.origin_attribute(attr_uid, attr_id));
     let amount = calculate_genesis(DamageFormulaInput::genesis(
-        managers.origin_attribute(attr_uid, attr_id),
+        attribute,
         (*permille).max(0),
         modifiers::genesis_multiplier(
             managers,

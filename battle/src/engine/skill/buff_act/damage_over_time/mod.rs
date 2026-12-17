@@ -127,6 +127,21 @@ pub fn damage_rule_ops(
     ops
 }
 
+/// 202 round-end Dot: one tick per layer for a holder-max-HP Dot (深寒: official 1040/1134 tick
+/// the per-layer amount once for every layer), one summed tick otherwise.
+pub fn round_end_dot_rule_ops(
+    managers: &BattleManagers,
+    pool: &TargetPool,
+    determinism: &mut RoundDeterminism,
+    subscriber: &BuffActSubscriber,
+) -> Vec<RuleOp> {
+    if matches!(subscriber.args.as_slice(), [1, attr, _] if *attr == AttrId::Hp.id()) {
+        layered_damage_rule_ops(managers, pool, determinism, subscriber)
+    } else {
+        damage_rule_ops(managers, pool, determinism, subscriber)
+    }
+}
+
 pub fn layered_damage_rule_ops(
     managers: &BattleManagers,
     pool: &TargetPool,
@@ -214,8 +229,20 @@ pub(crate) fn damage_rule_op(
                 DamageOverTimeKind::Dot => source_uid,
                 DamageOverTimeKind::Poison | DamageOverTimeKind::Radiance => source_uid,
             };
+            // 深寒 keeps the holder's max HP from its first grant (captures 1040, 1134).
+            let snapshot = (matches!(kind, DamageOverTimeKind::Dot)
+                && *mode == 1
+                && attr_id == AttrId::Hp)
+                .then(|| {
+                    managers.buff.attr_snapshot(
+                        subscriber.buff_uid,
+                        subscriber.owner_uid,
+                        attr_id,
+                    )
+                })
+                .flatten();
             attribute_scaled_damage(
-                effective_attribute(managers, attribute_uid, attr_id),
+                snapshot.unwrap_or_else(|| effective_attribute(managers, attribute_uid, attr_id)),
                 *permille,
                 subscriber.amount.max(1),
             )

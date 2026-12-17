@@ -794,3 +794,103 @@ fn holder_scaled_dot_reads_current_hp_when_the_action_triggers() {
 
     assert_eq!(managers.hp.current(10), 720);
 }
+
+// 寒气弥漫 【深寒】 (202 `[1, Hp, 30]`): official 1040/1134 tick 3% of the holder's max HP from
+// the first grant, once per layer, also after an HP buff and for a layer added under it.
+#[test]
+fn frost_ticks_its_first_grant_max_hp_once_per_layer() {
+    crate::test_support::init_config();
+    let hero = |hp| FightEntityInfo {
+        uid: Some(10),
+        team_type: Some(1),
+        position: Some(1),
+        current_hp: Some(hp),
+        attr: Some(sonettobuf::HeroAttribute {
+            hp: Some(hp),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let fight = Fight {
+        attacker: Some(FightTeam {
+            entitys: vec![hero(10_000)],
+            ..Default::default()
+        }),
+        defender: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(-1),
+                team_type: Some(2),
+                position: Some(1),
+                current_hp: Some(5_000),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let mut managers = BattleManagers::seeded(&fight);
+    let origin = crate::engine::skill::rule::CommandOrigin {
+        domain: crate::engine::skill::rule::RuleDomain::Behavior,
+        key: crate::engine::skill::rule::DefinitionKey::new(1, "AddBuff"),
+    };
+    let grant = |managers: &mut BattleManagers| {
+        managers
+            .execute_buff(BuffCommand::Grant(
+                crate::engine::manager::buff::BuffGrant {
+                    origin,
+                    source_uid: -1,
+                    target_uid: 10,
+                    buff_id: 110500101,
+                    amount: None,
+                    occurrences: 1,
+                    child_uid_reservations: 0,
+                    extra_rounds: 0,
+                },
+            ))
+            .unwrap()
+    };
+    let frost_uid = grant(&mut managers).change.added.unwrap().buff.uid.unwrap();
+    assert_eq!(
+        managers.buff.attr_snapshot(frost_uid, 10, AttrId::Hp),
+        Some(10_000)
+    );
+    managers.hp.register(&hero(12_000));
+    grant(&mut managers);
+    assert_eq!(
+        managers.buff.attr_snapshot(frost_uid, 10, AttrId::Hp),
+        Some(10_000)
+    );
+
+    let subscriber = BuffActSubscriber {
+        owner_uid: 10,
+        source_uid: 0,
+        buff_uid: frost_uid,
+        buff_id: 110500101,
+        team_type: 1,
+        owner_alive: true,
+        amount: 2,
+        key: SubscriptionKey::new(
+            EventKind::RoundEnd,
+            crate::engine::skill::rule::DefinitionKey::new(202, "Dot"),
+        ),
+        act_type: "Dot".to_owned(),
+        effect_time: 0,
+        effect_condition: 0,
+        args: vec![1, AttrId::Hp.id(), 30],
+        raw: "202#1#101#30".to_owned(),
+    };
+    let pool = TargetPool::from_fight(&fight);
+    let losses = round_end_dot_rule_ops(
+        &managers,
+        &pool,
+        &mut RoundDeterminism::default(),
+        &subscriber,
+    )
+    .into_iter()
+    .filter_map(|op| match op {
+        RuleOp::Command(BattleCommand::Hp(HpCommand::Lose(loss))) => Some(loss.amount),
+        _ => None,
+    })
+    .collect::<Vec<_>>();
+    assert_eq!(losses, vec![300, 300]);
+}
