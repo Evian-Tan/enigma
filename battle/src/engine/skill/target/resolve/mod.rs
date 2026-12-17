@@ -273,6 +273,25 @@ impl TargetResolver {
                         .collect::<Vec<_>>();
                     targets.extend(specials);
                 }
+                // The player's team-wide skills reach the player's special units too, after the
+                // heroes: 4-16 兔毛手袋's 30470171 takes HP from 庇护精灵 -3 and its 炼金容器
+                // shields it (official 0546 R1-R3).
+                if let Some(managers) = managers
+                    && pool.team_type(source_uid) == Some(1)
+                {
+                    let specials = pool
+                        .attacker_all
+                        .iter()
+                        .filter(|entity| {
+                            managers.entity.roster_lane(entity.uid)
+                                == Some(crate::engine::manager::entity::RosterLane::Special)
+                                && managers.hp.current(entity.uid) > 0
+                        })
+                        .filter(|entity| !targets.contains(&entity.uid))
+                        .map(|entity| entity.uid)
+                        .collect::<Vec<_>>();
+                    targets.extend(specials);
+                }
                 targets
             }
             TargetRule::OtherAllies => other_allies(pool, source_uid, context),

@@ -409,12 +409,14 @@ fn foundation_shield_requires_carrier_description_evidence() {
 }
 
 #[test]
-fn fixed_damage_requires_a_counted_owner_attack_carrier() {
+fn fixed_damage_requires_a_counted_owner_attack_carrier_or_a_permanent_one() {
     use crate::engine::skill::buff_act::wire::WirePhase;
     use sonettobuf::effect_type_enum::EffectType;
 
     crate::test_support::init_config();
-    for (id, supported) in [(7_253_201, true), (620_231, false), (342_440_210, false)] {
+    // 620231 (4-16 关卡规则「友谊至上」) has neither duration nor count: official 0546 grants it to
+    // every hero with a FIXEDDAMAGE marker and fixes their attacks at 1.
+    for (id, supported) in [(7_253_201, true), (620_231, true), (342_440_210, false)] {
         let buff = BuffDefinition::get(id).unwrap();
         let feature = buff
             .features()

@@ -55,6 +55,18 @@ pub fn run_attacker_round_end(
         &entity_owners,
     )?;
     let mut owners = entity_owners;
+    // The player's special units (spSupporter) answer the attacker round end too: 4-16 庇护精灵
+    // -3's 灵光 2416 casts 高尚 and 奉献 there (official 0546 R1, after the heroes' actions).
+    owners.extend(
+        pool.attacker_all
+            .iter()
+            .filter(|entity| {
+                managers.entity.roster_lane(entity.uid)
+                    == Some(crate::engine::manager::entity::RosterLane::Special)
+                    && managers.hp.current(entity.uid) > 0
+            })
+            .map(|entity| entity.uid),
+    );
     owners.extend(pool.assist_boss(crate::engine::fight::rules::ATTACKER_SIDE_UID));
     owners.push(crate::engine::fight::rules::ATTACKER_SIDE_UID);
     append(
