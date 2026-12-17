@@ -112,8 +112,18 @@ impl BattleManagers {
         command: hp::HpCommand,
         changes: &hp::HpChanges,
     ) -> Vec<hp::HpChanges> {
-        let hp::HpCommand::Damage(damage) = command else {
-            return Vec::new();
+        // The hit itself, or the part an ally's 769 AbsorbHurt took for its target: official 1128
+        // heals the boss 41 = 8% of the 517 卡卡尼亚 absorbed, right after her 192 effect.
+        let (origin, source_uid) = match command {
+            hp::HpCommand::Damage(damage) => (damage.origin, damage.source_uid),
+            hp::HpCommand::Lose(loss)
+                if loss
+                    .hurt
+                    .is_some_and(|hurt| hurt.damage_from == hp::HurtDamageFromType::AbsorbHurt) =>
+            {
+                (loss.origin, loss.source_uid)
+            }
+            _ => return Vec::new(),
         };
         let taken = changes
             .with_shares()
@@ -124,12 +134,12 @@ impl BattleManagers {
             return Vec::new();
         }
         use crate::engine::skill::buff_act::absorb_hp_to_buff_target as absorb;
-        absorb::heal_targets(self, damage.source_uid)
+        absorb::heal_targets(self, source_uid)
             .into_iter()
             .filter_map(|(holder_uid, permille)| {
                 let heal = hp::HpCommand::Heal(hp::HpHeal {
-                    origin: damage.origin,
-                    source_uid: damage.source_uid,
+                    origin,
+                    source_uid,
                     target_uid: holder_uid,
                     amount: absorb::heal_amount(taken, permille),
                     config_effect: 0,

@@ -173,6 +173,8 @@ pub enum HpHealKind {
     Critical,
     Bloodlust,
     Revive,
+    /// 卡卡尼亚's 【移情】 threshold heal (effect 195 INJURYBANKHEAL).
+    InjuryBank,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

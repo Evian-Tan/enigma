@@ -238,7 +238,9 @@ fn stored_injury_crossing_a_threshold_heals_each_living_ally() {
         BuffCommand::SetState(BuffSetState { params: Some(params), .. })
             if params == "770#30#200"
     ));
-    assert_eq!(gain.marker.effect_num, 10);
+    // Official 1128: the 167 carries the new total (here 20 + 10), the heals are 195s with
+    // configEffect 0.
+    assert_eq!(gain.marker.effect_num, 30);
     assert_eq!(
         gain.heals
             .iter()
@@ -246,6 +248,9 @@ fn stored_injury_crossing_a_threshold_heals_each_living_ally() {
             .collect::<Vec<_>>(),
         [(10, 100), (11, 100)]
     );
+    assert!(gain.heals.iter().all(|heal| heal.kind
+        == crate::engine::manager::hp::HpHealKind::InjuryBank
+        && heal.config_effect == 0));
 }
 
 #[test]

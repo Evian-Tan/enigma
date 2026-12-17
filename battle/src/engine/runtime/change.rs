@@ -24,6 +24,11 @@ pub enum BattleChange {
     Buff(Box<BuffChanges>),
     BuffFanout(Box<BuffFanoutResult>),
     BuffFeatureMarker(crate::engine::manager::buff::BuffMarkerResult),
+    /// 【移情】 storage: one 167 carrying the updated buff and its new total.
+    InjuryBankStored {
+        marker: crate::engine::manager::buff::BuffMarkerResult,
+        buff: sonettobuf::BuffInfo,
+    },
     EffectMarker(crate::engine::skill::rule::output::EffectMarker),
     CopyPreview { target_uid: i64 },
     SceneChange { scene_id: i32 },

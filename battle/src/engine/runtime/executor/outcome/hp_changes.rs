@@ -9,10 +9,23 @@ fn part(execution: &HpExecution) -> impl Iterator<Item = BattleChange> + '_ {
         .injury_bank
         .iter()
         .flat_map(|settlement| {
-            [
-                BattleChange::Buff(Box::new(settlement.update.clone())),
-                BattleChange::BuffFeatureMarker(settlement.marker),
-            ]
+            let stored = settlement
+                .update
+                .change
+                .refreshed
+                .iter()
+                .find(|refreshed| refreshed.target_uid == settlement.marker.target_uid)
+                .map(|refreshed| BattleChange::InjuryBankStored {
+                    marker: settlement.marker,
+                    buff: refreshed.after.clone(),
+                });
+            match stored {
+                Some(stored) => vec![stored],
+                None => vec![
+                    BattleChange::Buff(Box::new(settlement.update.clone())),
+                    BattleChange::BuffFeatureMarker(settlement.marker),
+                ],
+            }
             .into_iter()
             .chain(
                 settlement

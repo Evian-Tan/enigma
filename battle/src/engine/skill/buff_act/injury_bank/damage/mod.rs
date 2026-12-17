@@ -71,13 +71,14 @@ pub(crate) fn plan(
                 )
                 && managers.hp.current(*ally) > 0
         })
+        // Official 1128: effect 195 with configEffect 0.
         .map(|ally| HpHeal {
             origin,
             source_uid: uid,
             target_uid: ally,
             amount,
-            config_effect: *act,
-            kind: HpHealKind::Normal,
+            config_effect: 0,
+            kind: HpHealKind::InjuryBank,
         })
         .collect();
     let marker = wire::find(*act, &feature.act_type)
@@ -92,10 +93,12 @@ pub(crate) fn plan(
             params: Some(format!("{act}#{next}#{}", state.cap)),
             act_info: None,
         }),
+        // Official 1128 writes one 167 carrying the updated buff and the new total (125, 250,
+        // 287…), not a BuffUpdate plus the stored amount.
         marker: BuffMarkerResult {
             target_uid: uid,
             effect_type: *marker,
-            effect_num: stored,
+            effect_num: next,
             buff_act_id: 0,
         },
         heals: heal_commands,

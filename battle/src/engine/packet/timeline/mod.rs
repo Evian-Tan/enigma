@@ -318,6 +318,11 @@ fn project_change(
             ],
         },
         BattleChange::BuffFeatureMarker(marker) => vec![EffectPacket::buff_marker(marker)],
+        BattleChange::InjuryBankStored { marker, buff } => {
+            let mut effect = EffectPacket::buff_marker(marker);
+            effect.buff = Some(buff.clone());
+            vec![effect]
+        }
         BattleChange::EffectMarker(marker) => vec![EffectPacket::effect_marker(marker.clone())],
         BattleChange::CopyPreview { target_uid } => vec![EffectPacket::copy_preview(*target_uid)],
         BattleChange::SceneChange { scene_id } => EffectPacket::scene_change(*scene_id).to_vec(),
