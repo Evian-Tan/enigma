@@ -62,6 +62,12 @@ buff_act_definitions! {
     (512, "Cure") => Cure,
         runtime: |context| buff_act::revive::rule_ops(context.managers, context.subscriber, context.event?),
         supports: buff_act::revive::supports, wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(512, "Cure"), &[EffectType::Cure as i32]));
+    // 7-7 纯真气球 11940012 `718#1#99#300` ("被攻击后回复30%已损失生命"): official 2310 R2 heals
+    // 2348 right after a 7829 hit, behind a CURE marker (all 7 rows are `718#1#99#N`).
+    (718, "CureBeAttacked") => CureBeAttacked, events: [EventKind::BeAttacked], source: Owner,
+        runtime_marker: BeforeChanges(Owner),
+        runtime: |context| buff_act::cure::after_attacked(context.managers, context.subscriber, context.event?),
+        supports: buff_act::cure::supports_lost_hp, wire: (buff_act::wire::BuffActWireDefinition::new(DefinitionKey::new(718, "CureBeAttacked"), &[], &[EffectType::Cure as i32], &[]));
     (849, "AdvancedCure") => AdvancedCure, events: [EventKind::BeAttacked],
         owns_duration: |_| true,
         runtime_marker: BeforeChanges(Owner),

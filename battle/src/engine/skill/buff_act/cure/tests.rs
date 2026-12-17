@@ -278,3 +278,83 @@ fn advanced_cure_uses_source_attack_and_advances_only_its_buff_when_hit_at_low_h
         Some(ops) if ops.is_empty()
     ));
 }
+
+#[test]
+fn innocent_balloon_recovers_a_share_of_the_hp_it_has_lost() {
+    // 7-7 纯真气球 11940012 `718#1#99#300`: official 2310 R2 heals 2348 after a 7829 hit
+    // (30% of the lost HP, rounded down).
+    use crate::engine::{
+        event::{payload::HitEvent, subscription::SubscriptionKey},
+        manager::{BattleManagers, buff::CommandOrigin, hp::HurtDamageFromType},
+        skill::rule::{DefinitionKey, RuleDomain},
+    };
+    use sonettobuf::{Fight, FightEntityInfo, FightTeam, HeroAttribute};
+
+    assert!(super::supports_lost_hp(&[1, 99, 300]));
+    assert!(!super::supports_lost_hp(&[2, 99, 300]));
+    let managers = BattleManagers::seeded(&Fight {
+        defender: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(-2),
+                team_type: Some(2),
+                current_hp: Some(10_000 - 7_829),
+                attr: Some(HeroAttribute {
+                    hp: Some(10_000),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    });
+    let subscriber = BuffActSubscriber {
+        owner_uid: -2,
+        source_uid: -2,
+        buff_uid: 9,
+        buff_id: 11940012,
+        team_type: 2,
+        owner_alive: true,
+        amount: 1,
+        key: SubscriptionKey::new(EventKind::BeAttacked, DefinitionKey::new(718, "CureBeAttacked")),
+        act_type: "CureBeAttacked".to_owned(),
+        effect_time: 0,
+        effect_condition: 0,
+        args: vec![1, 99, 300],
+        raw: "718#1#99#300".to_owned(),
+    };
+    let hit = |target_uid| {
+        BattleEvent::Hit(HitEvent {
+            origin: CommandOrigin {
+                domain: RuleDomain::Skill,
+                key: DefinitionKey::new(31460111, "TestSkill"),
+            },
+            source_uid: 10,
+            target_uid,
+            skill_id: 31460111,
+            amount: 7829,
+            resolved_damage: 7829,
+            shield_absorbed: 0,
+            career_restraint: false,
+            damage_from: HurtDamageFromType::Skill,
+            typed_attack: None,
+            share_count: 0,
+            received_share_count: 0,
+            defeat: None,
+            assassinate: false,
+            ignore_riposte: false,
+        })
+    };
+    let ops = super::after_attacked(&managers, &subscriber, &hit(-2)).unwrap();
+    assert!(matches!(
+        ops.as_slice(),
+        [RuleOp::Command(BattleCommand::Hp(HpCommand::Heal(HpHeal {
+            source_uid: -2,
+            target_uid: -2,
+            amount: 2348,
+            config_effect: 0,
+            ..
+        })))]
+    ));
+    assert_eq!(super::after_attacked(&managers, &subscriber, &hit(-3)), Some(Vec::new()));
+}

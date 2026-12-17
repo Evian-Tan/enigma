@@ -101,6 +101,21 @@ pub fn run_before_ai_round_start(
             &round_start_duration_snapshot,
         )?;
         let split = Side::Defender.is(team) && managers.fight_version() == FightVersion::V7;
+        // The enemy side's own round start answers RoundStartCard buff acts too: 7-7's 数感
+        // 11940011 (508#5) adds its moxie here, after the player's small round end and before the
+        // power clear (official 2310 rounds 1/3/5). Only the buff-act lane listens on this event.
+        let round_start_card = if split {
+            drain::run_group_event(
+                BattleAccess::new(managers, pool, catalog, determinism, context),
+                crate::engine::event::payload::BattleEvent::Kind(
+                    crate::engine::event::kind::EventKind::RoundStartCard,
+                ),
+                drain::ReactionLane::BuffActs,
+                Some(&owner_uids),
+            )?
+        } else {
+            DrainResult::default()
+        };
         let late_setup = drain::run_side_round_start_late(
             BattleAccess::new(managers, pool, catalog, determinism, context),
             team,
@@ -109,6 +124,7 @@ pub fn run_before_ai_round_start(
         )?;
         let mut action_phase = begin_round_phase(RoundPhase::ActionPhaseStart { team });
         append_round_phase(&mut action_phase, duration);
+        append_round_phase(&mut action_phase, round_start_card);
         append_round_phase(&mut action_phase, late_setup);
         append_round_phase(
             &mut action_phase,

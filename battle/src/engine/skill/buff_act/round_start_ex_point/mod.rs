@@ -13,11 +13,34 @@ pub fn supports(args: &[i32]) -> bool {
     matches!(args, [1])
 }
 
+/// 508's `amount` (32 buffs: `508#1`, 7-7's `508#5`).
+pub fn supports_amount(args: &[i32]) -> bool {
+    matches!(args, [amount] if *amount > 0)
+}
+
+/// 508 answers nothing when the holder's moxie is already full: official 2310 shows no marker in
+/// rounds 2/4 after 数感 filled it, and +4 in round 3 when it was one short.
+pub fn rule_ops_unless_full(
+    managers: &crate::engine::manager::BattleManagers,
+    subscriber: &BuffActSubscriber,
+    event: &BattleEvent,
+) -> Option<Vec<RuleOp>> {
+    let owner = subscriber.owner_uid;
+    if managers
+        .ex_point
+        .maximum(owner)
+        .is_some_and(|maximum| managers.ex_point.get(owner) >= maximum)
+    {
+        return Some(Vec::new());
+    }
+    rule_ops(subscriber, event)
+}
+
 pub fn rule_ops(subscriber: &BuffActSubscriber, event: &BattleEvent) -> Option<Vec<RuleOp>> {
     let [amount] = subscriber.args.as_slice() else {
         return None;
     };
-    if !supports(&subscriber.args) {
+    if !supports_amount(&subscriber.args) {
         return None;
     }
     if !matches!(event, BattleEvent::Kind(EventKind::RoundStartCard)) {

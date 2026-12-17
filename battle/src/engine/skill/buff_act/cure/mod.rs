@@ -103,6 +103,41 @@ pub fn advanced(
     Some(ops)
 }
 
+/// 718 `1#99#permille`: the holder, hit and still standing, recovers `permille` of its lost HP.
+pub fn supports_lost_hp(args: &[i32]) -> bool {
+    matches!(args, [1, 99, permille] if *permille > 0)
+}
+
+pub fn after_attacked(
+    managers: &BattleManagers,
+    subscriber: &BuffActSubscriber,
+    event: &BattleEvent,
+) -> Option<Vec<RuleOp>> {
+    let [1, 99, permille] = subscriber.args.as_slice() else {
+        return None;
+    };
+    let owner = subscriber.owner_uid;
+    if !matches!(event, BattleEvent::Hit(_))
+        || event.target_uid() != Some(owner)
+        || managers.hp.current(owner) <= 0
+    {
+        return Some(Vec::new());
+    }
+    let lost = managers.hp.max(owner).saturating_sub(managers.hp.current(owner)).max(0);
+    let amount = i32::try_from(i64::from(lost) * i64::from(*permille) / 1000).ok()?;
+    if amount <= 0 {
+        return Some(Vec::new());
+    }
+    Some(vec![RuleOp::Command(BattleCommand::Hp(HpCommand::Heal(HpHeal {
+        origin: super::command_origin(subscriber)?,
+        source_uid: owner,
+        target_uid: owner,
+        amount,
+        config_effect: 0,
+        kind: HpHealKind::Normal,
+    })))])
+}
+
 pub(crate) fn heal_command(
     managers: &BattleManagers,
     subscriber: &BuffActSubscriber,

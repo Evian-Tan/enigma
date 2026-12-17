@@ -97,6 +97,13 @@ buff_act_definitions! {
         runtime: |context| buff_act::round_start_ex_point::rule_ops(context.subscriber, context.event?),
         supports: buff_act::round_start_ex_point::supports,
         wire: (buff_act::wire::BuffActWireDefinition::new(DefinitionKey::new(823, "ExPointAdd"), &[], &[EffectType::Expointadd as i32], &[]));
+    // 7-7 数感 11940011 `508#5` ("回合开始时激情+5"): official 2310 shows an EXPOINTADD marker and
+    // +5 (+4 when one short of full; nothing when already full) at its side's round start.
+    (508, "ExPointAdd") => ExPointAdd, event: EventKind::RoundStartCard, source: Owner,
+        runtime_marker: BeforeChanges(Owner),
+        runtime: |context| buff_act::round_start_ex_point::rule_ops_unless_full(context.managers, context.subscriber, context.event?),
+        supports: buff_act::round_start_ex_point::supports_amount,
+        wire: (buff_act::wire::BuffActWireDefinition::new(DefinitionKey::new(508, "ExPointAdd"), &[], &[EffectType::Expointadd as i32], &[]));
     (609, "ExPointDel") => ExPointDel,
         runtime: |context| buff_act::ex_point_del::rule_ops(context.subscriber),
         supports: buff_act::ex_point_del::supports, wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(609, "ExPointDel"), &[]));

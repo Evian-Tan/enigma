@@ -154,3 +154,57 @@ fn exact_rule_keeps_round_start_and_runtime_marker() {
         &[EffectType::Expointadd as i32]
     );
 }
+
+#[test]
+fn numbers_sense_adds_its_amount_unless_moxie_is_already_full() {
+    // 7-7 数感 11940011 `508#5`: official 2310 adds +5 / +4 and shows nothing when full.
+    use crate::engine::{
+        event::subscription::SubscriptionKey, manager::BattleManagers,
+        skill::rule::DefinitionKey,
+    };
+    use sonettobuf::{Fight, FightEntityInfo, FightTeam};
+
+    assert!(super::supports_amount(&[5]));
+    assert!(!super::supports_amount(&[0]));
+    let subscriber = BuffActSubscriber {
+        owner_uid: -1,
+        source_uid: -1,
+        buff_uid: 7,
+        buff_id: 11940011,
+        team_type: 2,
+        owner_alive: true,
+        amount: 1,
+        key: SubscriptionKey::new(EventKind::RoundStartCard, DefinitionKey::new(508, "ExPointAdd")),
+        act_type: "ExPointAdd".to_owned(),
+        effect_time: 0,
+        effect_condition: 0,
+        args: vec![5],
+        raw: "508#5".to_owned(),
+    };
+    let event = BattleEvent::Kind(EventKind::RoundStartCard);
+    let managers = |ex_point| {
+        BattleManagers::seeded(&Fight {
+            defender: Some(FightTeam {
+                entitys: vec![FightEntityInfo {
+                    uid: Some(-1),
+                    team_type: Some(2),
+                    current_hp: Some(100),
+                    ex_point: Some(ex_point),
+                    ex_point_max: Some(5),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            }),
+            ..Default::default()
+        })
+    };
+    assert_eq!(
+        super::rule_ops_unless_full(&managers(5), &subscriber, &event),
+        Some(Vec::new())
+    );
+    assert_eq!(
+        super::rule_ops_unless_full(&managers(1), &subscriber, &event)
+            .map(|ops| ops.len()),
+        Some(1)
+    );
+}
