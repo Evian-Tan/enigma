@@ -68,6 +68,17 @@ impl BattleCatalog {
             .unwrap_or_default()
     }
 
+    /// The skill's own logic target code (the first number of `logicTarget`).
+    pub(crate) fn skill_logic_target(self, skill_id: i32) -> Option<i32> {
+        self.skill_effect(skill_id)?
+            .logic_target
+            .split(['#', ',', '|'])
+            .next()?
+            .trim()
+            .parse()
+            .ok()
+    }
+
     pub(crate) fn skill_target_type(self, skill_id: i32) -> Option<i32> {
         self.game_data
             .skill_target_type(&self.skill_effect(skill_id)?.logic_target)

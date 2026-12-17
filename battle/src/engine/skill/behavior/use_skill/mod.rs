@@ -148,6 +148,15 @@ impl BehaviorHandler for Handler {
                 return Some(Vec::new());
             }
             let skill_id = slot.behavior.arg(0)?;
+            // Hard 11-10 移动战壕 slot 3 (`50008#530000721`, target 103): a 201 skill aimed at
+            // its own caster is never cast officially (14 rounds; see emit_ops below).
+            const SELF_TARGET: i32 = 103;
+            const SELECTED_AND_RANDOM_ENEMY: i32 = 201;
+            if slot.target.code == SELF_TARGET
+                && catalog.logic_target(skill_id) == SELECTED_AND_RANDOM_ENEMY
+            {
+                return Some(Vec::new());
+            }
             let target = direct::aim(&context, slot, catalog, skill_id);
             let cast = defeat_counter::cast(&context, slot, skill_id, target)
                 .unwrap_or_else(|| direct::cast(&context, skill_id, target));
@@ -490,11 +499,19 @@ impl BehaviorHandler for Handler {
                     },
                 ])
             }
-            BehaviorKind::DirectUseSkill => Some(vec![direct::cast(
-                &context,
-                behavior.arg(0)?,
-                context.target_uid,
-            )]),
+            BehaviorKind::DirectUseSkill => {
+                let skill_id = behavior.arg(0)?;
+                // A "selected enemy + one random other" (201) skill aimed at its own caster has no
+                // enemy to start from and is not cast: hard 11-10's 移动战壕 (530000745/747/787)
+                // slot 3 `50008#530000721` (target 103) never fires in 14 official rounds
+                // (captures 1107, 1204, 0056), while slot 1 (target 201) fires every round.
+                if context.target_uid == context.source_uid
+                    && context.managers.catalog().skill_logic_target(skill_id) == Some(201)
+                {
+                    return Some(Vec::new());
+                }
+                Some(vec![direct::cast(&context, skill_id, context.target_uid)])
+            }
             BehaviorKind::DirectUseSkill2 => {
                 let [skill_id, _, _, extra_kind] = behavior.args.as_slice() else {
                     return None;

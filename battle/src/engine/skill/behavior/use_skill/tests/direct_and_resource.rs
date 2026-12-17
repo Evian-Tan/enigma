@@ -937,3 +937,35 @@ fn a_caster_that_cannot_act_withholds_its_direct_cast() {
         .unwrap();
     assert!(cast(&managers).is_empty());
 }
+
+#[test]
+fn a_two_enemy_skill_aimed_at_its_own_caster_is_not_cast() {
+    // Hard 11-10 移动战壕 slot 3: `50008#530000721` (logic target 201) aimed at the caster.
+    crate::test_support::init_config();
+    let managers = crate::engine::manager::BattleManagers::default();
+    let pool = TargetPool::default();
+    let mut determinism = RoundDeterminism::default();
+    let mut modifiers = crate::engine::skill::action::SkillModifiers::default();
+    let mut target = crate::engine::skill::target::TargetContext::default();
+    let mut emit = |target_uid: i64| {
+        crate::engine::skill::behavior::rule_ops(
+            BehaviorOpContext {
+                source_uid: -1,
+                source_team: 2,
+                target_uid,
+                active_skill_id: 530000745,
+                transfer_count: 1,
+                event: None,
+                managers: &managers,
+                pool: &pool,
+                determinism: &mut determinism,
+                modifiers: &mut modifiers,
+                target: &mut target,
+            },
+            &ParsedBehavior::new(50008, "DirectUseSkill", vec![530000721]),
+        )
+        .unwrap()
+    };
+    assert!(emit(-1).is_empty());
+    assert!(matches!(emit(10).as_slice(), [RuleOp::Skill(_)]));
+}
