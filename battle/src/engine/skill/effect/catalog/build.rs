@@ -812,7 +812,12 @@ mod tests {
             );
         }
 
-        for (effect_id, slot) in [(823500202, 1), (104331023, 1)] {
+        // 12-22 「支援全局」 104331023 "60107#0#-3" after its own hit lowers the bar (official 1642).
+        let row = db.skill_effect.get(104331023).unwrap();
+        catalog.insert_configured_effect(db, row);
+        assert!(catalog.issues(104331023).is_empty());
+
+        for (effect_id, slot) in [(823500202, 1)] {
             let row = db.skill_effect.get(effect_id).unwrap();
             catalog.insert_configured_effect(db, row);
             let issue = catalog

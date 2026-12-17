@@ -686,7 +686,7 @@ impl BuffManager {
                 let active = &self.buffs[index];
                 let buff_uid = active.buff.uid?;
                 let duration = active.buff.duration.unwrap_or_default();
-                (duration > 0
+                ((duration > 0 || ends_chant(active))
                     && !self.follows_layer_halo_master(active)
                     && !self.poison_duration_locked(active, take_stage)
                     && active.definition.as_ref().is_some_and(|definition| {
@@ -716,6 +716,22 @@ impl BuffManager {
             active.owner_uid == plan.target_uid && active.buff.uid == Some(plan.buff_uid)
         })?;
         let active = &self.buffs[index];
+        if ends_chant(active)
+            && active
+                .definition
+                .as_ref()
+                .is_some_and(|definition| definition.take_stage == plan.take_stage)
+        {
+            self.buffs[index].buff.duration = Some(-1);
+            let mut removed = self.delete(plan.target_uid, plan.buff_uid);
+            for removed in &mut removed {
+                removed.expiry = crate::engine::event::payload::BuffExpiry::Duration(plan.take_stage);
+            }
+            return Some(BuffReplaceResult {
+                removed,
+                ..Default::default()
+            });
+        }
         let duration = active.buff.duration.unwrap_or_default();
         if duration <= 0
             || self.poison_duration_locked(active, plan.take_stage)
@@ -1004,4 +1020,12 @@ where
     }
 
     deserializer.deserialize_map(AttributesVisitor)
+}
+
+/// A 轰鸣无间 chant that ends at its holder's round-start tick (see `ends_chant_at_tick`).
+fn ends_chant(active: &ActiveBuff) -> bool {
+    active.buff.duration.unwrap_or_default() == 0
+        && active.definition.as_ref().is_some_and(|definition| {
+            definition.ends_chant_at_tick(active.buff.layer.unwrap_or_default())
+        })
 }

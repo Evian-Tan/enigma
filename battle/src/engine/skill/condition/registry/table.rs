@@ -172,6 +172,10 @@ condition_definitions! {
     [537203] "HasTypeIdBuffTotalCountMoreThan" => buff::positive_buff_type_at_least, predicate(&[]);
     [537208] "HasTypeIdBuffTotalCountMoreThan" => buff::positive_buff_type_at_least, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage));
     [504208] "HasTypeIdBuffEqual" => buff::buff_type_equal, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage));
+    // 12-22 隆冬的盗作 hidden passive 104331006: at its round start the 轰鸣无间 stage equal to the
+    // buff's layers (1/2/3), and at 4 layers the buff is dispelled at small round end.
+    [504102] "HasTypeIdBuffEqual" => buff::buff_type_equal, setup_route(SetupStage::RoundStartCondition, 102, &[]);
+    [504301] "HasTypeIdBuffEqual" => buff::buff_type_equal, event_trigger(EventKind::SmallRoundEnd, None);
     [536208] "TypeIdBuffCountLessThan" => buff::buff_type_at_most, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage));
     [536201] "TypeIdBuffCountLessThan" => buff::buff_type_at_most, event_trigger(EventKind::SkillAction, Some(SkillPhase::Immediate));
     [536210] "TypeIdBuffCountLessThan" => buff::buff_type_at_most, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit));
@@ -533,6 +537,8 @@ condition_definitions! {
     [1] "LifeLess" => parse::hp_less, reaction_targets_owner(predicate(&[EventKind::HpLost]));
     [1201] "LifeLess" => parse::hp_less, predicate(&[]);
     [1101] "LifeLess" => parse::hp_less_permille, setup_route(SetupStage::RoundStartCondition, 101, &[]);
+    // 12-22 隆冬的盗作 战略布局 104332242 summons a 塔强卡 at its round start below 75/50/25%.
+    [1102] "LifeLess" => parse::hp_less, setup_route(SetupStage::RoundStartCondition, 102, &[]);
     [1103] "LifeLess" => parse::hp_less, setup_route(SetupStage::RoundStart, 1, &[]);
     [1104] "LifeLess" => parse::hp_less, shares_limit_with_equal_threshold(setup_route(SetupStage::RoundStartLate, 0, &[]));
     [1105] "LifeLess" => parse::hp_less, setup_route(SetupStage::AfterRoundStart, 0, &[]);

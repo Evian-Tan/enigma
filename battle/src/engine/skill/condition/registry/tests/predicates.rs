@@ -1304,3 +1304,24 @@ fn incoming_hit_reductions_take_the_incoming_route() {
     );
     assert_eq!(parse(72204, "LifePerGapTimes", &["0".into()]), None);
 }
+
+#[test]
+fn rumbling_stage_and_summon_thresholds_keep_their_round_routes() {
+    // 12-22 隆冬的盗作: 104331006 stages by 轰鸣无间 layers at its round start (504102), dispel
+    // at 4 layers at small round end (504301); 战略布局 summons below 75/50/25% (1102).
+    for (opcode, type_name, args) in [
+        (504102, "HasTypeIdBuffEqual", vec!["104331114".to_owned(), "2".to_owned()]),
+        (504301, "HasTypeIdBuffEqual", vec!["104331114".to_owned(), "4".to_owned()]),
+        (1102, "LifeLess", vec!["750".to_owned()]),
+    ] {
+        assert!(parse(opcode, type_name, &args).is_some(), "{opcode}");
+        assert!(find_key(opcode, type_name).is_some(), "{opcode}");
+    }
+    assert_eq!(
+        find_key(504301, "HasTypeIdBuffEqual").unwrap().role,
+        ConditionRole::Trigger {
+            event: EventKind::SmallRoundEnd,
+            phase: None,
+        }
+    );
+}

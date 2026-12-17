@@ -234,3 +234,53 @@ fn team_buff_type_layer_gate_sums_every_condition_target() {
     assert!(matches("6"));
     assert!(!matches("7"));
 }
+
+#[test]
+fn monster_wide_buff_checks_need_one_monster_to_pass_them_all() {
+    // 12-11 104331002 "19301#信号标记&57301#防空弹幕" on all monsters: fires when the marked
+    // monster lacks 防空弹幕 even if another holds it, not when the marked one holds it.
+    init_config();
+    let mark = exact_condition(19301, "HasBuffId", &["104331118"]);
+    let no_barrage = exact_condition(57301, "NoBuffId", &["104331116"]);
+    let holds = |marked: i64, barraged: i64| {
+        let buffs = |uid: i64| {
+            [(marked, 104331118), (barraged, 104331116)]
+                .into_iter()
+                .filter(|(holder, _)| *holder == uid)
+                .map(|(_, buff_id)| BuffInfo {
+                    buff_id: Some(buff_id),
+                    duration: Some(2),
+                    ..Default::default()
+                })
+                .collect::<Vec<_>>()
+        };
+        let fight = Fight {
+            defender: Some(FightTeam {
+                entitys: [-1, -2]
+                    .into_iter()
+                    .map(|uid| FightEntityInfo {
+                        uid: Some(uid),
+                        team_type: Some(2),
+                        current_hp: Some(100),
+                        buffs: buffs(uid),
+                        ..Default::default()
+                    })
+                    .collect(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let managers = BattleManagers::seeded(&fight);
+        conditions_match(
+            &[mark.clone(), no_barrage.clone()],
+            0,
+            &[-1, -2],
+            Some(&managers),
+            &TargetPool::from_fight(&fight),
+            TargetContext::default(),
+        )
+    };
+
+    assert!(holds(-1, -2));
+    assert!(!holds(-2, -2));
+}

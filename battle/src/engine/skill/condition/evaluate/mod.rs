@@ -117,6 +117,20 @@ pub fn conditions_match(
     pool: &TargetPool,
     context: TargetContext,
 ) -> bool {
+    if judges_each_monster(conditions, condition_targets, pool) {
+        return condition_targets.iter().any(|target_uid| {
+            conditions.iter().all(|condition| {
+                condition_matches(
+                    condition,
+                    source_uid,
+                    std::slice::from_ref(target_uid),
+                    managers,
+                    pool,
+                    context,
+                )
+            })
+        });
+    }
     conditions.iter().all(|condition| {
         condition_matches(
             condition,
@@ -127,6 +141,37 @@ pub fn conditions_match(
             context,
         )
     })
+}
+
+/// Buff checks over several monsters, one of them a "lacks" check, hold when a single monster
+/// passes them all. Official 12-11 1629 (2026-12-15): 104331002 "19301#信号标记&57301#防空弹幕"
+/// on 202 fired in R2/R3 while 塔强卡 held 防空弹幕 and the marked boss did not, and not in R4
+/// (boss dead) with the mark on 塔强卡 itself; official 12-22 1642 R8: 「最后的术式」's
+/// 57210#防空弹幕 passed with only 塔强卡 holding it. Kept to monster sets: an ally-wide
+/// "若不存在其它友方" (2722, 57101 on 101) still means none of them.
+fn judges_each_monster(
+    conditions: &[ParsedCondition],
+    condition_targets: &[i64],
+    pool: &TargetPool,
+) -> bool {
+    const MONSTER_TEAM: i32 = 2;
+    let buff_mode = |condition: &ParsedCondition| match &condition.kind {
+        ParsedConditionKind::BuffId { mode, .. } => Some(mode.clone()),
+        _ => None,
+    };
+    condition_targets.len() > 1
+        && condition_targets
+            .iter()
+            .all(|uid| pool.team_type(*uid) == Some(MONSTER_TEAM))
+        && conditions.iter().all(|condition| {
+            matches!(
+                buff_mode(condition),
+                Some(BuffConditionMode::Present | BuffConditionMode::Absent)
+            )
+        })
+        && conditions
+            .iter()
+            .any(|condition| buff_mode(condition) == Some(BuffConditionMode::Absent))
 }
 
 pub(crate) fn conditions_fire_count(

@@ -1436,3 +1436,55 @@ fn identical_hidden_permanent_marker_grant_keeps_its_uid() {
     assert!(unchanged.change.refreshed.is_empty());
     assert_eq!(manager.active_for(-1).next().unwrap().uid, uid);
 }
+
+#[test]
+fn a_rumbling_chant_ends_at_the_round_start_tick_once_it_has_two_layers() {
+    // 轰鸣无间 104331114 (吟诵, untimed, "10#4"): official 12-22/12-11 keep it at 1 layer and
+    // delete it (duration −1) at 2 layers when the holder's round-start tick runs.
+    crate::test_support::init_config();
+    let fight = Fight {
+        version: Some(7),
+        defender: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(-1),
+                team_type: Some(2),
+                current_hp: Some(100),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let mut manager = BuffManager::default();
+    let mut hp = HpManager::default();
+    manager.seed(&fight);
+    hp.seed(&fight);
+    let chant = BuffCommand::Grant(BuffGrant {
+        origin: CommandOrigin {
+            domain: RuleDomain::Behavior,
+            key: DefinitionKey::new(1, "AddBuff"),
+        },
+        source_uid: -1,
+        target_uid: -1,
+        buff_id: 104331114,
+        amount: None,
+        occurrences: 1,
+        child_uid_reservations: 0,
+        extra_rounds: 0,
+    });
+    let removed = |changes: Vec<BuffReplaceResult>| {
+        changes
+            .iter()
+            .flat_map(|change| change.removed.iter())
+            .map(|removed| (removed.target_uid, removed.buff.buff_id, removed.buff.duration))
+            .collect::<Vec<_>>()
+    };
+
+    manager.execute(&hp, chant.clone()).unwrap();
+    assert!(removed(manager.advance_durations(103)).is_empty());
+    manager.execute(&hp, chant).unwrap();
+    assert_eq!(
+        removed(manager.advance_durations(103)),
+        [(-1, Some(104331114), Some(-1))]
+    );
+}

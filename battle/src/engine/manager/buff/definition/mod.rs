@@ -800,6 +800,18 @@ impl BuffDefinition {
         self.has_include_type(BuffIncludeType::Stacked)
     }
 
+    /// The 轰鸣无间 chants (吟诵 type 14, untimed, stacking "10#4": 104331113/4/5, the only such
+    /// type): at the holder's round-start tick a chant of 2 or more layers ends. Official 12-22
+    /// 1642/1721 and 12-11 1715 (2026-12-15): kept at 1 layer at that tick in all 6 cases, deleted
+    /// (wire duration −1) at 2 layers in all 4; the data says only "若层数达到3层则驱散".
+    pub(super) fn ends_chant_at_tick(&self, layer: i32) -> bool {
+        const CHANT_STATUS: i32 = 14;
+        self.duration == 0
+            && self.status_id == CHANT_STATUS
+            && self.include_entries == [(BuffIncludeType::Stacked.id(), 4)]
+            && layer >= 2
+    }
+
     pub(super) fn has_untimed_stack_cap(&self) -> bool {
         self.duration == 0
             && self.has_include_type(BuffIncludeType::Stacked)

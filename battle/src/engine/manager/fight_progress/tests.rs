@@ -76,6 +76,45 @@ fn legacy_progress_gain_publishes_only_the_amount_that_fits() {
 }
 
 #[test]
+fn legacy_progress_loss_publishes_only_what_the_bar_held() {
+    // 12-22 「支援全局」 "60107#0#-3": 5 → 2 in official 1642; never below empty.
+    let mut fight = Fight {
+        progress: Some(5),
+        progress_max: Some(10),
+        ..Default::default()
+    };
+    let mut manager = FightProgressManager::default();
+    manager.seed(&fight);
+    let lower = |amount| LegacyProgressAdd {
+        origin: CommandOrigin {
+            domain: RuleDomain::Behavior,
+            key: DefinitionKey::new(60107, "ProgressChange"),
+        },
+        amount,
+    };
+
+    assert_eq!(
+        manager.add_legacy(lower(-3)).unwrap(),
+        Some(LegacyProgressDelta {
+            max: 10,
+            delta: -3,
+            spent_on: None,
+        })
+    );
+    assert_eq!(
+        manager.add_legacy(lower(-3)).unwrap(),
+        Some(LegacyProgressDelta {
+            max: 10,
+            delta: -2,
+            spent_on: None,
+        })
+    );
+    assert!(manager.add_legacy(lower(-3)).unwrap().is_none());
+    manager.sync_fight(&mut fight);
+    assert_eq!(fight.progress, Some(0));
+}
+
+#[test]
 fn initialization_owns_the_complete_progress_record() {
     let origin = CommandOrigin {
         domain: RuleDomain::Behavior,

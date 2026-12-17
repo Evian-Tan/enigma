@@ -23,12 +23,16 @@ pub(super) struct ChangeHandler;
 
 enum Change {
     Add(i32),
+    /// Lowers the bar: 12-22 「支援全局」 104331023 "60107#0#-3" ("降低【战线】进度条30%"); official
+    /// 1642 (2026-12-15) shows 251 −3 of max 10 after its hit, 5 → 2 and later 4 → 1.
+    Lower(i32),
     Clear,
 }
 
 fn change(behavior: &ParsedBehavior) -> Option<Change> {
     match (behavior.raw_arity, behavior.args.as_slice()) {
         (2, [0, amount]) if *amount > 0 => Some(Change::Add(*amount)),
+        (2, [0, amount]) if *amount < 0 => Some(Change::Lower(amount.saturating_neg())),
         (2, [1, 0]) => Some(Change::Clear),
         _ => None,
     }
@@ -43,7 +47,7 @@ impl BehaviorHandler for ChangeHandler {
     }
 
     fn unsupported_args(behavior: &ParsedBehavior) -> bool {
-        behavior.raw_arity == 2 && matches!(behavior.args.as_slice(), [0, i32::MIN..=0])
+        behavior.raw_arity == 2 && matches!(behavior.args.as_slice(), [0, 0])
     }
 
     fn validate_slot(slot: &SkillEffectSlot, condition: &str) -> Result<(), BehaviorConfigError> {
@@ -60,6 +64,17 @@ impl BehaviorHandler for ChangeHandler {
                 .into_iter()
                 .all(|target| target.code == SOURCE_TARGET_CODE && target.raw.is_empty());
         let supported = match change(&slot.behavior) {
+            // A skill's own change after its hit: 12-22's 104332231 (+2, "增加20%【战线】进度条")
+            // and 「支援全局」 104331023 (−3); official 1642 shows both as 251 in the cast's step.
+            Some(Change::Add(_) | Change::Lower(_))
+                if matches!(
+                    slot.conditions.as_slice(),
+                    [condition] if crate::engine::skill::condition::registry::AFTER_HIT_KEY
+                        .matches(condition.opcode, &condition.type_name)
+                ) =>
+            {
+                true
+            }
             Some(Change::Add(_)) => {
                 matches!(
                     slot.conditions.as_slice(),
@@ -81,6 +96,7 @@ impl BehaviorHandler for ChangeHandler {
                             && matches!(condition.kind, ParsedConditionKind::RoundInterval { .. })
                     )
             }
+            Some(Change::Lower(_)) => false,
             Some(Change::Clear) => matches!(
                 slot.conditions.as_slice(),
                 [condition] if condition.raw_args.len() == 1
@@ -112,6 +128,10 @@ impl BehaviorHandler for ChangeHandler {
             Change::Add(amount) => BattleCommand::LegacyProgressAdd(LegacyProgressAdd {
                 origin,
                 amount: amount.saturating_mul(context.transfer_count),
+            }),
+            Change::Lower(amount) => BattleCommand::LegacyProgressAdd(LegacyProgressAdd {
+                origin,
+                amount: amount.saturating_mul(context.transfer_count).saturating_neg(),
             }),
             Change::Clear => BattleCommand::LegacyProgressClear(LegacyProgressClear { origin }),
         };

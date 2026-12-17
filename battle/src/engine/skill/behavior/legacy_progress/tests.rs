@@ -107,6 +107,27 @@ fn collect_progress_owners(frame: &SemanticFrame, progress_skill: i32, owners: &
 }
 
 #[test]
+fn a_skills_own_after_hit_progress_change_is_supported_both_ways() {
+    // 12-22: 104332231 "60107#0#2" (+20%) and 「支援全局」 104331023 "60107#0#-3" (−30%).
+    use super::{BehaviorHandler, ChangeHandler};
+
+    let db = crate::test_support::game_data();
+    for skill_id in [104332231, 104331023] {
+        let catalog = SkillEffectCatalog::from_roots(db, [skill_id], []);
+        let slot = catalog
+            .get(skill_id)
+            .unwrap()
+            .slots
+            .iter()
+            .find(|slot| slot.behavior.spec.key.opcode == 60107)
+            .unwrap()
+            .clone();
+        assert!(ChangeHandler::supports(&slot.behavior), "{skill_id}");
+        assert!(ChangeHandler::validate_slot(&slot, "210").is_ok(), "{skill_id}");
+    }
+}
+
+#[test]
 fn legacy_progress_rejects_surplus_action_trigger_arguments() {
     use super::{BehaviorConfigError, BehaviorHandler, ChangeHandler};
 

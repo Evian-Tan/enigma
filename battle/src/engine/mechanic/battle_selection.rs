@@ -25,6 +25,8 @@ fn option_effect(option: i32) -> Option<OptionEffect> {
     match option {
         // 12-22 「最后的术式」: the capture adds the same-named card 104331009 to the hand.
         3303014 => Some(OptionEffect::FieldCard(104_331_009)),
+        // 12-22 「支援全局」: official 1642 (2026-12-15) adds card 104331010 the same way.
+        3303015 => Some(OptionEffect::FieldCard(104_331_010)),
         _ => None,
     }
 }
@@ -109,4 +111,16 @@ pub fn select(managers: &mut BattleManagers, option: i32) -> Option<BattleSelect
             team_type: 0,
         },
     })
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn both_12_22_options_put_their_card_into_play() {
+        // Official 1642: 3303014 adds 104331009 (最后的术式), 3303015 adds 104331010 (支援全局).
+        assert_eq!(
+            super::referenced_skills(&[3303014, 3303015, 3303016]),
+            [104_331_009, 104_331_010]
+        );
+    }
 }
