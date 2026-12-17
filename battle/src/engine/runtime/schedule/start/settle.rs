@@ -126,6 +126,25 @@ pub fn run_before_ai_round_start(
                 )?,
             );
         }
+        if Side::Defender.is(team) && managers.fight_version() == FightVersion::V7 {
+            // The defender side's rules (uid -99999) make their buff check and after-round-start
+            // here: official 0042 (11-5) — 坐标回传 fires 标定炮击 right after 炮管所向 lands, then
+            // sends the enemy special card, all before the enemy acts.
+            for (stage, priority) in [
+                (crate::engine::skill::rule::SetupStage::BuffSync, 0),
+                (crate::engine::skill::rule::SetupStage::AfterRoundStart, 0),
+            ] {
+                append(
+                    &mut result,
+                    drain::run_setup_stage_for_owners(
+                        BattleAccess::new(managers, pool, catalog, determinism, context),
+                        stage,
+                        priority,
+                        &[crate::engine::fight::rules::DEFENDER_SIDE_UID],
+                    )?,
+                );
+            }
+        }
         if Side::Defender.is(team) && managers.field.get(team).is_some() {
             append(
                 &mut result,

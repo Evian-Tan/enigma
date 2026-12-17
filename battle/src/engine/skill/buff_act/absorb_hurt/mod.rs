@@ -10,25 +10,60 @@ use crate::engine::{
 };
 
 pub(crate) fn route(managers: &BattleManagers, command: &mut HpCommand) -> Option<HpCommand> {
-    let HpCommand::Damage(damage) = command else {
-        return None;
-    };
-    if damage.amount <= 0
-        || managers.hp.current(damage.target_uid) <= 0
-        || !matches!(
+    // A skill hit, or a behavior's life loss (11-5 标定炮击 is 30005 LostLife: official 0042 splits
+    // it 564 / 565 with 卡卡尼亚, configEffect 30005 on both).
+    let (amount, target_uid, source_uid, origin, config_effect, damage_from) = match command {
+        HpCommand::Damage(damage) => (
+            &mut damage.amount,
+            damage.target_uid,
+            damage.source_uid,
+            damage.origin,
+            damage.config_effect,
             damage.hurt.damage_from,
-            HurtDamageFromType::Skill | HurtDamageFromType::Additional
+        ),
+        HpCommand::Lose(loss) => {
+            let damage_from = loss.hurt?.damage_from;
+            (
+                &mut loss.amount,
+                loss.target_uid,
+                loss.source_uid,
+                loss.origin,
+                loss.config_effect,
+                damage_from,
+            )
+        }
+        _ => return None,
+    };
+    // Behavior damage is shared too: official 0042/1939 split 30005 (11-5 标定炮击) and 30014
+    // (origin damage) hits with 卡卡尼亚 like skill hits. Periodic (Buff) damage is not.
+    if *amount <= 0
+        || managers.hp.current(target_uid) <= 0
+        || !matches!(
+            damage_from,
+            HurtDamageFromType::Skill
+                | HurtDamageFromType::Additional
+                | HurtDamageFromType::SkillEffect
         )
     {
         return None;
     }
-    let team = managers.entity.team_type(damage.target_uid)?;
+    let team = managers.entity.team_type(target_uid)?;
+    // Only what the enemy deals: 兔毛手袋's 30470171 (the team loses 10% current HP, 30006) is
+    // taken in full in 0042 R4. The enemy side's rules (uid -99999) count as the enemy.
+    let source_team = managers.entity.team_type(source_uid).or(match source_uid {
+        crate::engine::fight::rules::DEFENDER_SIDE_UID => Some(2),
+        crate::engine::fight::rules::ATTACKER_SIDE_UID => Some(1),
+        _ => None,
+    });
+    if source_team == Some(team) {
+        return None;
+    }
     let absorber = managers
         .buff
         .active_features(&managers.hp)
         .into_iter()
         .filter(|feature| {
-            feature.owner_uid != damage.target_uid
+            feature.owner_uid != target_uid
                 && feature.owner_alive
                 && managers.entity.team_type(feature.owner_uid) == Some(team)
                 && managers.entity.roster_lane(feature.owner_uid) == Some(RosterLane::Main)
@@ -44,19 +79,19 @@ pub(crate) fn route(managers: &BattleManagers, command: &mut HpCommand) -> Optio
     if !(1..=1000).contains(rate) {
         return None;
     }
-    let absorbed = crate::engine::damage::scale_permille(damage.amount, *rate);
+    let absorbed = crate::engine::damage::scale_permille(*amount, *rate);
     if absorbed <= 0 {
         return None;
     }
-    damage.amount -= absorbed;
+    *amount -= absorbed;
     Some(HpCommand::Lose(HpLoss {
-        origin: damage.origin,
-        source_uid: damage.source_uid,
+        origin,
+        source_uid,
         target_uid: absorber.owner_uid,
         amount: absorbed,
-        config_effect: damage.config_effect,
+        config_effect,
         hurt: Some(HurtInfoData {
-            from_uid: damage.source_uid,
+            from_uid: source_uid,
             is_crit: false,
             career_restraint: false,
             reduce_hp: 0,

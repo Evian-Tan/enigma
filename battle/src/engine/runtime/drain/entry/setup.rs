@@ -318,12 +318,24 @@ impl SetupStageState {
     }
 }
 
-const AFTER_ROUND_START: SetupSelection<'static> = SetupSelection {
-    stage: SetupStage::AfterRoundStart,
-    priority: 0,
-    owner_uids: None,
-    excluded_owner_uids: &[],
-};
+const DEFENDER_SIDE_ONLY: [i64; 1] = [crate::engine::fight::rules::DEFENDER_SIDE_UID];
+
+/// The attacker round's after-round-start stage. Version 7 leaves the defender side's rules
+/// (uid -99999) to the enemy round start (official 0042, 11-5: 坐标回传's special card).
+fn after_round_start(managers: &BattleManagers) -> SetupSelection<'static> {
+    SetupSelection {
+        stage: SetupStage::AfterRoundStart,
+        priority: 0,
+        owner_uids: None,
+        excluded_owner_uids: if managers.fight_version()
+            == crate::engine::fight::versions::FightVersion::V7
+        {
+            &DEFENDER_SIDE_ONLY
+        } else {
+            &[]
+        },
+    }
+}
 
 pub(crate) fn run_after_round_start_before_deal(
     battle: BattleAccess<'_>,
@@ -334,9 +346,10 @@ pub(crate) fn run_after_round_start_before_deal(
         } else {
             SetupSkillFilter::All
         };
+    let selection = after_round_start(battle.managers);
     run_skill_then_buff_act_setup_stage_filtered(
         battle,
-        AFTER_ROUND_START,
+        selection,
         false,
         filter,
         true,
@@ -354,9 +367,10 @@ pub(super) fn run_after_round_start_at(
         result,
         side_paths: vec![(SetupSide::Attacker, root.clone())],
     };
+    let selection = after_round_start(battle.managers);
     append_skill_setup_stage(
         battle,
-        AFTER_ROUND_START,
+        selection,
         false,
         SetupSkillFilter::Select(&in_round_start_card),
         SetupFrameContainer::Standalone,

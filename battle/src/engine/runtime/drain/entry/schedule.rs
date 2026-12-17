@@ -254,6 +254,7 @@ pub fn run_opening_sync_setup_in_owner_order(
     run_sync_setup_in_owner_order(
         BattleAccess::new(managers, pool, catalog, determinism, context),
         owner_uids,
+        &[],
         &[(SetupStage::BuffSync, 0), (SetupStage::RoundStartLate, 0)],
         if exclude_parent_late {
             SetupSkillFilter::ExcludeParent
@@ -277,6 +278,7 @@ pub fn run_opening_parent_late_setup(
     run_sync_setup_in_owner_order(
         BattleAccess::new(managers, pool, catalog, determinism, context),
         owner_uids,
+        &[],
         &[(SetupStage::RoundStartLate, 0)],
         SetupSkillFilter::ParentOnly,
         false,
@@ -293,9 +295,14 @@ pub fn run_round_sync_setup_in_owner_order(
     context: TargetContext,
     owner_uids: &[i64],
 ) -> Result<DrainResult, DrainError> {
+    // Version 7: the defender side's rules (uid -99999) make their buff check at the enemy
+    // round start instead (official 0042, 11-5 坐标回传).
+    let defender_side = (managers.fight_version() == crate::engine::fight::versions::FightVersion::V7)
+        .then_some(crate::engine::fight::rules::DEFENDER_SIDE_UID);
     run_sync_setup_in_owner_order(
         BattleAccess::new(managers, pool, catalog, determinism, context),
         owner_uids,
+        defender_side.as_slice(),
         &[(SetupStage::BuffSync, 0), (SetupStage::RoundStartLate, 0)],
         SetupSkillFilter::SideRoundStart(1),
         true,
@@ -307,6 +314,7 @@ pub fn run_round_sync_setup_in_owner_order(
 fn run_sync_setup_in_owner_order(
     battle: BattleAccess<'_>,
     owner_uids: &[i64],
+    also_excluded: &[i64],
     schedule: &[(SetupStage, i32)],
     late_skill_filter: SetupSkillFilter<'_>,
     include_late_buff_acts: bool,
@@ -348,6 +356,11 @@ fn run_sync_setup_in_owner_order(
         }
     }
 
+    let excluded = owner_uids
+        .iter()
+        .chain(also_excluded)
+        .copied()
+        .collect::<Vec<_>>();
     for &(stage, priority) in schedule {
         let skill_filter = if stage == SetupStage::RoundStartLate {
             late_skill_filter
@@ -360,7 +373,7 @@ fn run_sync_setup_in_owner_order(
                 stage,
                 priority,
                 owner_uids: (stage == SetupStage::RoundStartLate).then_some([].as_slice()),
-                excluded_owner_uids: owner_uids,
+                excluded_owner_uids: &excluded,
             },
             stage == SetupStage::RoundStartLate,
             skill_filter,
