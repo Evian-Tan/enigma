@@ -146,6 +146,35 @@ impl Defender {
         Ok((entitys, sub_entitys))
     }
 
+    /// A later wave's special monsters (`spMonster`), numbered from `uid_offset` and standing
+    /// past the combat positions, as the opening builds the first group's.
+    pub(crate) fn build_wave_specials(
+        catalog: crate::catalog::BattleCatalog,
+        group_id: i32,
+        monster_max: usize,
+        team_type: i32,
+        uid_offset: usize,
+    ) -> Result<Vec<FightEntityInfo>> {
+        let group = catalog
+            .game_data()
+            .monster_group
+            .get(group_id)
+            .ok_or_else(|| anyhow::anyhow!("MonsterGroup {} not found", group_id))?;
+        monster_ids(&group.sp_monster)
+            .into_iter()
+            .enumerate()
+            .map(|(index, monster_id)| {
+                Self::build_enemy(
+                    catalog,
+                    monster_id,
+                    uid_offset + index,
+                    (monster_max + index + 1) as i32,
+                    team_type,
+                )
+            })
+            .collect()
+    }
+
     fn build_enemy(
         catalog: crate::catalog::BattleCatalog,
         monster_id: i32,

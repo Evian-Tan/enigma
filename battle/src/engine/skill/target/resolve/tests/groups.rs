@@ -536,3 +536,36 @@ fn label_two_target_is_the_label_two_ally_not_the_action_target() {
         );
     }
 }
+
+#[test]
+fn enemy_team_wide_ally_target_includes_the_stage_specials_after_the_mains() {
+    // 4-13's 40120421 tried 401301/401304 on the stage special -11 after the three mains
+    // (captures 0021 and 2026-12-13 19:15).
+    let fight = Fight {
+        defender: Some(FightTeam {
+            entitys: vec![entity_at(-1, 1), entity_at(-2, 2)],
+            sp_entitys: vec![entity_at(-3, 5)],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let base_pool = TargetPool::from_fight(&fight);
+    let managers = BattleManagers::seeded(&fight);
+    let pool = base_pool.runtime_view(&managers);
+
+    assert_eq!(
+        TargetResolver::resolve(
+            &TargetRequest {
+                code: 101,
+                raw: Vec::new(),
+            },
+            1001,
+            -1,
+            &pool,
+            &mut RoundDeterminism::default(),
+            Some(&managers),
+            TargetContext::default(),
+        ),
+        vec![-1, -2, -3]
+    );
+}

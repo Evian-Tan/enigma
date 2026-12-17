@@ -116,6 +116,9 @@ pub struct EntityManager {
     ultimate_kinds: HashMap<i64, ExtraSkillKind>,
     next_special_uid: i64,
     pending_defender_entries: Vec<i64>,
+    /// The stage's own special units (monster group spMonster, first wave and later
+    /// waves); summons are special-lane too but not listed here.
+    stage_specials: Vec<i64>,
 }
 
 impl EntityManager {
@@ -265,7 +268,18 @@ impl EntityManager {
             ultimate_kinds: HashMap::new(),
             next_special_uid: -(largest_existing_index.max(reserved_index) as i64 + 1),
             pending_defender_entries: Vec::new(),
+            stage_specials: fight
+                .defender
+                .iter()
+                .flat_map(|team| team.sp_entitys.iter())
+                .filter_map(|entity| entity.uid)
+                .collect(),
         }
+    }
+
+    /// A defender special unit that the stage itself fields (spMonster), not a summon.
+    pub(crate) fn is_stage_special(&self, uid: i64) -> bool {
+        self.stage_specials.contains(&uid)
     }
 
     #[cfg(test)]
@@ -492,6 +506,37 @@ impl EntityManager {
         }
         self.refresh_passive_sources(catalog.game_data(), entity);
         self.identities.insert(uid, entity.clone());
+    }
+
+    /// Wave-entering special units (a later monster group's `spMonster`): they join the special
+    /// lane and stay there across later waves.
+    pub(crate) fn add_special_entities(&mut self, team_type: i32, entities: &[FightEntityInfo]) {
+        for entity in entities {
+            let Some(uid) = entity.uid else {
+                continue;
+            };
+            let mut entity = entity.clone();
+            if let Some(passives) = self.battle_rule_passives.get(&team_type) {
+                for &skill_id in passives {
+                    if !entity.passive_skill.contains(&skill_id) {
+                        entity.passive_skill.push(skill_id);
+                    }
+                }
+            }
+            self.teams.insert(uid, team_type);
+            self.identities.insert(uid, entity);
+            self.roster_lanes.insert(uid, RosterLane::Special);
+            if team_type == 2 && !self.stage_specials.contains(&uid) {
+                self.stage_specials.push(uid);
+            }
+            if !self.order.contains(&uid) {
+                self.order.push(uid);
+            }
+            if !self.identity_order.contains(&uid) {
+                self.identity_order.push(uid);
+            }
+            self.next_special_uid = self.next_special_uid.min(uid - 1);
+        }
     }
 
     pub(crate) fn replace_team_roster(

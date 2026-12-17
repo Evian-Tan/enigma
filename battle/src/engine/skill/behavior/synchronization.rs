@@ -426,9 +426,13 @@ fn damage_rule_ops(
         damage.hurt.hurt_effect_type = EffectType::Damage as i32;
         command = HpCommand::SettleAccumulatedDamage(*damage);
         ops.push(RuleOp::Command(BattleCommand::Hp(command)));
+        // Officially the tracking buff's BUFFDEL reads configEffect 0 (capture 0021).
         ops.push(RuleOp::Command(BattleCommand::Buff(BuffCommand::Remove(
             BuffRemove {
-                origin,
+                origin: crate::engine::skill::rule::CommandOrigin {
+                    key: crate::engine::skill::rule::DefinitionKey::new(0, "SynchronizationEnd"),
+                    ..origin
+                },
                 target_uid: context.source_uid,
                 selector: BuffRemoveSelector::Uid(buff_uid),
             },

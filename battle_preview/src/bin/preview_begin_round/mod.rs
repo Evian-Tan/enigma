@@ -718,6 +718,26 @@ fn replay_rounds(
         previous_captured_round = captured;
     }
 
+    if run.stopped.is_none()
+        && !battle.end_cloth.is_empty()
+        && battle.rounds.last().is_some_and(|last| last.index == through)
+        && run
+            .outcomes
+            .last()
+            .is_some_and(|round| round.index == through && round.result.is_ok())
+        && let Err(error) = replay_cloth_input(
+            &battle.end_cloth,
+            &mut runtime,
+            resync,
+            &mut resynced,
+            &mut run.cloth_outcomes,
+            &mut export,
+            through + 1,
+        )
+    {
+        run.stopped = Some(format!("cloth after the last round: {error:#}"));
+    }
+
     if compare_end_fight
         && run.stopped.is_none()
         && run

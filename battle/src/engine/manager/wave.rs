@@ -18,6 +18,7 @@ pub(crate) struct WaveRoster {
     pub entering_uids: Vec<i64>,
     pub entitys: Vec<FightEntityInfo>,
     pub sub_entitys: Vec<FightEntityInfo>,
+    pub sp_entitys: Vec<FightEntityInfo>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -26,6 +27,7 @@ pub struct WaveManager {
     current_index: usize,
     monster_max: usize,
     next_uid_offset: usize,
+    next_special_offset: usize,
 }
 
 impl WaveManager {
@@ -48,11 +50,20 @@ impl WaveManager {
                 .filter_map(|entity| (entity.uid < 0).then_some(entity.uid.unsigned_abs() as usize))
                 .max()
                 .unwrap_or_default();
+        // A later wave's special monsters are numbered after every wave's main monsters: 4-13
+        // (battle 1407, 2+3+4+1 mains) brings -11, -12 and -13 with waves 2, 3 and 4 (official
+        // capture 0021), and they stay on through the following waves.
+        let all_mains: usize = group_ids
+            .iter()
+            .filter_map(|group_id| db.monster_group.get(*group_id))
+            .map(|group| monster_ids(&group.monster).len())
+            .sum();
         Self {
             group_ids,
             current_index,
             monster_max: battle.monster_max.max(0) as usize,
             next_uid_offset: configured_offset.max(occupied_offset),
+            next_special_offset: all_mains.max(occupied_offset),
         }
     }
 
@@ -79,11 +90,20 @@ impl WaveManager {
             DEFENDER_TEAM,
             self.next_uid_offset,
         )?;
+        let sp_entitys = Defender::build_wave_specials(
+            catalog,
+            group_id,
+            self.monster_max,
+            DEFENDER_TEAM,
+            self.next_special_offset,
+        )?;
         let entering_uids = entitys
             .iter()
+            .chain(&sp_entitys)
             .filter_map(|entity| entity.uid)
             .collect::<Vec<_>>();
         self.next_uid_offset += entitys.len() + sub_entitys.len();
+        self.next_special_offset += sp_entitys.len();
         self.current_index = next_index;
 
         Ok(Some(WaveRoster {
@@ -91,6 +111,7 @@ impl WaveManager {
             entering_uids,
             entitys,
             sub_entitys,
+            sp_entitys,
         }))
     }
 
@@ -115,7 +136,12 @@ pub fn entering_entities(change: &WaveAdvanced) -> impl Iterator<Item = &FightEn
         .fight
         .defender
         .iter()
-        .flat_map(|team| team.entitys.iter().chain(&team.sub_entitys))
+        .flat_map(|team| {
+            team.entitys
+                .iter()
+                .chain(&team.sub_entitys)
+                .chain(&team.sp_entitys)
+        })
 }
 
 #[cfg(test)]

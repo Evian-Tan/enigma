@@ -228,6 +228,11 @@ buff_act_definitions! {
     (520, "RealHarmFix") => RealHarmFix, effect_time_subscription: false,
         supports: |args| matches!(args, [value] if *value != 0), state_consumer: true, wire: (buff_act::wire::BuffActWireDefinition::add_refresh(DefinitionKey::new(520, "RealHarmFix"), &[EffectType::Realharmfix as i32]));
     (522, "RealHarmSkillEffectFix") => RealHarmSkillEffectFix, effect_time_subscription: false, state_consumer: true, wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(522, "RealHarmSkillEffectFix"), &[EffectType::Realharmskilleffectfix as i32]));
+    // "不优先被选为次要目标" (522001141); 4-13's mechanism units carry it in 22201 (502|511#1|601#10000|705).
+    // Officially the add shows a SELECTLAST marker after FIXEDHURT and INJURY (capture 0021).
+    (705, "SelectLast") => SelectLast, effect_time_subscription: false,
+        supports: |args| args.is_empty(), state_consumer: true,
+        wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(705, "SelectLast"), &[EffectType::Selectlast as i32]));
     (601, "Injury") => Injury, effect_time_subscription: false,
         supports: |args| matches!(args, [value] if *value != 0), state_consumer: true,
         wire: (buff_act::wire::BuffActWireDefinition::add_refresh(DefinitionKey::new(601, "Injury"), &[EffectType::Injury as i32]));

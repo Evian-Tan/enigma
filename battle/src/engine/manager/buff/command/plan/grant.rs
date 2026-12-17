@@ -137,7 +137,7 @@ impl BuffManager {
             .then(|| self.immunity_blocker(request.target_uid, definition.status))
             .flatten();
         let blocker = configured_blocker
-            .map(BuffRejection::Blocked)
+            .map(|blocker| self.configured_rejection(request.target_uid, blocker))
             .or_else(|| immunity.as_ref().map(|(reason, _, _)| *reason));
         // A status a full stack turns into is still resisted (an enemy can
         // resist 天使娜娜's 【魅惑】 even though the 【倾心】 landed).

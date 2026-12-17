@@ -234,14 +234,24 @@ fn non_action_death_settles_after_its_reaction_and_card_cleanup() {
             ..Default::default()
         }),
         defender: Some(FightTeam {
-            entitys: vec![FightEntityInfo {
-                uid: Some(-1),
-                model_id: Some(100101),
-                team_type: Some(2),
-                current_hp: Some(1),
-                passive_skill: vec![2345],
-                ..Default::default()
-            }],
+            // A second enemy keeps the fight going: the death that wins it leaves the cards.
+            entitys: vec![
+                FightEntityInfo {
+                    uid: Some(-1),
+                    model_id: Some(100101),
+                    team_type: Some(2),
+                    current_hp: Some(1),
+                    passive_skill: vec![2345],
+                    ..Default::default()
+                },
+                FightEntityInfo {
+                    uid: Some(-2),
+                    model_id: Some(100101),
+                    team_type: Some(2),
+                    current_hp: Some(10_000),
+                    ..Default::default()
+                },
+            ],
             ..Default::default()
         }),
         ..Default::default()

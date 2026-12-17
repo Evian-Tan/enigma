@@ -47,6 +47,14 @@ impl BehaviorHandler for Handler {
             .field_enemies(context.source_uid)
             .into_iter()
             .filter(|enemy| managers.hp.current(enemy.uid) > 0)
+            // A unit chosen last (705, 4-13's mechanism units) is not a reuse target: officially
+            // the reuse does not fire when only they remain (capture 0021, waves 2 and 3).
+            .filter(|enemy| {
+                !managers.buff.has_buff_act_kind(
+                    enemy.uid,
+                    crate::engine::skill::buff_act::registry::BuffActKind::SelectLast,
+                )
+            })
             .min_by(|left, right| {
                 let share = |uid| {
                     (

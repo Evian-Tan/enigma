@@ -256,7 +256,25 @@ impl TargetResolver {
                 pool.assist_boss(crate::engine::fight::rules::ATTACKER_SIDE_UID)
             }
             TargetRule::BossAllies => pool.boss_allies(source_uid),
-            TargetRule::MainAllies => uids(pool.main_allies(source_uid)),
+            TargetRule::MainAllies => {
+                let mut targets = uids(pool.main_allies(source_uid));
+                // An enemy's team-wide ally skill also reaches the stage's own special units,
+                // after the mains: 4-13's 40120421 tried 401301/401304 on -11 (captures 0021
+                // and 2026-12-13 19:15; 22201 kept them off).
+                if let Some(managers) = managers
+                    && pool.team_type(source_uid) == Some(2)
+                {
+                    let specials = pool
+                        .defender_all
+                        .iter()
+                        .filter(|entity| managers.entity.is_stage_special(entity.uid))
+                        .filter(|entity| !targets.contains(&entity.uid))
+                        .map(|entity| entity.uid)
+                        .collect::<Vec<_>>();
+                    targets.extend(specials);
+                }
+                targets
+            }
             TargetRule::OtherAllies => other_allies(pool, source_uid, context),
             TargetRule::BoundAlly => managers
                 .and_then(|managers| managers.contract.bound_uid(source_uid))

@@ -537,6 +537,19 @@ impl BattleRuntime {
             }
             _ => return None,
         };
+        // A cloth skill that decides the fight ends it: officially 艾吉奥's ultimate killing the
+        // last enemy answers isFinish true (4-13, capture 0021).
+        if !self.round_state.is_finish {
+            let pool = crate::engine::skill::target::TargetPool::from_fight_with_catalog(
+                self.catalog_data
+                    .expect("battle runtime was not constructed with a catalog"),
+                &self.fight,
+            )
+            .runtime_view(&self.managers);
+            if crate::engine::round::outcome::battle_ended(&self.fight, &pool, &self.managers) {
+                self.round_state.is_finish = true;
+            }
+        }
         let mut round = continuation_round_shell(
             &self.fight,
             &self.round_state,
@@ -550,7 +563,12 @@ impl BattleRuntime {
         let hero_sp_attributes = self.managers.hero_sp_attributes(&self.fight);
         let tuning_snapshot =
             skill_type == ClothSkillType::ClothSkill && fight_version == FightVersion::V7;
-        if tuning_snapshot || hero_sp_attributes != self.round_state.hero_sp_attributes {
+        if self.round_state.is_finish {
+            // The cloth skill that ends the fight sends no list (4-13, capture 0021: both
+            // battles' killing ultimates, although the boss had left it).
+            self.round_state.hero_sp_attributes = hero_sp_attributes;
+            round.hero_sp_attributes.clear();
+        } else if tuning_snapshot || hero_sp_attributes != self.round_state.hero_sp_attributes {
             self.round_state.hero_sp_attributes = hero_sp_attributes.clone();
             round.hero_sp_attributes = hero_sp_attributes;
         } else {

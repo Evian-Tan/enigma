@@ -460,12 +460,15 @@ fn rejected_seal_triggers_the_configured_moxie_fallback() {
     )));
     let immune_steps =
         crate::engine::packet::timeline::project_test(&immune_result.frames).unwrap();
+    // 5140006 carries plain 502, so the refusal shows as IMMUNITY 502, like every refusal by
+    // a 502 carrier in the captures.
     assert!(
         immune_steps
             .iter()
             .any(|step| step.act_effect.iter().any(|effect| {
                 effect.effect_type
-                    == Some(sonettobuf::effect_type_enum::EffectType::Buffreject as i32)
+                    == Some(sonettobuf::effect_type_enum::EffectType::Immunity as i32)
+                    && effect.buff_act_id == Some(502)
                     && effect.target_id == Some(-1)
             }))
     );

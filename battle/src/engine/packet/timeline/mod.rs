@@ -409,12 +409,21 @@ fn project_change(
             action_target_uid,
             damage,
             ..
-        }) => vec![EffectPacket::synchronization_damage(
-            *action_target_uid,
-            *damage,
-            wire.version,
-            wire.absorb,
-        )],
+        }) => {
+            let mut effect = EffectPacket::synchronization_damage(
+                *action_target_uid,
+                *damage,
+                wire.version,
+                wire.absorb,
+            );
+            if wire.schema == crate::engine::fight::versions::FightWireSchema::V3_9
+                && let Some(hurt) = &mut effect.hurt_info
+            {
+                hurt.immunity_from_type =
+                    Some(sonettobuf::fight_hurt_info::ImmunityFromType::None as i32);
+            }
+            vec![effect]
+        }
         BattleChange::ExPoint(_) => Vec::new(),
         BattleChange::Eureka(EurekaChanges::Changed { change, .. })
             if change.applied_delta != 0 =>

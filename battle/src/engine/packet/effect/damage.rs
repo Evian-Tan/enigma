@@ -15,19 +15,25 @@ impl EffectPacket {
             max: 0,
             config_effect: damage.config_effect,
             hurt: Some(damage.hurt),
-            assassinate: damage.assassinate,
+            // Officially the synchronization picks' EZIOBIGSKILLDAMAGE hurt info reads
+            // assassinate false although the skill counts as a 刺杀 (4-13 capture 0021: all six
+            // 箭矢同心/锋刃同心 hits); only the finisher's normal hit carries true.
+            assassinate: false,
             effect_type: EffectType::Eziobigskilldamage as i32,
             display_amount: Some(damage.amount),
         };
+        let mut hurt = damage.hurt;
+        // Officially the pick's hurt info shows the damage and reduceHp 0 (capture 0021).
+        hurt.display_amount = Some(damage.amount);
         let mut hurt_info = Self::hurt_info(
             change,
-            damage.hurt,
+            hurt,
             None,
             damage.hurt.hurt_effect_type,
             hurt_info_layout,
             absorb_map_layout,
         );
-        hurt_info.reduce_hp = None;
+        hurt_info.reduce_hp = Some(0);
         hurt_info.career_restraint = Some(damage.hurt.career_restraint);
         ActEffect {
             target_id: Some(target_uid),

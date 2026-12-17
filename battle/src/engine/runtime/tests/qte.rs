@@ -574,3 +574,151 @@ fn ally_psychube_assassination_waits_for_the_synchronization_finisher() {
 
     assert_eq!(casts, [(0, 0), (0, 0), (0, 0), (1, 1)]);
 }
+
+#[test]
+fn ezio_pick_that_kills_the_last_enemy_ends_the_fight_and_keeps_its_cards() {
+    // 4-13 capture 0021: the ultimate that killed the boss answered isFinish true, kept
+    // aiUseCards, sent no REMOVEENTITYCARDS and no heroSpAttributes; each pick's hurt info
+    // shows its damage, reduceHp 0 and assassinate false.
+    crate::test_support::init_config();
+    let mut runtime = runtime(Fight {
+        version: Some(7),
+        attacker: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(10),
+                team_type: Some(1),
+                current_hp: Some(1_000),
+                ex_point: Some(100),
+                ex_point_type: Some(2),
+                attr: Some(sonettobuf::HeroAttribute {
+                    hp: Some(1_000),
+                    attack: Some(1_000),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        defender: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(-1),
+                team_type: Some(2),
+                current_hp: Some(1),
+                model_id: Some(100101),
+                attr: Some(sonettobuf::HeroAttribute {
+                    hp: Some(100_000),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    });
+    let origin = crate::engine::skill::rule::CommandOrigin {
+        domain: crate::engine::skill::rule::RuleDomain::Behavior,
+        key: crate::engine::skill::rule::DefinitionKey::new(100000, "EzioProps"),
+    };
+    runtime
+        .managers
+        .execute_ex_point(
+            crate::engine::manager::ex_point::ExPointCommand::ConfigureSynchronization(
+                crate::engine::manager::ex_point::ExPointConfigureSynchronization {
+                    origin,
+                    target_uid: 10,
+                    definition: crate::engine::manager::ex_point::SynchronizationDefinition::new(
+                        [312301323, 312301333, 312301343],
+                        4,
+                        100,
+                    )
+                    .unwrap(),
+                },
+            ),
+            false,
+        )
+        .unwrap();
+    runtime
+        .managers
+        .execute_buff(crate::engine::manager::buff::BuffCommand::Grant(
+            crate::engine::manager::buff::BuffGrant {
+                origin,
+                source_uid: 10,
+                target_uid: 10,
+                buff_id: 229100,
+                amount: None,
+                occurrences: 1,
+                child_uid_reservations: 0,
+                extra_rounds: 0,
+            },
+        ))
+        .unwrap();
+    runtime.catalog = SkillEffectCatalog::from_roots(
+        config::configs::get(),
+        [312301323, 312301333, 312301343],
+        [],
+    );
+    runtime
+        .managers
+        .execute_card(crate::engine::manager::card::CardCommand::SetAiQueue(
+            crate::engine::manager::card::CardSetAiQueue {
+                origin: crate::engine::skill::rule::CommandOrigin {
+                    domain: crate::engine::skill::rule::RuleDomain::Lifecycle,
+                    key: crate::engine::skill::rule::DefinitionKey::new(0, "TestAiQueue"),
+                },
+                cards: vec![CardInfo {
+                    uid: Some(-1),
+                    skill_id: Some(500),
+                    ..Default::default()
+                }],
+            },
+        ))
+        .unwrap();
+
+    // The picks leave the enemy standing; the finisher's settled hit kills it.
+    let mut replies = Vec::new();
+    for _ in 0..4 {
+        replies.push(
+            runtime
+                .use_cloth_skill(UseClothSkillRequest {
+                    skill_id: Some(1),
+                    from_id: Some(10),
+                    to_id: Some(-1),
+                    r#type: Some(ClothSkillType::EzioBigSkill as i32),
+                })
+                .unwrap(),
+        );
+    }
+    assert!(replies[..3].iter().all(|reply| {
+        reply.round.as_ref().unwrap().is_finish == Some(false)
+    }));
+    let round = replies[3].round.as_ref().unwrap();
+    assert_eq!(runtime.managers.hp.current(-1), 0);
+    assert_eq!(round.is_finish, Some(true));
+    assert_eq!(round.ai_use_cards.len(), 1);
+    assert!(round.hero_sp_attributes.is_empty());
+    fn effects<'a>(steps: &'a [sonettobuf::FightStep], out: &mut Vec<&'a sonettobuf::ActEffect>) {
+        for effect in steps.iter().flat_map(|step| &step.act_effect) {
+            out.push(effect);
+            if let Some(nested) = effect.fight_step.as_ref() {
+                effects(std::slice::from_ref(nested), out);
+            }
+        }
+    }
+    let mut all = Vec::new();
+    effects(&round.fight_step, &mut all);
+    assert!(!all.iter().any(|effect| {
+        effect.effect_type
+            == Some(sonettobuf::effect_type_enum::EffectType::Removeentitycards as i32)
+    }));
+    let pick = all
+        .iter()
+        .find(|effect| {
+            effect.effect_type
+                == Some(sonettobuf::effect_type_enum::EffectType::Eziobigskilldamage as i32)
+        })
+        .unwrap();
+    let hurt = pick.hurt_info.as_ref().unwrap();
+    assert_eq!(hurt.damage, pick.effect_num);
+    assert_eq!(hurt.reduce_hp, Some(0));
+    assert_eq!(hurt.assassinate, Some(false));
+}

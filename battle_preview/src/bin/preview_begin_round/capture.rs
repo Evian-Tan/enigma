@@ -16,6 +16,9 @@ pub(super) struct CapturedBattle {
     pub metadata: PathBuf,
     pub start_cloth: Vec<CapturedCloth>,
     pub rounds: Vec<CapturedRound>,
+    /// Cloth skills after the last round and before the fight ends, such as 艾吉奥's
+    /// synchronization ultimate at the start of a round that never begins (4-13, 0021).
+    pub end_cloth: Vec<CapturedCloth>,
     pub wire_schema: FightWireSchema,
 }
 
@@ -97,6 +100,7 @@ impl CapturedBattle {
             metadata: round_path.to_path_buf(),
             start_cloth: cloth_inputs(parent, 0)?,
             rounds,
+            end_cloth: Vec::new(),
             wire_schema: FightWireSchema::default(),
         })
     }
@@ -246,10 +250,16 @@ fn split_session(files: &[PathBuf]) -> Vec<CapturedBattle> {
                 autos.clear();
             }
             "EndFightRequest" | "EndFightPush" | "EndFightReply" => {
+                if let Some(battle) = current.as_mut() {
+                    battle.end_cloth.append(&mut cloth);
+                }
                 battles.extend(current.take());
             }
             _ => {}
         }
+    }
+    if let Some(battle) = current.as_mut() {
+        battle.end_cloth.append(&mut cloth);
     }
     battles.extend(current);
     battles

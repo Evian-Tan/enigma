@@ -83,6 +83,14 @@ pub(super) fn project_hp(
         })
     };
     if let Some(mut effect) = hp_effect {
+        // 艾吉奥's synchronization finisher settles the accumulated damage as one hit that,
+        // unlike other skill-effect damage, shows careerRestraint (4-13, capture 0021).
+        if !changes.publishes_hit
+            && let (Some(hurt), Some(damage)) = (&mut effect.hurt_info, changes.damage)
+            && hurt.career_restraint.is_none()
+        {
+            hurt.career_restraint = Some(damage.hurt.career_restraint);
+        }
         if wire.schema == FightWireSchema::V3_9
             && let Some(hurt) = &mut effect.hurt_info
         {

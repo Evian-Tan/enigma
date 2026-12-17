@@ -339,6 +339,27 @@ impl BuffManager {
             .sum()
     }
 
+    /// The refusal a resident buff's configured exclusions make. A blocker that carries plain
+    /// 502 shows it as IMMUNITY 502: every 22201 (502 plus excludeTypes 1#1..7) refusal in the
+    /// captures, statuses 1, 2, 4 and 6 (0021, 1915, 0034).
+    pub(super) fn configured_rejection(&self, target_uid: i64, blocker: i32) -> BuffRejection {
+        let immune = self.buffs.iter().any(|active| {
+            active.owner_uid == target_uid
+                && active.buff.buff_id == Some(blocker)
+                && active.definition.as_ref().is_some_and(|resident| {
+                    resident.features().iter().any(|feature| {
+                        feature.kind
+                            == Some(crate::engine::skill::buff_act::registry::BuffActKind::Immunity)
+                    })
+                })
+        });
+        if immune {
+            BuffRejection::Immune(blocker)
+        } else {
+            BuffRejection::Blocked(blocker)
+        }
+    }
+
     pub(super) fn resolve_grant_action(
         &self,
         route: BuffRoute,
@@ -349,7 +370,7 @@ impl BuffManager {
         stack_layer: i32,
     ) -> GrantAction {
         if let Some(blocker) = self.blocking_buff_id(route.target_uid, definition) {
-            return GrantAction::Reject(BuffRejection::Blocked(blocker));
+            return GrantAction::Reject(self.configured_rejection(route.target_uid, blocker));
         }
         if self.buffs.iter().any(|active| {
             active.owner_uid == route.target_uid

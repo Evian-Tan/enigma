@@ -244,7 +244,13 @@ impl BattleManagers {
         };
         self.entity
             .replace_team_roster(catalog, 2, &roster.entitys, &roster.sub_entitys);
-        for entity in roster.entitys.iter().chain(&roster.sub_entitys) {
+        self.entity.add_special_entities(2, &roster.sp_entitys);
+        for entity in roster
+            .entitys
+            .iter()
+            .chain(&roster.sub_entitys)
+            .chain(&roster.sp_entitys)
+        {
             self.register_entity_state(entity);
         }
         fight.cur_wave = Some(roster.wave);

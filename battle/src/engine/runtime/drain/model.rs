@@ -204,6 +204,15 @@ pub(super) fn queued_defeated_owner_card_cleanup(
     {
         return Vec::new();
     }
+    // The death that wins the fight leaves the enemy's cards in place: officially 艾吉奥's
+    // ultimate killing the last enemy shows no REMOVEENTITYCARDS and the reply keeps
+    // aiUseCards (4-13, capture 0021).
+    if !crate::engine::fight::rules::Side::Attacker.is(team_type)
+        && crate::engine::round::outcome::defenders_defeated(pool, managers)
+        && !managers.wave.has_next_wave()
+    {
+        return Vec::new();
+    }
     let origin = crate::engine::skill::rule::CommandOrigin {
         domain: crate::engine::skill::rule::RuleDomain::Lifecycle,
         key: crate::engine::skill::rule::DefinitionKey::new(0, "EntityCardCleanup"),
