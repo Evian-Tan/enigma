@@ -587,6 +587,11 @@ condition_definitions! {
     [2210] "LifeMore" => hp::more_than_permille, attack_only(phased_predicate(&[EventKind::SkillAction], SkillPhase::AfterDamage));
     [2301] "LifeMore" => parse::hp_more, event_trigger(EventKind::SmallRoundEnd, None);
     [2304] "LifeMore" => parse::hp_more, reaction_targets_owner(event_trigger(EventKind::RoundEndAfterSettlement, None));
+    // Timing 302 is RoundEnd for every other condition type (18302, 19302, 51302, 57302, ...).
+    // 2-8 溶解再生 2305: "2302#500" lose 20% current HP / "1302#500" heal 10% lost HP at round
+    // end (official 1204: the >50% loss lands every round the stage enemy is above half).
+    [2302] "LifeMore" => parse::hp_more, event_trigger(EventKind::RoundEnd, None);
+    [1302] "LifeLess" => parse::hp_less, event_trigger(EventKind::RoundEnd, None);
     [744203] "PerHp" => hp::per_hp, predicate(&[EventKind::HpLost]);
     [72203] "LifePerGapTimes" => hp::per_gap_times, predicate(&[EventKind::HpLost]);
     [72204] "LifePerGapTimes" => hp::per_gap_times, incoming_attack_modifier(predicate(&[EventKind::HpLost]));

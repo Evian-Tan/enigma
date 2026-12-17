@@ -384,6 +384,13 @@ impl TargetResolver {
                 highest_attack(&pool.field_enemies(source_uid), managers)
             }
             TargetRule::HighestHpEnemy => highest_hp(source_uid, pool, managers),
+            // Official 1154 R1: 新式教义 sealed the first-position hero of three tied at 1 moxie,
+            // not the skill's selected target, so a tie goes by position.
+            TargetRule::HighestExPointEnemy => {
+                highest_moxie::best(&[], pool.enemies(source_uid, true), managers, None)
+                    .into_iter()
+                    .collect()
+            }
             TargetRule::SecondaryEnemies => {
                 secondary_targets(&pool.field_enemies(source_uid), context)
             }

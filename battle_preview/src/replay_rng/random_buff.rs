@@ -18,7 +18,10 @@ fn ran_type_choices(
         .iter()
         .filter(|slot| {
             behavior::registry::find(&slot.behavior).is_some_and(|definition| {
-                definition.key.opcode == 20022 && definition.key.type_name == "AddBuffRanTypeId"
+                matches!(
+                    (definition.key.opcode, definition.key.type_name),
+                    (20022, "AddBuffRanTypeId") | (20023, "AddBuffRanTypeGroup")
+                )
             }) && behavior::random_arsenal_pool(&slot.behavior).is_none()
         })
         .collect::<Vec<_>>();

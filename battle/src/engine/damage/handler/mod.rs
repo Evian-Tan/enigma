@@ -266,7 +266,7 @@ impl BehaviorHandler for Handler {
                     )
                 });
             }
-            (20016, BehaviorKind::HealCantCrit) => {
+            (20012 | 20016, BehaviorKind::HealCantCrit) => {
                 return heal::noncritical_ops(context, behavior, origin);
             }
             (60232, BehaviorKind::HealByTwoAttr) => {

@@ -887,6 +887,10 @@ behavior_definitions! {
     [20017] "AddBuffRound2" => super::buff::status_duration::Handler, AddBuffRound2, AfterDamage, aggregated_destination;
     [20021] "AddBuffRanId" => super::buff::Handler, AddBuffRanId, AfterDamage, destination, super::buff::supports_random_pool;
     [20022] "AddBuffRanTypeId" => super::buff::Handler, AddBuffRanTypeId, AfterDamage, destination, super::buff::supports_random_pool;
+    // N distinct picks from a pool buff's features, like 20022: 11-11 救治之责 530000611
+    // "【永久增益集合】中的2种" gave 幸运 90011 + 洞察 90041 (official 1225); 3103's counters
+    // draw 【老兵弹组】 bullets through the same arsenal pool.
+    [20023] "AddBuffRanTypeGroup" => super::buff::Handler, AddBuffRanTypeGroup, AfterDamage, destination, super::buff::supports_random_pool;
     [100006] "AddBuffByHeroId" => super::buff::Handler, AddBuffByHeroId, AfterDamage, destination, super::buff::supports_add_buff_by_hero_id;
     [60028] "ConsumePowerSkillRateUp" => super::power_skill_rate::Handler, ConsumePowerSkillRateUp, Immediate, destination, super::power_skill_rate::supports;
     [60029] "RemoveBuffToAddBuff" => super::buff::Handler, RemoveBuffToAddBuff, AfterDamage, destination, arguments::exactly_two;
@@ -1026,6 +1030,9 @@ behavior_definitions! {
     [60282] "ButterflyDamage" => crate::engine::damage::handler::Handler, ButterflyDamage, AfterDamage, destination, crate::engine::damage::handler::supports_butterfly_damage;
     [20001] "Heal" => crate::engine::damage::handler::Handler, Heal, AfterDamage, destination, @flags[Heals], crate::engine::damage::handler::supports_heal;
     [90001] "Heal" => crate::engine::damage::handler::Handler, Heal, AfterDamage, destination, @flags[Heals], crate::engine::damage::handler::supports_heal;
+    // 20012 reads like 20016 in all 8 data uses: [1 = the target's attribute, attr, permille]
+    // (2-8 溶解再生 2305 "回复10%已损失生命" = 1#99#100; 23300313 "回复6%最大生命" = 1#101#60).
+    [20012] "HealCantCrit" => crate::engine::damage::handler::Handler, HealCantCrit, AfterDamage, transfer, @flags[Heals], crate::engine::damage::handler::supports_attr_heal;
     [20016] "HealCantCrit" => crate::engine::damage::handler::Handler, HealCantCrit, AfterDamage, transfer, @flags[Heals], crate::engine::damage::handler::supports_attr_heal;
     [20018] "HealCantCrit" => crate::engine::damage::handler::fatal_heal::Handler, HealCantCrit, Immediate, destination, @flags[Heals];
     [60232] "HealByTwoAttr" => crate::engine::damage::handler::Handler, HealByTwoAttr, AfterDamage, destination, @flags[Heals], crate::engine::damage::handler::supports_two_attr_heal;

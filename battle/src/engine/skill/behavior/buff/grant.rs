@@ -118,10 +118,12 @@ fn random_pool(
     let count_from_pool = count.min(entries.len());
     let pool = match super::registry::find(behavior)?.kind {
         BehaviorKind::AddBuffRanId if count <= entries.len() => RandomPool::Ordinary(entries),
-        BehaviorKind::AddBuffRanTypeId => match super::arsenal::select(catalog, &entries).ok()? {
-            Some(bullets) => RandomPool::Arsenal(bullets),
-            None => RandomPool::Ordinary(entries),
-        },
+        BehaviorKind::AddBuffRanTypeId | BehaviorKind::AddBuffRanTypeGroup => {
+            match super::arsenal::select(catalog, &entries).ok()? {
+                Some(bullets) => RandomPool::Arsenal(bullets),
+                None => RandomPool::Ordinary(entries),
+            }
+        }
         _ => return None,
     };
     Some((count_from_pool, pool))
@@ -147,7 +149,7 @@ pub(super) fn random_pool_grant_commands(
                 .managers
                 .buff
                 .has_buff_id(context.target_uid, *buff_id),
-            BehaviorKind::AddBuffRanTypeId => true,
+            BehaviorKind::AddBuffRanTypeId | BehaviorKind::AddBuffRanTypeGroup => true,
             _ => false,
         })
         .collect::<Vec<_>>();

@@ -38,6 +38,7 @@ pub(super) enum TargetRule {
     LowestHpPercentageEnemy,
     HighestAttackEnemy,
     HighestHpEnemy,
+    HighestExPointEnemy,
     SecondaryEnemies,
     EnemyMostShell,
     EnemyMostQueuedAttacks,
@@ -152,6 +153,7 @@ pub fn targets_enemy(code: i32) -> Option<bool> {
         | TargetRule::LowestHpPercentageEnemy
         | TargetRule::HighestAttackEnemy
         | TargetRule::HighestHpEnemy
+        | TargetRule::HighestExPointEnemy
         | TargetRule::SecondaryEnemies
         | TargetRule::EnemyMostShell
         | TargetRule::EnemyMostQueuedAttacks
@@ -250,6 +252,8 @@ pub(super) fn target_rule(code: i32) -> Option<TargetRule> {
         210 => TargetRule::LowestHpPercentageEnemy,
         207 => TargetRule::HighestAttackEnemy,
         208 => TargetRule::HighestHpEnemy,
+        // "激情最高的敌方" (7-19 新式教义 119100521 seals it; 2423 / 804830111 / 1252013 / 724131-3).
+        211 => TargetRule::HighestExPointEnemy,
         216 | 252 => TargetRule::SecondaryEnemies,
         235 => TargetRule::EnemyMostShell,
         244 => TargetRule::EnemyMostQueuedAttacks,

@@ -22,6 +22,7 @@ pub enum BehaviorKind {
     AddBuffWhenTeamLostPower,
     AddBuffRanId,
     AddBuffRanTypeId,
+    AddBuffRanTypeGroup,
     AddBuffByHeroId,
     AddTargetBuffByPoison,
     AddBuffRound,
