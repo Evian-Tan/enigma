@@ -26,6 +26,15 @@ impl BehaviorHandler for Handler {
                     origin: super::command_origin(behavior).expect("registered behavior"),
                     target_uid: context.target_uid,
                     distance: behavior.args[0],
+                    config_effect: if matches!(
+                        context.source_uid,
+                        crate::engine::fight::rules::ATTACKER_SIDE_UID
+                            | crate::engine::fight::rules::DEFENDER_SIDE_UID
+                    ) {
+                        0
+                    } else {
+                        behavior.spec.key.opcode
+                    },
                 },
             ))]
         })

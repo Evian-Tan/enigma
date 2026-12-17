@@ -18,7 +18,7 @@ mod opening;
 mod permissions;
 mod redeal;
 pub use action_phase::RefilledCardSource;
-pub(crate) use permissions::consumes_action_point;
+pub(crate) use permissions::{consumes_action_point, special_card_uses_action_point};
 pub mod pool;
 pub(crate) mod prepared;
 mod sovereign;
@@ -31,8 +31,8 @@ pub mod types;
 pub use change::CardChange;
 pub use command::{
     CARD_ENERGY_CLEAR_ORIGIN, CARD_PLAY_ORIGIN, CardAddCrystal, CardAddFieldCard, CardAddGenerated,
-    CardAddHedone,
-    CardAddMissingPrecast, CardAddPrecast, CardAddTemporary, CardAddUniversal, CardChangeKind,
+    CardAddHedone, CardAddMissingPrecast, CardAddPrecast, CardAddSpCard, CardAddTemporary,
+    CardAddUniversal, CardChangeKind,
     CardChanges, CardCommand, CardCommandError, CardConsumeForEffect, CardConsumptionKind,
     CardConvertRefilled, CardDeckRankUpRange, CardEnchantHand, CardEnergyAllocation,
     CardEnergyChange, CardGenerateDeck, CardHandLimitChange, CardInitialSovereignBoost,

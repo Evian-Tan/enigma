@@ -257,3 +257,54 @@ fn restored_depleted_roster_is_terminal() {
         BattleOutcome::Victory
     );
 }
+
+#[test]
+fn a_survival_battle_is_won_once_its_rounds_are_over() {
+    init_config();
+    // 11-5 野菊花 (battle 101103, winCondition 6#4): officially round 4 ends with isFinish and a
+    // win (2026-12-15 capture).
+    let hero = |hp| FightEntityInfo {
+        uid: Some(10),
+        team_type: Some(1),
+        current_hp: Some(hp),
+        attr: Some(HeroAttribute {
+            hp: Some(100),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let fight = |round, hp| Fight {
+        battle_id: Some(101103),
+        cur_round: Some(round),
+        attacker: Some(FightTeam {
+            entitys: vec![hero(hp)],
+            ..Default::default()
+        }),
+        defender: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(-1),
+                team_type: Some(2),
+                current_hp: Some(100),
+                attr: Some(HeroAttribute {
+                    hp: Some(100),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let outcome = |round, hp| {
+        let fight = fight(round, hp);
+        let pool = TargetPool::from_fight(&fight);
+        let managers = BattleManagers::seeded(&fight);
+        let mut state = RoundState::start(&fight);
+        let finished = finish_if_battle_ended(&mut state, &fight, &pool, &managers);
+        (finished, battle_outcome(&fight, &pool, &managers))
+    };
+
+    assert_eq!(outcome(4, 100), (false, BattleOutcome::Unfinished));
+    assert_eq!(outcome(5, 100), (true, BattleOutcome::Victory));
+    assert_eq!(outcome(5, 0), (true, BattleOutcome::Defeat));
+}

@@ -17,6 +17,31 @@ pub(super) fn permits(card: &CardInfo, restriction: i32) -> bool {
         .any(|info| info.key == Some(restriction))
 }
 
+/// Whether a special card (one a side owns rather than a hero, other than a universal card)
+/// costs an action point: only its type says so, as the client's playActCost reads it. 8-19's
+/// deck 【空弹壳】 is CardDeckUseActPoint; 11-5's 「寻找掩护」 (type 0) is free (official
+/// 2026-12-15 capture: 5 cards played on 3 action points, 2 of them 寻找掩护). `None` for any
+/// other card.
+pub(crate) fn special_card_uses_action_point(card: &CardInfo) -> Option<bool> {
+    use sonettobuf::card_info::CardType;
+
+    let owner = card.uid.unwrap_or_default();
+    let skill_id = card.skill_id.unwrap_or_default();
+    if !matches!(
+        owner,
+        crate::engine::fight::rules::ATTACKER_SIDE_UID | crate::engine::fight::rules::DEFENDER_SIDE_UID
+    ) || super::UniversalCardSkill::try_from(skill_id).is_ok()
+    {
+        return None;
+    }
+    Some(matches!(
+        card.card_type,
+        Some(card_type)
+            if card_type == CardType::RougeSp as i32
+                || card_type == CardType::CardDeckUseActPoint as i32
+    ))
+}
+
 pub(crate) fn consumes_action_point(card: &CardInfo) -> bool {
     card.card_type != Some(sonettobuf::card_info::CardType::Skill3 as i32)
         && permits(card, NOT_USE_ACTION_POINT)

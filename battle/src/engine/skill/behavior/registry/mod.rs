@@ -1058,6 +1058,7 @@ behavior_definitions! {
     [60135] "ShellUseSkill" => super::shell::Handler, ShellUseSkill, Immediate, destination, super::shell::supports_use_skill;
     [60245] "CrystalAddCard" => super::crystal_card::Handler, CrystalAddCard, Immediate, destination, super::crystal_card::supports_arguments;
     [60096] "CardDeckGenerate" => super::card_deck::Handler, CardDeckGenerate, AfterDamage, destination, super::card_deck::supports_arguments;
+    [60006] "AddSpCard" => super::sp_card::Handler, AddSpCard, Immediate, destination, super::sp_card::supports_arguments;
     [60065] "AttrFixByBurnLayerAndExtraBurnHurt" => super::attr_fix_by_burn_layer::Handler, AttrFixByBurnLayerAndExtraBurnHurt, Immediate, modifier;
     [60033] "AttrFixByLoseHp" => super::attr_fix_by_lost_hp::Handler, AttrFixByLoseHp, Immediate, modifier;
     [10010] "AttrFixExPoint" => super::attr_fix_by_moxie::Handler, AttrFixExPoint, Immediate, modifier;

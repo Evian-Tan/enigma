@@ -49,6 +49,7 @@ impl OpeningDeal {
         match kind {
             CardChangeKind::GeneratedAdded
             | CardChangeKind::OwnedGeneratedAdded
+            | CardChangeKind::SpCardAdded
             | CardChangeKind::HedoneAdded
             | CardChangeKind::CrystalAdded
             | CardChangeKind::PrecastAdded

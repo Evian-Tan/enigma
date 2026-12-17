@@ -105,6 +105,40 @@ pub(super) fn add_field_card(
     })
 }
 
+pub(super) fn add_sp_card(
+    manager: &mut CardManager,
+    add: CardAddSpCard,
+) -> Result<CardChanges, CardCommandError> {
+    use crate::engine::fight::rules::Side;
+
+    if add.skill_id <= 0 || add.team_type == 0 {
+        return Err(CardCommandError::InvalidCommand);
+    }
+    // Only the player's side keeps a hand.
+    let added = Side::Attacker.is(add.team_type).then(|| {
+        manager.add_to_hand_for(
+            0,
+            CardInfo {
+                uid: Some(0),
+                skill_id: Some(add.skill_id),
+                hero_id: Some(0),
+                temp_card: Some(false),
+                ..Default::default()
+            },
+        )
+    });
+    Ok(CardChanges {
+        operation: Some(CardChange::SpCardAdd {
+            target_uid: add.target_uid,
+            skill_id: add.skill_id,
+            reserve_id: 0,
+            team_type: add.team_type,
+        }),
+        added,
+        ..CardChanges::new(Some(add.origin), CardChangeKind::SpCardAdded)
+    })
+}
+
 pub(super) fn add_generated(
     manager: &mut CardManager,
     add: CardAddGenerated,

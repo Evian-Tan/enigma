@@ -7,6 +7,9 @@ pub struct MoveFrontCommand {
     pub origin: CommandOrigin,
     pub target_uid: i64,
     pub distance: i32,
+    /// The MOVEFRONT's configEffect: the behavior for a unit's skill, 0 for a side's special
+    /// card (11-5 「寻找掩护」, official 2026-12-15 capture).
+    pub config_effect: i32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,6 +22,7 @@ pub struct PositionChange {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MoveFrontChanges {
     pub origin: CommandOrigin,
+    pub config_effect: i32,
     pub target: PositionChange,
     pub displaced: Vec<PositionChange>,
 }
@@ -93,10 +97,12 @@ impl EntityManager {
         }))
     }
 
+    /// `None` when the target already stands where the move would take it: officially a second
+    /// 「寻找掩护」 on the front unit shows no MOVEFRONT at all (11-5, 2026-12-15 capture).
     pub(crate) fn execute_move_front(
         &mut self,
         command: MoveFrontCommand,
-    ) -> Result<MoveFrontChanges, MoveFrontError> {
+    ) -> Result<Option<MoveFrontChanges>, MoveFrontError> {
         if command.distance <= 0 {
             return Err(MoveFrontError::InvalidCommand);
         }
@@ -117,6 +123,9 @@ impl EntityManager {
         }
 
         let after = before.saturating_sub(command.distance).max(1);
+        if after == before {
+            return Ok(None);
+        }
         let mut displaced = self
             .identities
             .iter()
@@ -146,14 +155,15 @@ impl EntityManager {
             .expect("position owner validated the target")
             .position = Some(after);
 
-        Ok(MoveFrontChanges {
+        Ok(Some(MoveFrontChanges {
             origin: command.origin,
+            config_effect: command.config_effect,
             target: PositionChange {
                 uid: command.target_uid,
                 before,
                 after,
             },
             displaced,
-        })
+        }))
     }
 }

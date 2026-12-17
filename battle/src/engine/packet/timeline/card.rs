@@ -379,6 +379,18 @@ pub(super) fn project_card(
             temporary.config_effect = Some(config_effect);
             vec![added, temporary]
         }
+        // Officially a bare SPCARDADD naming the card and the side, configEffect 60006 (11-5
+        // 野菊花, 2026-12-15 capture); the hand itself shows in the round's card lists.
+        CardChangeKind::SpCardAdded => changes
+            .operation
+            .clone()
+            .map(|operation| {
+                let mut effect = CardPacket::from_change(operation);
+                effect.config_effect = changes.origin.map(|origin| origin.key.opcode);
+                effect
+            })
+            .into_iter()
+            .collect(),
         // Officially Addsphandcard naming the skill and carrying the card (30010702,
         // capture of 2026-12-13 01:32); the cloth reply then pushes the hand.
         CardChangeKind::SidePrecastAdded => changes

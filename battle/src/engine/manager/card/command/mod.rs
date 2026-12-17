@@ -72,6 +72,19 @@ pub struct CardAddFieldCard {
     pub team_type: i32,
 }
 
+/// 60006 AddSpCard: a side's special card (11-5 野菊花's 「寻找掩护」 530000435). On the
+/// player's side it joins the hand as a permanent unowned card (uid 0, hero 0); the enemy side's
+/// copy only shows as its SPCARDADD (official 2026-12-15 capture: the player's hand grew by one
+/// card a round while both sides' rules fired).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CardAddSpCard {
+    pub origin: CommandOrigin,
+    /// The side (or entity) the card is announced on: the effect's target.
+    pub target_uid: i64,
+    pub skill_id: i32,
+    pub team_type: i32,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CardAddGenerated {
     pub origin: CommandOrigin,
@@ -498,6 +511,7 @@ pub enum CardCommand {
     },
     AddGenerated(CardAddGenerated),
     AddFieldCard(CardAddFieldCard),
+    AddSpCard(CardAddSpCard),
     GenerateDeck(CardGenerateDeck),
     AddHedone(CardAddHedone),
     InsertSovereign(CardInsertSovereign),
@@ -662,6 +676,7 @@ impl CardCommand {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CardChangeKind {
     QueuedAreasReported,
+    SpCardAdded,
     SovereignCharged,
     SovereignUnlocked,
     HedoneUnlocked,

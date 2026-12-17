@@ -173,7 +173,8 @@ fn run_card_refill(
     )?;
     let card_mechanic = crate::engine::mechanic::card::CardMechanic;
     loop {
-        let needs_normal_card = card_mechanic.refill_hand_len(managers, pool) < hand_size;
+        let needs_normal_card = card_mechanic.refill_hand_len(managers, pool) < hand_size
+            && !card_mechanic.special_cards_fill_hand(managers, pool);
         let ready_normal = if stage == CardRefillStage::Opening {
             Vec::new()
         } else if needs_normal_card {

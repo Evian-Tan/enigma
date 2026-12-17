@@ -6,6 +6,7 @@ mod attr_fix_by_moxie;
 pub mod buff;
 pub mod card;
 mod card_deck;
+mod sp_card;
 pub mod card_copy;
 pub mod card_limit;
 pub mod career;

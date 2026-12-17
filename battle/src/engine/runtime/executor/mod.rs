@@ -418,9 +418,9 @@ pub(crate) fn execute_rule_op(
             }
             Ok(RuleOutcome::Entity(Box::new(changes)))
         }
-        RuleOp::Command(BattleCommand::MoveFront(command)) => Ok(RuleOutcome::MoveFront(
-            managers.execute_move_front(command)?,
-        )),
+        RuleOp::Command(BattleCommand::MoveFront(command)) => Ok(managers
+            .execute_move_front(command)?
+            .map_or(RuleOutcome::StateChanged, RuleOutcome::MoveFront)),
         RuleOp::Command(BattleCommand::MoveBack(command)) => Ok(managers
             .execute_move_back(command)?
             .map_or(RuleOutcome::StateChanged, RuleOutcome::MoveBack)),

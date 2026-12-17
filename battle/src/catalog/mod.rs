@@ -290,6 +290,24 @@ impl BattleCatalog {
             .map(|battle| battle.max_round)
     }
 
+    /// winCondition `6#N`: the attackers win once round N is over with any of them standing
+    /// (11-5 野菊花 `6#4`: official 2026-12-15 capture ends round 4 with isFinish and a win).
+    pub(crate) fn battle_survive_rounds(self, battle_id: i32) -> Option<i32> {
+        let mut parts = self
+            .game_data
+            .battle
+            .get(battle_id)?
+            .win_condition
+            .split('#');
+        (parts.next()?.trim().parse::<i32>().ok()? == 6).then_some(())?;
+        parts
+            .next()?
+            .trim()
+            .parse::<i32>()
+            .ok()
+            .filter(|rounds| *rounds > 0)
+    }
+
     pub(crate) fn battle_win_target_model(self, battle_id: i32) -> Option<i32> {
         let mut parts = self
             .game_data

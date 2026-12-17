@@ -72,7 +72,7 @@ impl BattleManagers {
     pub(crate) fn execute_move_front(
         &mut self,
         command: entity::position::MoveFrontCommand,
-    ) -> Result<entity::position::MoveFrontChanges, entity::position::MoveFrontError> {
+    ) -> Result<Option<entity::position::MoveFrontChanges>, entity::position::MoveFrontError> {
         self.entity.execute_move_front(command)
     }
 

@@ -111,6 +111,9 @@ pub(crate) fn battle_outcome(
     if attackers_defeated(pool, managers) {
         return BattleOutcome::Defeat;
     }
+    if survival_reached(fight, managers) {
+        return BattleOutcome::Victory;
+    }
     if round_limit_reached(fight, managers) {
         BattleOutcome::OutOfRounds
     } else {
@@ -124,11 +127,25 @@ pub(crate) fn finish_if_battle_ended(
     pool: &TargetPool,
     managers: &BattleManagers,
 ) -> bool {
-    if battle_ended(fight, pool, managers) || round_limit_reached(fight, managers) {
+    if battle_ended(fight, pool, managers)
+        || survival_reached(fight, managers)
+        || round_limit_reached(fight, managers)
+    {
         state.is_finish = true;
         return true;
     }
     false
+}
+
+/// A survival battle (winCondition `6#N`) is won once round N is over and the attackers still
+/// stand. Like the round limit it is read after the played round advanced the counter.
+pub(crate) fn survival_reached(fight: &Fight, managers: &BattleManagers) -> bool {
+    managers
+        .catalog()
+        .battle_survive_rounds(fight.battle_id.unwrap_or_default())
+        .is_some_and(|rounds| {
+            fight.cur_round.unwrap_or_default() > rounds && !team_defeated(1, managers)
+        })
 }
 
 pub(crate) fn round_limit_reached(fight: &Fight, managers: &BattleManagers) -> bool {

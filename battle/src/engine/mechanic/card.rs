@@ -211,6 +211,9 @@ impl CardMechanic {
         managers: &BattleManagers,
         catalog: &crate::engine::skill::effect::catalog::SkillEffectCatalog,
     ) -> bool {
+        if let Some(uses) = crate::engine::manager::card::special_card_uses_action_point(card) {
+            return uses;
+        }
         (!card.temp_card.unwrap_or_default() || self.is_device_card(managers, card))
             && crate::engine::manager::card::consumes_action_point(card)
             && crate::engine::skill::buff_act::action_point::skill_uses_action_point(
@@ -454,12 +457,37 @@ impl CardMechanic {
             .count()
     }
 
+    /// With free special cards in hand the refill also stops at this many cards in all: 11-5
+    /// 野菊花's hands after the refills of rounds 1–3 held 8+1, 8+2 and 7+3 cards (normal +
+    /// 「寻找掩护」, official 2026-12-15 capture).
+    const SPECIAL_CARD_HAND_CAP: usize = 10;
+
+    /// Whether free special cards (`special_card_uses_action_point` is `Some(false)`) have
+    /// filled the hand: they take no normal slot but still count toward the 10-card cap.
+    pub fn special_cards_fill_hand(&self, managers: &BattleManagers, pool: &TargetPool) -> bool {
+        let free_special = managers
+            .card
+            .hand()
+            .iter()
+            .filter(|card| {
+                crate::engine::manager::card::special_card_uses_action_point(card) == Some(false)
+            })
+            .count();
+        free_special > 0
+            && self.refill_hand_len(managers, pool) + free_special >= Self::SPECIAL_CARD_HAND_CAP
+    }
+
     pub fn counts_toward_hand_limit(
         &self,
         card: &CardInfo,
         managers: &BattleManagers,
         pool: &TargetPool,
     ) -> bool {
+        // A free special card takes no normal hand slot (11-5's 「寻找掩护」: 8 normal cards
+        // plus 1, then 2 of them after the round 1 and 2 refills).
+        if crate::engine::manager::card::special_card_uses_action_point(card) == Some(false) {
+            return false;
+        }
         (!card.temp_card.unwrap_or_default() || self.is_device_card(managers, card))
             && pool
                 .entity(card.uid.unwrap_or_default())

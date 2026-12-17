@@ -8,7 +8,7 @@ impl EffectPacket {
             target_id: Some(changes.target.uid),
             effect_type: Some(EffectType::Movefront as i32),
             effect_num: Some(changes.target.after),
-            config_effect: Some(changes.origin.key.opcode),
+            config_effect: Some(changes.config_effect),
             reserve_str: Some(
                 changes
                     .displaced

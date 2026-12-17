@@ -105,8 +105,10 @@ fn move_front_reorders_only_the_target_team() {
             },
             target_uid: 12,
             distance: 99,
+            config_effect: 60061,
         })
-        .unwrap();
+        .unwrap()
+        .expect("the unit moves forward");
 
     assert_eq!(
         changes.target,
@@ -1012,4 +1014,44 @@ fn passive_overrides_follow_roster_order() {
             .collect::<Vec<_>>(),
         roster
     );
+}
+
+#[test]
+fn move_front_at_the_front_changes_nothing() {
+    let fight = Fight {
+        attacker: Some(FightTeam {
+            entitys: vec![
+                FightEntityInfo {
+                    uid: Some(11),
+                    team_type: Some(1),
+                    position: Some(1),
+                    ..Default::default()
+                },
+                FightEntityInfo {
+                    uid: Some(12),
+                    team_type: Some(1),
+                    position: Some(2),
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let mut manager = EntityManager::seed(&fight);
+
+    // Officially a second 「寻找掩护」 on the front unit shows no MOVEFRONT (11-5, 2026-12-15).
+    let changes = manager
+        .execute_move_front(position::MoveFrontCommand {
+            origin: CommandOrigin {
+                domain: RuleDomain::Behavior,
+                key: DefinitionKey::new(60061, "MoveFront"),
+            },
+            target_uid: 11,
+            distance: 1,
+            config_effect: 0,
+        })
+        .unwrap();
+
+    assert!(changes.is_none());
 }

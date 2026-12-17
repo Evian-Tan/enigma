@@ -257,6 +257,7 @@ pub enum BehaviorKind {
     UseExtraSkill,
     CrystalAddCard,
     CardDeckGenerate,
+    AddSpCard,
     ConsumeBuffCreatePrecast,
     AddCardRankNext,
     AddCardRankByEffectTag,
