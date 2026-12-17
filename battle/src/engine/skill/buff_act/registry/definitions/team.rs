@@ -59,7 +59,7 @@ buff_act_definitions! {
     // 12-12/12-13 and of 8-19's 预备开火 on 12-14).
     (838, "CountContinueChannel") => CountContinueChannel,
         events: [EventKind::RoundStart, EventKind::RoundEndAfterFinalSettlement],
-        scoped_runtime: |context| buff_act::count_continue_channel::scoped_rule_ops(context.managers, context.subscriber, context.event?),
+        scoped_runtime: buff_act::count_continue_channel::context_scoped_rule_ops,
         supports: buff_act::count_continue_channel::supports,
         references: references_for_feature,
         wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(838, "CountContinueChannel"), &[EffectType::None as i32])

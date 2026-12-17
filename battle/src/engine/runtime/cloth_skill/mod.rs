@@ -217,10 +217,12 @@ impl BattleRuntime {
                         owner.ex_skill_level.unwrap_or_default(),
                         bound.career?,
                     )?;
+                // Officially both contract buffs take the next uid each (child lane): 1023 and
+                // 1024 after a start reply ending at 1022 (2332, 2338; 0016 1014/1015).
                 let grant = |target_uid, buff_id| {
                     crate::engine::skill::rule::output::RuleOp::Command(
                         crate::engine::skill::rule::output::BattleCommand::Buff(
-                            crate::engine::manager::buff::BuffCommand::Grant(
+                            crate::engine::manager::buff::BuffCommand::GrantUsingChildUid(
                                 crate::engine::manager::buff::BuffGrant {
                                     origin,
                                     source_uid: owner_uid,

@@ -120,3 +120,91 @@ fn round_start_leaves_a_running_count_alone() {
         Some(Vec::new())
     );
 }
+
+#[test]
+fn a_spent_channel_aims_a_group_spell_at_its_pick_and_keeps_the_group() {
+    // 欢颂 casts 天使的邀约 (logic target 202) "on the enemy with the lowest HP%" (210):
+    // officially that enemy is only the main target and every enemy is hit (2332 round 2).
+    crate::test_support::init_config();
+    let enemy = |uid, hp| sonettobuf::FightEntityInfo {
+        uid: Some(uid),
+        team_type: Some(2),
+        current_hp: Some(hp),
+        attr: Some(sonettobuf::HeroAttribute {
+            hp: Some(100),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let fight = sonettobuf::Fight {
+        attacker: Some(sonettobuf::FightTeam {
+            entitys: vec![sonettobuf::FightEntityInfo {
+                uid: Some(10),
+                team_type: Some(1),
+                current_hp: Some(100),
+                attr: Some(sonettobuf::HeroAttribute {
+                    hp: Some(100),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        defender: Some(sonettobuf::FightTeam {
+            entitys: vec![enemy(-1, 90), enemy(-2, 30)],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let managers = BattleManagers::seeded(&fight);
+    let pool = crate::engine::skill::target::TargetPool::from_fight(&fight).runtime_view(&managers);
+    let mut determinism = crate::engine::runtime::determinism::RoundDeterminism::default();
+
+    assert_eq!(
+        cast_target(&managers, &pool, &mut determinism, 10, 31000507, 210),
+        SkillTarget::Explicit(-2)
+    );
+    // A single-target spell keeps the channel's rule as its target.
+    assert_eq!(
+        cast_target(&managers, &pool, &mut determinism, 10, 31000457, 210),
+        SkillTarget::LogicRule(210)
+    );
+}
+
+#[test]
+fn a_count_spent_by_a_reduction_casts_at_once_and_leaves() {
+    // 0016 round 2: 餍足的一餐's 60094 took 欢颂 to 0 and 天使的邀约 followed in that step,
+    // then the channel left with configEffect 0.
+    crate::test_support::init_config();
+    let managers = managers_with_count(0);
+    let fight = sonettobuf::Fight::default();
+    let pool = crate::engine::skill::target::TargetPool::from_fight(&fight).runtime_view(&managers);
+    let mut determinism = crate::engine::runtime::determinism::RoundDeterminism::default();
+    let origin = crate::engine::skill::rule::CommandOrigin {
+        domain: crate::engine::skill::rule::RuleDomain::Behavior,
+        key: DefinitionKey::new(60094, "ReduceCastChannelCount"),
+    };
+
+    let ops = spent_by_reduction_ops(&managers, &pool, &mut determinism, -1, 21, origin);
+
+    assert!(matches!(
+        ops.as_slice(),
+        [
+            RuleOp::Skill(SkillInvocation {
+                plan: SkillRequest {
+                    skill_id: 31000505,
+                    source_uid: -1,
+                },
+                ..
+            }),
+            RuleOp::Command(BattleCommand::Buff(BuffCommand::Remove(BuffRemove {
+                target_uid: -1,
+                selector: BuffRemoveSelector::Uid(21),
+                origin: crate::engine::skill::rule::CommandOrigin {
+                    key: DefinitionKey { opcode: 0, .. },
+                    ..
+                },
+            })))
+        ]
+    ));
+}

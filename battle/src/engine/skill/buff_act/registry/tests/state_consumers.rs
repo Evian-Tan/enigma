@@ -27,7 +27,8 @@ fn each_change_attr_requires_exact_attribute_arguments() {
     assert!(!supports(&[205, -1, 102, 150]));
     assert!(!supports(&[205, 0, 999, 150]));
     assert!(!supports(&[205, 0, 102, -1]));
-    assert!(!supports(&[101, 40, 101, 40]));
+    // 天使娜娜's 灵与肉 exchanges max HP both ways (capture 0016).
+    assert!(supports(&[101, 40, 101, 40]));
     assert!(!supports(&[206, 0, 206, 100]));
 }
 

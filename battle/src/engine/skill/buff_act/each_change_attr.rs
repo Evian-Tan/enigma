@@ -109,8 +109,9 @@ pub(crate) fn seed(managers: &mut BattleManagers) {
 }
 
 pub fn supports(args: &[i32]) -> bool {
+    // 天使娜娜's 灵与肉 (31000171, 834#101#40#101#40) also lends max HP to the caster.
     matches!(args, [source_attr, source_rate, target_attr, target_rate]
-        if AttrId::from_raw(*source_attr).is_some_and(|attr| *source_rate == 0 || (supported_attr(attr) && attr != AttrId::Hp))
+        if AttrId::from_raw(*source_attr).is_some_and(|attr| *source_rate == 0 || supported_attr(attr))
             && *source_rate >= 0
             && AttrId::from_raw(*target_attr).is_some_and(supported_attr)
             && *target_rate >= 0)
@@ -186,15 +187,125 @@ fn lends_hp(feature: &ActiveBuffFeature, source_uid: i64) -> bool {
     ) && source_uid != feature.owner_uid
 }
 
+/// The caster's side of a two-way max HP exchange: it gains its rate of the holder's max HP,
+/// read before the holder's own gain. Officially 天使娜娜's 灵与肉 raised 喀嚓喀嚓 1520 → 1942
+/// (4% of 10573) and then 天使娜娜 10573 → 10633 (4% of 1520), both before the bound buff's
+/// add (capture 0016, contract reply).
+fn source_max_hp_rule_op(
+    managers: &BattleManagers,
+    feature: &ActiveBuffFeature,
+    amount_delta: i32,
+) -> Option<RuleOp> {
+    if !buff_act::is_kind(feature, BuffActKind::EachChangeAttr) || amount_delta == 0 {
+        return None;
+    }
+    let [_, raw_attr, permille, _, _] = feature.values.as_slice() else {
+        return None;
+    };
+    if AttrId::from_raw(*raw_attr) != Some(AttrId::Hp) || *permille <= 0 {
+        return None;
+    }
+    let source_uid = feature.source_uid;
+    if source_uid == 0 || source_uid == feature.owner_uid {
+        return None;
+    }
+    let delta = (i128::from(managers.hp.max_without_capacity(feature.owner_uid))
+        * i128::from(*permille)
+        / 1000
+        * i128::from(amount_delta))
+    .clamp(i128::from(i32::MIN), i128::from(i32::MAX)) as i32;
+    (delta != 0).then_some(RuleOp::Command(BattleCommand::Hp(HpCommand::AdjustMax(
+        MaxHpAdjust {
+            origin: buff_act::feature_command_origin(feature)?,
+            source_uid: feature.owner_uid,
+            target_uid: source_uid,
+            delta,
+        },
+    ))))
+}
+
 pub fn transaction_rule_ops(
     managers: &BattleManagers,
     event: &crate::engine::event::payload::BattleEvent,
 ) -> Vec<(ActiveBuffFeature, RuleOp)> {
-    super::attribute_transaction_rule_ops(
+    let mut ops = super::attribute_transaction_rule_ops(
         managers,
         event,
         BuffActKind::EachChangeAttr,
         max_hp_rule_op,
         false,
-    )
+    );
+    for (feature, amount_delta) in
+        super::changed_features(managers, event, BuffActKind::EachChangeAttr)
+    {
+        let Some(op) = source_max_hp_rule_op(managers, &feature, amount_delta) else {
+            continue;
+        };
+        // Right after the holder's own gain from the same feature.
+        let position = ops
+            .iter()
+            .position(|(known, op)| {
+                known.buff_uid == feature.buff_uid
+                    && known.values == feature.values
+                    && matches!(op, RuleOp::Command(BattleCommand::Hp(_)))
+            })
+            .map_or(ops.len(), |index| index + 1);
+        ops.insert(position, (feature, op));
+    }
+    ops
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn spirit_contract_exchanges_max_hp_both_ways() {
+        // 0016: 天使娜娜 (10573) bound 喀嚓喀嚓 (1520) with 灵与肉 (834#101#40#101#40):
+        // 喀嚓喀嚓 1520 -> 1942 (4% of 10573), then 天使娜娜 10573 -> 10633 (4% of 1520).
+        crate::test_support::init_config();
+        let hero = |uid, hp| sonettobuf::FightEntityInfo {
+            uid: Some(uid),
+            team_type: Some(1),
+            current_hp: Some(hp),
+            attr: Some(sonettobuf::HeroAttribute {
+                hp: Some(hp),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let managers = BattleManagers::seeded(&sonettobuf::Fight {
+            attacker: Some(sonettobuf::FightTeam {
+                entitys: vec![hero(10, 10_573), hero(20, 1_520)],
+                ..Default::default()
+            }),
+            ..Default::default()
+        });
+        let feature = ActiveBuffFeature {
+            owner_uid: 20,
+            source_uid: 10,
+            buff_uid: 1015,
+            buff_id: 31000171,
+            amount: 1,
+            team_type: 1,
+            owner_alive: true,
+            act_type: "EachChangeAttr".to_owned(),
+            effect_time: 0,
+            effect_condition: 0,
+            raw: "834#101#40#101#40".to_owned(),
+            values: vec![ACT_ID, 101, 40, 101, 40],
+        };
+        let adjust = |op: Option<RuleOp>| match op {
+            Some(RuleOp::Command(BattleCommand::Hp(HpCommand::AdjustMax(adjust)))) => {
+                Some((adjust.source_uid, adjust.target_uid, adjust.delta))
+            }
+            _ => None,
+        };
+
+        assert_eq!(adjust(max_hp_rule_op(&managers, &feature, 1)), Some((10, 20, 422)));
+        assert_eq!(
+            adjust(source_max_hp_rule_op(&managers, &feature, 1)),
+            Some((20, 10, 60))
+        );
+    }
 }

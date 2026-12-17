@@ -254,8 +254,26 @@ impl BehaviorHandler for Handler {
             BehaviorKind::AddBuffRound => change_duration_command(context.target_uid, behavior)
                 .map(|command| vec![RuleOp::Command(BattleCommand::Buff(command))]),
             BehaviorKind::ReduceCastChannelCount => {
-                reduce_channel_count_command(context.managers, context.target_uid, behavior)
-                    .map(|command| vec![RuleOp::Command(BattleCommand::Buff(command))])
+                let command =
+                    reduce_channel_count_command(context.managers, context.target_uid, behavior)?;
+                let mut ops = Vec::new();
+                if let BuffCommand::SetState(state) = &command
+                    && state.ex_info == Some(0)
+                {
+                    let spent = crate::engine::skill::buff_act::count_continue_channel::spent_by_reduction_ops(
+                        context.managers,
+                        context.pool,
+                        context.determinism,
+                        state.target_uid,
+                        state.buff_uid,
+                        state.origin,
+                    );
+                    ops.push(RuleOp::Command(BattleCommand::Buff(command)));
+                    ops.extend(spent);
+                } else {
+                    ops.push(RuleOp::Command(BattleCommand::Buff(command)));
+                }
+                Some(ops)
             }
             BehaviorKind::ReduceCastChannelCount2 => {
                 reduce_channel_status_commands(context.managers, context.target_uid, behavior)
