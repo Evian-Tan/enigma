@@ -14,7 +14,7 @@ use crate::engine::{
         field::FieldCommand,
         fight_progress::{
             FightProgressCommand, FightProgressValueCommand, LegacyProgressAdd,
-            LegacyProgressClear, LegacyProgressInit,
+            LegacyProgressClear, LegacyProgressConsume, LegacyProgressInit,
         },
         gauge::{GaugeBatchId, GaugeCommand},
         hedone_counter::{HedoneCounterClearCommand, HedoneCounterCommand, HedoneDamageCommand},
@@ -129,6 +129,7 @@ pub enum BattleCommand {
     LegacyProgressInit(LegacyProgressInit),
     LegacyProgressAdd(LegacyProgressAdd),
     LegacyProgressClear(LegacyProgressClear),
+    LegacyProgressConsume(LegacyProgressConsume),
     LegacyProgressBloodtithe(crate::engine::mechanic::bloodtithe::progress::Gain),
     FightProgressValue(FightProgressValueCommand),
     FieldTransfer(FieldTransferCommand),

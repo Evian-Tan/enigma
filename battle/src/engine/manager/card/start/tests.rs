@@ -655,6 +655,32 @@ fn configured_device_cards_extend_the_draw_bag_without_inflating_the_normal_deck
     );
 }
 
+#[test]
+fn a_card_playing_supporter_adds_its_sixteen_cards_and_opening_basics() {
+    crate::test_support::init_config();
+    // 8-19: three heroes with cards, 回声谣 (device cards only) and the
+    // spSupporter 181103 open with 8 basics and a deck of 64.
+    let fight = Fight {
+        version: Some(FightVersion::V7.as_i32()),
+        attacker: Some(FightTeam {
+            entitys: vec![
+                entity(10, 3047, 1, &[30470111], &[30470151]),
+                entity(20, 3080, 2, &[30800111], &[30800124]),
+                entity(30, 3087, 3, &[30870311], &[30870121]),
+            ],
+            sp_entitys: vec![entity(-2, 181103, 5, &[222001811], &[222001821])],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+
+    assert_eq!(deck_size(&fight), 64);
+    let bag = draw_bag(crate::test_support::game_data(), &fight);
+    assert_eq!(bag.iter().filter(|card| card.uid == Some(-2)).count(), 16);
+    assert_eq!(generated_deal_basics(&fight, FightVersion::V7).len(), 8);
+    assert_eq!(hand_size(&fight), 7);
+}
+
 fn entity(
     uid: i64,
     model_id: i32,

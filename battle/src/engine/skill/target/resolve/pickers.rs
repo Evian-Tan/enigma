@@ -228,7 +228,7 @@ fn compare_hp_percentage(
         .cmp(&(i64::from(right_current) * i64::from(left_max.max(1))))
 }
 
-pub(super) fn highest_attack(
+pub(crate) fn highest_attack(
     entities: &[TargetEntity],
     managers: Option<&BattleManagers>,
 ) -> Vec<i64> {

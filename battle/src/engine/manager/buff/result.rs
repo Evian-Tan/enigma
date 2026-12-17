@@ -20,6 +20,9 @@ pub struct BuffApplyResult {
     pub markers: Vec<BuffMarkerResult>,
     pub fanout: Vec<BuffApplyResult>,
     pub derived_by: Option<DefinitionKey>,
+    /// The buff starts with a private state (838's channel count) that the
+    /// official add echoes in a BuffUpdate before the BuffAdd.
+    pub pre_state_echo: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -138,6 +141,11 @@ pub struct BuffReplaceResult {
     pub refreshed: Vec<BuffUpdateResult>,
     pub rejected: Option<BuffRejectResult>,
     pub fanout: Vec<BuffFanoutResult>,
+    /// Wire only: a kept reapply of a counted channel (838) still builds the
+    /// incoming buff, and the official server echoes its count under the uid it
+    /// reserved although the buff is never added (8-19's second 致胜筹码: uid
+    /// 1147, exInfo 7). No event follows it.
+    pub kept_echo: Option<BuffUpdateResult>,
 }
 
 impl BuffReplaceResult {
@@ -313,7 +321,9 @@ impl BuffRejectResult {
 
     pub(crate) fn blocker_buff_id(&self) -> i32 {
         match self.reason {
-            BuffRejection::Blocked(buff_id) | BuffRejection::TimedImmunity { buff_id, .. } => {
+            BuffRejection::Blocked(buff_id)
+            | BuffRejection::Immune(buff_id)
+            | BuffRejection::TimedImmunity { buff_id, .. } => {
                 buff_id
             }
             BuffRejection::Resisted => 0,
@@ -324,6 +334,8 @@ impl BuffRejectResult {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BuffRejection {
     Blocked(i32),
+    /// Kept off by a plain 502 Immunity buff (wire IMMUNITY with act 502, 6-24 official capture).
+    Immune(i32),
     Resisted,
     TimedImmunity {
         buff_id: i32,

@@ -6,7 +6,8 @@ use crate::engine::manager::card::{
     ai::{generate_ai_deck, generated_ai_action_count, resolve_configured_targets},
     draw::{draw_guaranteed_by_uid, same_card},
     pool::{
-        active_enemy_entities, active_player_uids, card_for, normal_player_candidate_pool_with,
+        active_enemy_entities, active_player_uids, card_for, card_owner_uids,
+        normal_player_candidate_pool_with,
     },
 };
 
@@ -195,7 +196,7 @@ fn draw_bag_from(
 ) -> Vec<CardInfo> {
     let candidates =
         crate::engine::manager::card::pool::normal_player_candidate_pool_with(fight, |_| false);
-    let mut cards = active_player_uids(fight)
+    let mut cards = card_owner_uids(fight)
         .into_iter()
         .flat_map(|uid| {
             let owner = candidates
@@ -326,7 +327,7 @@ fn start_decks_from(
         extra_actions: extra_ai_actions,
         prepared,
     } = ai_setup;
-    let required_uids = active_player_uids(fight);
+    let required_uids = card_owner_uids(fight);
     let valid_target_uids = fight
         .attacker
         .iter()

@@ -14,7 +14,7 @@ use crate::engine::{
     },
 };
 
-use super::pool::{active_enemy_entities, active_player_uids, card_for};
+use super::pool::{active_enemy_entities, active_player_uids, card_for, card_owner_uids};
 
 pub fn generate_ai_deck<R: Rng + ?Sized>(
     fight: &Fight,
@@ -28,7 +28,9 @@ pub fn generate_ai_deck<R: Rng + ?Sized>(
         return Vec::new();
     }
 
-    let target_uids = active_player_uids(fight);
+    // A card-playing special supporter is a teammate the enemy may aim at
+    // (8-19's 181103 was the target of 不幸的厄运 in the 00:34 capture).
+    let target_uids = card_owner_uids(fight);
     if target_uids.is_empty() {
         return Vec::new();
     }

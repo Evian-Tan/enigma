@@ -157,6 +157,7 @@ impl EffectPacket {
             changes,
             changes.pre_add_refreshes..change.refreshed.len(),
         ));
+        effects.extend(change.kept_echo.iter().map(Self::buff_update));
         effects
     }
 
@@ -243,6 +244,15 @@ impl EffectPacket {
             })
             .collect::<Vec<_>>();
 
+        if change.pre_state_echo {
+            effects.push(Self::buff_update(&BuffUpdateResult {
+                source_uid: change.source_uid,
+                target_uid: change.target_uid,
+                before: change.buff.clone(),
+                after: change.buff.clone(),
+                added_type_total: None,
+            }));
+        }
         effects.push(ActEffect {
             target_id: Some(change.target_uid),
             effect_type: Some(if change.effective {
@@ -286,6 +296,7 @@ impl EffectPacket {
     fn buff_reject(change: &BuffRejectResult, config_effect: i32) -> ActEffect {
         let (effect, act_id) = match change.reason {
             BuffRejection::Blocked(_) => (EffectType::Buffreject, 0),
+            BuffRejection::Immune(_) => (EffectType::Immunity, 502),
             BuffRejection::Resisted => (EffectType::Resistances, 0),
             BuffRejection::TimedImmunity { act, .. } => (EffectType::Immunity, act.opcode),
         };

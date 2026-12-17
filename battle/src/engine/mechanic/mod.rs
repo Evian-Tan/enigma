@@ -2,6 +2,7 @@ pub(crate) mod array_lifetime;
 pub mod bloodtithe;
 pub mod buff_precast;
 pub mod card;
+pub mod battle_selection;
 pub mod crystal_selection;
 pub mod extra_round;
 pub mod field_transfer;

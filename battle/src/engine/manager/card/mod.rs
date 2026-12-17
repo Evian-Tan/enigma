@@ -30,11 +30,13 @@ pub mod types;
 
 pub use change::CardChange;
 pub use command::{
-    CARD_ENERGY_CLEAR_ORIGIN, CARD_PLAY_ORIGIN, CardAddCrystal, CardAddGenerated, CardAddHedone,
+    CARD_ENERGY_CLEAR_ORIGIN, CARD_PLAY_ORIGIN, CardAddCrystal, CardAddFieldCard, CardAddGenerated,
+    CardAddHedone,
     CardAddMissingPrecast, CardAddPrecast, CardAddTemporary, CardAddUniversal, CardChangeKind,
     CardChanges, CardCommand, CardCommandError, CardConsumeForEffect, CardConsumptionKind,
     CardConvertRefilled, CardDeckRankUpRange, CardEnchantHand, CardEnergyAllocation,
-    CardEnergyChange, CardHandLimitChange, CardInitialSovereignBoost, CardInsertSovereign,
+    CardEnergyChange, CardGenerateDeck, CardHandLimitChange, CardInitialSovereignBoost,
+    CardInsertSovereign,
     CardInvalidateAiOwner, CardInvalidatePlayed, CardMarkTemporary, CardOpeningDraw,
     CardPersistTemporary, CardPlay, CardQueueUse, CardRankChange, CardRankFailure, CardRankResult,
     CardRecordAiCast, CardRecordCastChannel, CardRedealKeepRanks, CardRefillOne, CardRefillStage,
@@ -462,6 +464,15 @@ impl CardManager {
 
     pub fn set_deck_num(&mut self, deck_num: i32) {
         self.deck_num = deck_num;
+    }
+
+    /// Puts generated cards into the draw pile; the deck count grows by as many
+    /// (8-19: 64 → 76 after 12 + 2 【空弹壳】). The deck's capacity does not, so
+    /// a recycled deck no longer holds them.
+    pub(crate) fn generate_deck_cards(&mut self, cards: Vec<CardInfo>) {
+        let count = i32::try_from(cards.len()).unwrap_or(i32::MAX);
+        self.deck.push_generated(cards);
+        self.deck_num = self.deck_num.saturating_add(count);
     }
 
     pub(crate) fn recycle_draw_pile(&mut self) -> Option<i32> {

@@ -56,6 +56,8 @@ pub(in crate::engine::manager::card) fn execute(
         )?,
         CardCommand::InsertSovereign(insert) => sovereign::insert(manager, insert)?,
         CardCommand::AddGenerated(add) => hand::add_generated(manager, add)?,
+        CardCommand::AddFieldCard(add) => hand::add_field_card(manager, add)?,
+        CardCommand::GenerateDeck(generate) => draw::generate_deck(manager, generate)?,
         CardCommand::AddHedone(add) => hand::add_hedone(manager, add)?,
         CardCommand::AddUniversal(add) => hand::add_universal(manager, add)?,
         CardCommand::RemoveByTuning {

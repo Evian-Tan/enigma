@@ -53,6 +53,9 @@ buff_act_definitions! {
     (203, "Dot") => Dot, stat_read: ByArguments,
         runtime: |context| Some(buff_act::damage_over_time::damage_rule_ops(context.managers, context.pool, context.determinism, context.subscriber)),
         supports: buff_act::damage_over_time::supports_dot, wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(203, "Dot"), &[EffectType::Dot as i32]));
+    (925, "BuffAddActAndHurt") => BuffAddActAndHurt, stat_read: ByArguments,
+        runtime: |context| Some(buff_act::damage_over_time::damage_rule_ops(context.managers, context.pool, context.determinism, context.subscriber)),
+        supports: buff_act::damage_over_time::supports_action_hurt, wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(925, "BuffAddActAndHurt"), &[EffectType::Buffaddact as i32]));
     (213, "Dot") => Dot, stat_read: ByArguments,
         runtime: |context| Some(buff_act::damage_over_time::layered_damage_rule_ops(context.managers, context.pool, context.determinism, context.subscriber)),
         supports: buff_act::damage_over_time::supports_dot, wire: (buff_act::wire::BuffActWireDefinition::new(DefinitionKey::new(213, "Dot"), &[], &[EffectType::Dot as i32], &[]));
@@ -125,6 +128,12 @@ buff_act_definitions! {
         event: EventKind::SkillAction, phase: HitPassives, source: Owner, actor: OpposingTeam, timing: AfterAction,
         runtime: |context| buff_act::riposte::holder_rule_ops(context.pool, context.subscriber, context.event?),
         supports: buff_act::riposte::supports_holder, references: references_for_feature, wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(302, "BeatBack"), &[EffectType::Beatback as i32]));
+    // Same `0#skill` form as 302. 7-12 厄险's hidden 11940061 (official 2026-12-14 capture)
+    // counters a reality attacker with 捍卫之盾 inside the attacker's action, after its hits.
+    (308, "BeatBack") => BeatBack,
+        event: EventKind::SkillAction, phase: HitPassives, source: Owner, actor: OpposingTeam, timing: AttackedSkills,
+        runtime: |context| buff_act::riposte::spent_holder_rule_ops(context.pool, context.subscriber, context.event?),
+        supports: buff_act::riposte::supports_holder, references: references_for_feature, wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(308, "BeatBack"), &[EffectType::Beatback as i32]));
     (301, "Taunt") => Taunt, effect_time_subscription: false, supports: |_| true, state_consumer: true, wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(301, "Taunt"), &[EffectType::Taunt as i32]));
     (303, "Rebound") => Rebound, source: Applier,
         timing_override: buff_act::rebound::timing,

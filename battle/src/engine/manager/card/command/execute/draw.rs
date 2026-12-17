@@ -75,6 +75,29 @@ pub(super) fn deal_opening(
     })
 }
 
+pub(super) fn generate_deck(
+    manager: &mut CardManager,
+    generate: CardGenerateDeck,
+) -> Result<CardChanges, CardCommandError> {
+    if generate.cards.is_empty()
+        || !crate::engine::fight::rules::Side::Attacker.is(generate.team_type)
+        || generate
+            .cards
+            .iter()
+            .any(|card| card.skill_id.unwrap_or_default() <= 0)
+    {
+        return Err(CardCommandError::InvalidCommand);
+    }
+    manager.generate_deck_cards(generate.cards.clone());
+    Ok(CardChanges {
+        operation: Some(CardChange::DeckGenerated {
+            cards: generate.cards,
+            team_type: generate.team_type,
+        }),
+        ..CardChanges::new(Some(generate.origin), CardChangeKind::DeckGenerated)
+    })
+}
+
 pub(super) fn recycle_draw_pile(
     manager: &mut CardManager,
     origin: CommandOrigin,

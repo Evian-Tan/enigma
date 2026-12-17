@@ -296,6 +296,7 @@ impl CardBlock {
 pub enum BuffActInitialStateRule {
     RippleCapacity,
     CrystalSelection,
+    BattleSelection,
     ConduitCardSelection,
     ButterflyAllowedSkillKinds,
     ZeroInteger,

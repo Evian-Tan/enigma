@@ -11,6 +11,11 @@ buff_act_definitions! {
         supports: |args| matches!(args, [total, per_crystal, ..]
             if *total > 0 && *per_crystal > 0), state_consumer: true, initial_state: CrystalSelection,
         wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(1049, "CrystalNotifySelect"), &[EffectType::None as i32]));
+    // Official 12-22 openings write the pending options (et 350) before the BuffAdd and a
+    // `None` marker after it.
+    (1073, "BattleSelection") => BattleSelection, effect_time_subscription: false,
+        supports: |args| !args.is_empty() && args.iter().all(|option| *option > 0), references: references_for_feature, state_consumer: true, initial_state: BattleSelection,
+        wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(1073, "BattleSelection"), &[EffectType::None as i32]));
     (10030, "TwinsNotifySelect") => ConduitCardSelection, effect_time_subscription: false,
         supports: buff_act::conduit_select::supports, state_consumer: true, initial_state: ConduitCardSelection,
         wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(10030, "TwinsNotifySelect"), &[EffectType::None as i32]));

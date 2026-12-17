@@ -28,11 +28,7 @@ pub(crate) fn normal_player_candidate_pool_with(
     fight: &Fight,
     mut can_use_ex_skill: impl FnMut(&FightEntityInfo) -> bool,
 ) -> Vec<CardInfo> {
-    let Some(attacker) = fight.attacker.as_ref() else {
-        return Vec::new();
-    };
-
-    let active = main_alive_ordered(&attacker.entitys);
+    let active = card_owner_entities(fight);
     active
         .iter()
         .filter_map(|entity| card_for(entity, first_skill(entity, can_use_ex_skill(entity))))
@@ -81,6 +77,39 @@ pub(super) fn device_draw_bag_from(
                 )
             })
         })
+        .collect()
+}
+
+/// Whether a special-lane unit plays cards like a hero. A monster group's
+/// spSupporter with skill groups (8-19's 181103) shares the player's hand and
+/// deck: officially its two basics open the hand beside the heroes', it adds
+/// its 16 cards to the deck and its ultimate is dealt once its moxie is full
+/// (capture of 2026-12-14 00:34, three fights).
+pub(crate) fn is_card_supporter(entity: &FightEntityInfo) -> bool {
+    !entity.skill_group1.is_empty() || !entity.skill_group2.is_empty()
+}
+
+/// The attacker's card owners in deal order: living heroes by position, then
+/// the card-playing special supporters.
+pub(crate) fn card_owner_entities(fight: &Fight) -> Vec<&FightEntityInfo> {
+    let Some(attacker) = fight.attacker.as_ref() else {
+        return Vec::new();
+    };
+    let mut owners = main_alive_ordered(&attacker.entitys);
+    let mut supporters = attacker
+        .sp_entitys
+        .iter()
+        .filter(|entity| entity.current_hp.unwrap_or(1) > 0 && is_card_supporter(entity))
+        .collect::<Vec<_>>();
+    supporters.sort_by_key(|entity| entity.position.unwrap_or(i32::MAX));
+    owners.extend(supporters);
+    owners
+}
+
+pub fn card_owner_uids(fight: &Fight) -> Vec<i64> {
+    card_owner_entities(fight)
+        .into_iter()
+        .filter_map(|entity| entity.uid)
         .collect()
 }
 

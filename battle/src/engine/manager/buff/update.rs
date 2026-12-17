@@ -39,6 +39,7 @@ impl BuffManager {
             refreshed,
             rejected: None,
             fanout: Vec::new(),
+            kept_echo: None,
         }
     }
 

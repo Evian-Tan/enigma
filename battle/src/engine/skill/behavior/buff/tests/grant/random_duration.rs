@@ -511,3 +511,73 @@ fn stacks_granted_as_copies_split_into_a_normal_then_child_grant() {
         BattleCommand::Buff(BuffCommand::Grant(grant(30061, Some(2))))
     );
 }
+
+#[test]
+fn channel_status_reduction_shortens_every_channel_the_target_holds() {
+    crate::test_support::init_config();
+    let fight = Fight {
+        attacker: Some(FightTeam {
+            sp_entitys: vec![FightEntityInfo {
+                uid: Some(-2),
+                team_type: Some(1),
+                current_hp: Some(100),
+                skill_group1: vec![222001811],
+                buffs: vec![
+                    // 预备开火, a buff type of status 14 (吟诵).
+                    BuffInfo {
+                        uid: Some(1),
+                        buff_id: Some(222001821),
+                        ex_info: Some(7),
+                        ..Default::default()
+                    },
+                    // 灵巧 is not a channel.
+                    BuffInfo {
+                        uid: Some(2),
+                        buff_id: Some(2220006),
+                        duration: Some(1),
+                        ..Default::default()
+                    },
+                ],
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let mut managers = BattleManagers::seeded(&fight);
+    let behavior = |args: Vec<i32>| {
+        ParsedBehavior::from_spec(
+            crate::engine::skill::behavior::classify::BehaviorSpec::new(
+                60095,
+                "ReduceCastChannelCount2",
+            ),
+            args,
+            Vec::new(),
+        )
+    };
+
+    assert!(supports_channel_status_reduction(&behavior(vec![14, 3])));
+    assert!(!supports_channel_status_reduction(&behavior(vec![14, 0])));
+    assert!(!supports_channel_status_reduction(&behavior(vec![5, 3])));
+    assert!(!supports_channel_status_reduction(&behavior(vec![6240512, -99])));
+
+    let commands = reduce_channel_status_commands(&managers, -2, &behavior(vec![14, 3])).unwrap();
+    assert_eq!(commands.len(), 1);
+    let changes = managers
+        .execute_buff(commands.into_iter().next().unwrap())
+        .unwrap();
+    assert_eq!(changes.change.refreshed.len(), 1);
+    assert_eq!(changes.change.refreshed[0].after.uid, Some(1));
+    assert_eq!(changes.change.refreshed[0].after.ex_info, Some(4));
+
+    let commands = reduce_channel_status_commands(&managers, -2, &behavior(vec![14, 7])).unwrap();
+    let changes = managers
+        .execute_buff(commands.into_iter().next().unwrap())
+        .unwrap();
+    assert_eq!(changes.change.refreshed[0].after.ex_info, Some(0));
+    assert!(
+        reduce_channel_status_commands(&managers, 10, &behavior(vec![14, 3]))
+            .unwrap()
+            .is_empty()
+    );
+}

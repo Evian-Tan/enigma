@@ -243,6 +243,17 @@ pub fn run_finished_attacker_settlement(
             &owners,
         )?,
     );
+    // Official 10-6 / 10-13 wins: living attackers' round-end acts (寒气弥漫 【深寒】 ticks)
+    // still settle after the last defender falls in the card phase.
+    append(
+        &mut result,
+        drain::run_group_event(
+            BattleAccess::new(managers, pool, catalog, determinism, context),
+            BattleEvent::Kind(EventKind::RoundEnd),
+            drain::ReactionLane::BuffActs,
+            Some(&owners),
+        )?,
+    );
     append(
         &mut result,
         drain::run_attacker_round_end_skills(

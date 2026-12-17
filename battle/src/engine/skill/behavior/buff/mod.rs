@@ -160,6 +160,24 @@ pub(super) fn supports_channel_count_reduction(behavior: &ParsedBehavior) -> boo
     matches!(behavior.args.as_slice(), [buff_id_or_type, amount] if *buff_id_or_type > 0 && *amount > 0)
 }
 
+/// 60095 ReduceCastChannelCount2 `[status, rounds]`: shortens every channel of
+/// the buff status (14 = 吟诵) the target holds. 8-19's 致胜筹码 cast while
+/// 预备开火 waits cuts its count from 7 to 4 (capture of 2026-12-14 00:34).
+/// The id-selected form with a negative amount (924101231) is not evidenced.
+fn channel_status_reduction(behavior: &ParsedBehavior) -> Option<(BuffStatus, i32)> {
+    match behavior.args.as_slice() {
+        [status, amount] if *amount > 0 => {
+            let status = BuffStatus::from_id(*status);
+            (status == BuffStatus::Channel).then_some((status, *amount))
+        }
+        _ => None,
+    }
+}
+
+pub(super) fn supports_channel_status_reduction(behavior: &ParsedBehavior) -> bool {
+    channel_status_reduction(behavior).is_some()
+}
+
 pub(super) fn supports_count_multiplier(behavior: &ParsedBehavior) -> bool {
     matches!(behavior.args.as_slice(), [buff_id, multiplier] if *buff_id > 0 && *multiplier == 2)
 }
@@ -239,6 +257,15 @@ impl BehaviorHandler for Handler {
                 reduce_channel_count_command(context.managers, context.target_uid, behavior)
                     .map(|command| vec![RuleOp::Command(BattleCommand::Buff(command))])
             }
+            BehaviorKind::ReduceCastChannelCount2 => {
+                reduce_channel_status_commands(context.managers, context.target_uid, behavior)
+                    .map(|commands| {
+                        commands
+                            .into_iter()
+                            .map(|command| RuleOp::Command(BattleCommand::Buff(command)))
+                            .collect()
+                    })
+            }
             BehaviorKind::AddBuff | BehaviorKind::AddBuffPowerUse => {
                 let zone_duration = card_area_duration_command(&context, behavior);
                 let ops = shield_grant_ops(&context, behavior)
@@ -305,7 +332,9 @@ fn references(behavior: &ParsedBehavior) -> RuleReferences {
             .collect(),
         // Both select existing buff state by id or type; neither introduces a
         // concrete buff dependency.
-        BehaviorKind::AddBuffDuration | BehaviorKind::ReduceCastChannelCount => Vec::new(),
+        BehaviorKind::AddBuffDuration
+        | BehaviorKind::ReduceCastChannelCount
+        | BehaviorKind::ReduceCastChannelCount2 => Vec::new(),
         // These own id-or-type selectors, so their operands are not necessarily
         // concrete buff dependencies (for example type 8112).
         BehaviorKind::DisperseForce2 | BehaviorKind::DisperseForce3 => Vec::new(),
@@ -354,6 +383,37 @@ fn references(behavior: &ParsedBehavior) -> RuleReferences {
         models: Vec::new(),
         summons: Vec::new(),
     }
+}
+
+fn reduce_channel_status_commands(
+    managers: &BattleManagers,
+    target_uid: i64,
+    behavior: &ParsedBehavior,
+) -> Option<Vec<BuffCommand>> {
+    let (status, amount) = channel_status_reduction(behavior)?;
+    let origin = command_origin(behavior)?;
+    Some(
+        managers
+            .buff
+            .buff_uids_with_status(target_uid, status)
+            .into_iter()
+            .filter_map(|buff_uid| {
+                let current = managers
+                    .buff
+                    .snapshot(target_uid, buff_uid)?
+                    .ex_info
+                    .unwrap_or_default();
+                Some(BuffCommand::SetState(BuffSetState {
+                    origin,
+                    target_uid,
+                    buff_uid,
+                    ex_info: Some(current.saturating_sub(amount).max(0)),
+                    params: None,
+                    act_info: None,
+                }))
+            })
+            .collect(),
+    )
 }
 
 fn reduce_channel_count_command(

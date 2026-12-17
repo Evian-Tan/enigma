@@ -43,6 +43,22 @@ impl BuffManager {
         })
     }
 
+    /// Uids of the effective buffs `owner_uid` holds whose buff type has `status`.
+    pub(crate) fn buff_uids_with_status(&self, owner_uid: i64, status: BuffStatus) -> Vec<i64> {
+        self.buffs
+            .iter()
+            .filter(|active| {
+                active.effective
+                    && active.owner_uid == owner_uid
+                    && active
+                        .definition
+                        .as_ref()
+                        .is_some_and(|definition| definition.status == status)
+            })
+            .filter_map(|active| active.buff.uid)
+            .collect()
+    }
+
     pub(crate) fn buffs_with_status(&self, owner_uid: i64, status: BuffStatus) -> Vec<(i32, i32)> {
         self.buffs
             .iter()

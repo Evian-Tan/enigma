@@ -75,6 +75,13 @@ buff_act_definitions! {
         runtime: |context| buff_act::eureka_to_inspiration::rule_ops(context.managers, context.subscriber, context.event?),
         supports: buff_act::eureka_to_inspiration::supports,
         wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(1082, "UseSkillConsumeFromAddEmitterEnergy"), &[EffectType::None as i32]));
+    // 8-19's hidden rule makes the hand's rightmost slot a 精准 region (the client
+    // frames it while an ally holds this). The official add writes a 239 marker
+    // on the holder (capture of 2026-12-14 00:34). The 精准 bonus a card gets
+    // there is not evidenced yet and not modelled.
+    (831, "PrecisionRegion") => PrecisionRegion, effect_time_subscription: false,
+        supports: |args| args.is_empty(),
+        wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(831, "PrecisionRegion"), &[EffectType::Precisionregion as i32]));
     (1084, "RecordReplaceWqMagicCircle") => RecordReplaceWqMagicCircle,
         event: EventKind::RoundEndAfterFinalSettlement,
         fallible_scoped_runtime: buff_act::record_replace_magic_circle::scoped_rule_ops,

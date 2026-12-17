@@ -10,6 +10,7 @@ use crate::engine::{
 use super::{BattleRuntime, change, drain, executor, project_result, record};
 
 mod crystal;
+mod selection;
 mod upgrade;
 
 /// 3.7主角技-1 "弃置一张交感能量，获得一张交感能量": its skill effect has no behavior,
@@ -290,6 +291,7 @@ impl BattleRuntime {
                     .ok()?
             }
             ClothSkillType::SelectCrystal => self.select_crystal(&request)?,
+            ClothSkillType::BattleSelection => self.battle_selection(&request)?,
             ClothSkillType::TwinsSelect => {
                 if request.skill_id.unwrap_or_default() != 0 {
                     return None;

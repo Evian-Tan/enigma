@@ -56,6 +56,13 @@ pub(super) fn collect_attack_modifier_slot(
             {
                 Some(trigger.key)
             }
+            // A hit being computed on the holder is the attack its 22204 waits for.
+            Some(crate::engine::skill::rule::route::ConditionDriver::Trigger(trigger))
+                if incoming_side
+                    && trigger.event == crate::engine::event::kind::EventKind::TargetAttacked =>
+            {
+                Some(trigger.key)
+            }
             _ => None,
         })
         .collect::<Vec<_>>();

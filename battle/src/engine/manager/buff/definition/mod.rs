@@ -110,6 +110,8 @@ pub(super) struct BuffDefinition {
     pub act_common_params: String,
     pub take_stage: i32,
     take_act: String,
+    /// The buff type's `removeNum`: layers one take action spends (0 = the whole buff).
+    remove_num: i32,
 }
 
 impl BuffDefinition {
@@ -203,6 +205,7 @@ impl BuffDefinition {
             take_act: buff_type
                 .map(|row| row.take_act.clone())
                 .unwrap_or_default(),
+            remove_num: buff_type.map(|row| row.remove_num).unwrap_or_default(),
         }
     }
 
@@ -252,6 +255,10 @@ impl BuffDefinition {
     #[cfg(test)]
     pub(super) fn replace_features_for_test(&mut self, features: Vec<ResolvedBuffFeature>) {
         self.features = features;
+    }
+
+    pub(super) fn remove_num(&self) -> i32 {
+        self.remove_num
     }
 
     pub(super) fn take_action(&self) -> Option<super::BuffTakeAction> {
@@ -445,6 +452,18 @@ impl BuffDefinition {
             .any(|wire| wire.refreshes_unchanged)
     }
 
+    /// The private state a new instance starts with (838's channel count).
+    pub(super) fn initial_private_state(&self) -> Option<i32> {
+        self.features.iter().find_map(|feature| {
+            feature.arguments_supported.then(|| {
+                feature
+                    .wire?
+                    .initial_private_state(&feature.values)
+                    .filter(|value| *value > 0)
+            })?
+        })
+    }
+
     pub(super) fn pre_add_wire_effects(&self, target_uid: i64) -> Vec<super::BuffWireEffectResult> {
         self.features
             .iter()
@@ -484,6 +503,18 @@ impl BuffDefinition {
                         ],
                         String::new(),
                         team_type,
+                    ),
+                    // 12-22 飞行女巫的抉择: the offered options, then 0 while nothing is chosen.
+                    BuffActInitialStateRule::BattleSelection => (
+                        feature
+                            .values
+                            .get(1..)?
+                            .iter()
+                            .copied()
+                            .chain([0])
+                            .collect(),
+                        String::new(),
+                        0,
                     ),
                     BuffActInitialStateRule::ConduitCardSelection => (
                         crate::engine::skill::buff_act::conduit_select::initial_params(
@@ -557,6 +588,19 @@ impl BuffDefinition {
 
     // Excluded entries name buff types: Master Assassin's "2#229501" rejects Apprentice
     // Assassin 2295013 of type 229501, and Vajra's Boon's "2#2130005" is "Immune to Fragile".
+    /// What a plain 502 Immunity on this buff keeps off its holder. The act carries no
+    /// arguments and the buff types name no exclusions, so the scope follows the type:
+    /// 梁月's 免疫 31100132 (type 7001) blocked 冰焰 and 燃烧 in 6-24 (official capture), and
+    /// the other types below carry the same 【属性削弱】【状态异常】【控制】 text; 8028 茁实
+    /// names only 【属性削弱】; every other 502 buff reads 【控制】.
+    pub(super) fn immunity_blocks(&self, status: BuffStatus) -> bool {
+        match self.type_id {
+            7001 | 8041 | 2003 | 8151 => status.is_bad(),
+            8028 => status == BuffStatus::StatsDown,
+            _ => status == BuffStatus::Control,
+        }
+    }
+
     pub fn blocks_type(&self, type_id: i32) -> bool {
         self.exclude_type_ids.contains(&type_id)
     }

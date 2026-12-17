@@ -549,6 +549,7 @@ fn stacked_include_value_is_the_layer_cap() {
         act_common_params: String::new(),
         take_stage: 0,
         take_act: String::new(),
+        remove_num: 0,
     };
 
     assert_eq!(definition.stack_max_layer(), 3);

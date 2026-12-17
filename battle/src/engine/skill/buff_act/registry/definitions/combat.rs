@@ -140,8 +140,10 @@ buff_act_definitions! {
         runtime: |context| buff_act::rebound::damage_based_rule_ops(context.managers, context.subscriber, context.event?),
         supports: buff_act::rebound::supports_damage_based,
         wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(743, "ReboundBasedOnDamage"), &[]));
+    // Official captures add 耐寒性 110500201, 乐园回响 110160111 and 炮管所向 530000413
+    // (25 grants) with no `None` marker after the BuffAdd.
     (795, "None") => TargetingTag,
-        effect_time_subscription: false, supports: |_| true, state_consumer: true, wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(795, "None"), &[EffectType::None as i32]));
+        effect_time_subscription: false, supports: |_| true, state_consumer: true, wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(795, "None"), &[]));
     (796, "LockHp") => LockHp,
         effect_time_subscription: false, supports: buff_act::lock_hp::supports, state_consumer: true,
         wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(796, "LockHp"), &[EffectType::Lockhp as i32]));

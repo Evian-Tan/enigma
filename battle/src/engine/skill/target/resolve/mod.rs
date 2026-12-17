@@ -527,7 +527,7 @@ use pickers::enemy_with_most_shell;
 use pickers::enemy_with_source_model_label;
 use pickers::entities_with_monster_label;
 use pickers::event_source;
-use pickers::highest_attack;
+pub(crate) use pickers::highest_attack;
 use pickers::highest_hp;
 use pickers::logic_target;
 use pickers::lowest_ex_point;

@@ -14,7 +14,9 @@ condition_definitions! {
     [1050, 655036, 655038] "None" => none::enter_battle, companion_setup(event_trigger(EventKind::EntityEntered, None), &[(SetupStage::EnterBattleStatic, 0)]);
     [6] "None" => none::unconditional, setup_route(SetupStage::Unconditional, 0, &[]);
     [5021 as BATTLE_START_KEY] "EnterFight" => lifecycle::battle_start, reactivates_on(setup_route(SetupStage::BattleStart, 0, &[]), &[EventKind::ReserveEntry, EventKind::WaveEntry]);
-    [100 as ROUND_START_KEY] "None" => none::round_start, setup_route(SetupStage::RoundStart, -1, &[]);
+    // 6-24 对位阵列 20007/20008: the boss circle's enemySkills 11730041/11730051 run for every
+    // player unit at the player round start, ahead of their own round-start passives (official capture).
+    [100 as ROUND_START_KEY] "None" => none::round_start, opposing_array_setup(setup_route(SetupStage::RoundStart, -1, &[]));
     [101] "None" => none::round_start, opposing_array_setup(setup_route(SetupStage::RoundStartCondition, 101, &[]));
     [102 as ROUND_START_CONDITION_KEY] "None" => none::round_start, setup_route(SetupStage::RoundStartCondition, 102, &[]);
     [103] "None" => none::round_start, setup_route(SetupStage::RoundStart, 1, &[]);
@@ -255,6 +257,7 @@ condition_definitions! {
     [749301] "PowerRatio" => resource::power_ratio, event_trigger(EventKind::SmallRoundEnd, None);
     [749209] "PowerRatio" => resource::power_ratio, attacked_skills(predicate(&[EventKind::TargetAttacked]));
     [678100] "ProgressFull" => resource::legacy_progress_full, predicate(&[]);
+    [678102] "ProgressFull" => resource::legacy_progress_full, setup_route(SetupStage::RoundStartCondition, 102, &[]);
     [1010301] "ProgressValue" => resource::fight_progress_value, reaction_targets_owner(event_trigger(EventKind::DefenderActionPhaseStart, None));
     [1010012] "ProgressValue" => resource::fight_progress_value, event_target_observes(reaction_targets_owner(event_trigger(EventKind::EntityDied, None)));
     [793002] "Level" => player::level, setup_route(SetupStage::EnterFight, 0, &[]);
@@ -371,7 +374,9 @@ condition_definitions! {
     [46301, 46303, 46307] "NoActRound" => trigger::parse_no_action_round, event_trigger(EventKind::NoActionRound, None);
     [46304 as NO_ACTION_ROUND_KEY] "NoActRound" => trigger::parse_no_action_round, event_trigger(EventKind::RoundEndAfterSettlement, None);
     [661307] "NoActionUnit" => no_action_unit::parse, reaction_targets_owner(event_trigger(EventKind::RoundEndFinalSettlement, None));
-    [22202, 22204] "BeAttacked" => trigger::parse_target_attacked, after_shared_hit(event_trigger(EventKind::TargetAttacked, None));
+    [22202] "BeAttacked" => trigger::parse_target_attacked, after_shared_hit(event_trigger(EventKind::TargetAttacked, None));
+    // 6-24 心灵余烬 1173003: 22204 + 10004#205#-500 cuts every hit on the holder by 50% (official capture).
+    [22204] "BeAttacked" => trigger::parse_target_attacked, incoming_attack_modifier(after_shared_hit(event_trigger(EventKind::TargetAttacked, None)));
     [22211] "BeAttacked" => trigger::parse_target_attacked, released_target_hit(event_trigger(EventKind::TargetAttacked, None));
     [22209] "BeAttacked" => trigger::parse_target_attacked, psychube_after_hit_observers(event_trigger(EventKind::TargetAttacked, None));
     [22213] "BeAttacked" => trigger::parse_ally_attacked, before_publish(ally_of_attacked_target_observes(event_trigger(EventKind::SkillAction, Some(SkillPhase::HitPassives))));
@@ -460,6 +465,8 @@ condition_definitions! {
     [34201] "UseSkillEffectTag" => active_skill::effect_tags, event_trigger(EventKind::SkillAction, Some(SkillPhase::Immediate));
     [34208] "UseSkillEffectTag" => active_skill::strict_effect_tags, strict_arguments(event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage)));
     [34210] "UseSkillEffectTag" => active_skill::effect_tags, qualifies_driver(reaction_targets_causing_frame(cast_psychube(before_publish(event_trigger(EventKind::SkillAction, Some(SkillPhase::HitPassives))))), DefinitionKey::new(25210, "UseExSkill"));
+    // 6-24 规则 1131009: 6202#1 + 10004#205#-300 cuts only rank-1 hits on the holder (official capture).
+    [6202] "UseSkillStar" => active_skill::incoming_rank, incoming_attack_modifier(predicate(&[]));
     [6210] "UseSkillStar" => active_skill::incantation_rank, reaction_targets_causing_frame(after_skill(before_publish(event_trigger(EventKind::SkillAction, Some(SkillPhase::HitPassives)))));
     [500203] "SkillType" => active_skill::skill_type, predicate(&[EventKind::SkillAction]);
     [500210] "SkillType" => active_skill::skill_type, predicate(&[EventKind::SkillAction]);
@@ -479,7 +486,8 @@ condition_definitions! {
     [53209] "HurtNumType" => parse::received_damage_target_count_kind, received_target_count(predicate(&[EventKind::TargetAttacked]));
     [53210] "HurtNumType" => parse::damage_target_count_kind, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit));
     [53211] "HurtNumType" => parse::received_damage_target_count_kind, qualifies_driver(after_hit_observers(event_trigger(EventKind::TargetAttacked, None)), DefinitionKey::new(22211, "BeAttacked"));
-    [20202] "HurtReal" => parse::reality_damage, incoming_attack_modifier(predicate(&[]));
+    // 7-12 厄险 1194006: a reality attack grants 11940061 as it starts (official capture).
+    [20202] "HurtReal" => parse::reality_damage, behavior_trigger(incoming_attack_modifier(attack_target_observes(predicate(&[]))), DefinitionKey::new(1, "AddBuff"), EventKind::SkillAction, SkillPhase::Immediate);
     [20204] "HurtReal" => parse::incoming_reality_damage, behavior_trigger(incoming_attack_modifier(attack_target_observes(predicate(&[]))), DefinitionKey::new(1, "AddBuff"), EventKind::SkillAction, SkillPhase::Immediate);
     [20209] "HurtReal" => parse::reality_damage, after_shared_hit(predicate(&[EventKind::TargetAttacked]));
     [21204] "HurtMagic" => parse::mental_damage, incoming_attack_modifier(predicate(&[]));
@@ -500,10 +508,14 @@ condition_definitions! {
     [1209] "LifeLess" => parse::hp_less, shares_limit_with_equal_threshold(event_target_observes(hp_thresholds(once_per_action(predicate(&[EventKind::HpLost])))));
     [2104] "LifeMore" => parse::hp_more, setup_route(SetupStage::RoundStartLate, 0, &[]);
     [2203] "LifeMore" => parse::hp_more, predicate(&[]);
+    // SS-01 压制Ⅲ 2203: 2204#800 cuts hits on the holder by 25% while above 80% hp (official capture).
+    [2204] "LifeMore" => parse::hp_more_threshold, incoming_attack_modifier(predicate(&[]));
     [2210] "LifeMore" => hp::more_than_permille, attack_only(phased_predicate(&[EventKind::SkillAction], SkillPhase::AfterDamage));
     [2301] "LifeMore" => parse::hp_more, event_trigger(EventKind::SmallRoundEnd, None);
     [2304] "LifeMore" => parse::hp_more, reaction_targets_owner(event_trigger(EventKind::RoundEndAfterSettlement, None));
     [744203] "PerHp" => hp::per_hp, predicate(&[EventKind::HpLost]);
+    [72203] "LifePerGapTimes" => hp::per_gap_times, predicate(&[EventKind::HpLost]);
+    [72204] "LifePerGapTimes" => hp::per_gap_times, incoming_attack_modifier(predicate(&[EventKind::HpLost]));
     [12203] "LostLifePer" => hp::per_lost_hp, predicate(&[EventKind::HpLost]);
     [623203] "HpLostRatio" => hp::per_lost_hp, predicate(&[EventKind::HpLost]);
     [623204] "HpLostRatio" => hp::per_lost_hp, incoming_attack_modifier(predicate(&[EventKind::HpLost]));

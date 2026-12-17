@@ -303,10 +303,18 @@ fn specific_skill_matches(
     context: TargetContext,
 ) -> bool {
     pool.entity(source_uid).is_some_and(|source| {
+        let in_card_groups = source.skill_group1.contains(&context.active_skill_id)
+            || source.skill_group2.contains(&context.active_skill_id);
         let matches_group = match group {
-            0 | 4 | 5 => {
-                source.skill_group1.contains(&context.active_skill_id)
-                    || source.skill_group2.contains(&context.active_skill_id)
+            0 | 4 => in_card_groups,
+            // A ranked follow-up "视为N阶咒语" counts as that incantation: 6-24 仇恨之火
+            // 66209#5#2 added its extra 5 burn for 梁月's 八灵震慴·虎 (official capture).
+            5 => {
+                in_card_groups
+                    || (rank > 0
+                        && context.active_skill_rank == rank
+                        && source.ex_skill != context.active_skill_id
+                        && !pool.catalog().skill_is_big(context.active_skill_id))
             }
             1 => source.skill_group1.contains(&context.active_skill_id),
             2 => source.skill_group2.contains(&context.active_skill_id),

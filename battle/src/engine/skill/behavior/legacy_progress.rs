@@ -1,14 +1,20 @@
 use crate::engine::{
-    manager::fight_progress::{LegacyProgressAdd, LegacyProgressClear, LegacyProgressInit},
+    manager::fight_progress::{
+        LegacyProgressAdd, LegacyProgressClear, LegacyProgressConsume, LegacyProgressInit,
+    },
     mechanic::bloodtithe::progress,
     skill::{
+        action::{SkillInvocation, SkillRequest, SkillTarget},
         behavior::{
             BehaviorOpContext,
             registry::{BehaviorConfigError, BehaviorHandler},
         },
         condition::{ParsedCondition, ParsedConditionKind, lifecycle::LifecycleMode},
         effect::{ParsedBehavior, SkillEffectCatalog, SkillEffectSlot},
-        rule::output::{BattleCommand, RuleOp},
+        rule::{
+            RuleReferences,
+            output::{BattleCommand, RuleOp},
+        },
         target::request::SOURCE_TARGET_CODE,
     },
 };
@@ -68,6 +74,12 @@ impl BehaviorHandler for ChangeHandler {
                             && matches!(condition.kind, ParsedConditionKind::PerConduitCurrentCost { .. })
                     )
                     || progress::matches(slot)
+                    || matches!(
+                        slot.conditions.as_slice(),
+                        [condition] if crate::engine::skill::condition::registry::ROUND_INTERVAL_KEY
+                            .matches(condition.opcode, &condition.type_name)
+                            && matches!(condition.kind, ParsedConditionKind::RoundInterval { .. })
+                    )
             }
             Some(Change::Clear) => matches!(
                 slot.conditions.as_slice(),
@@ -132,6 +144,65 @@ fn on_completed_action(conditions: &[ParsedCondition]) -> bool {
     }
 }
 
+/// `ProgressUseSkill#skill`: when the legacy bar is full, empty it and cast `skill` from the
+/// rule's owner at the slot's target. Official 寒气弥漫 captures (10-4 / 10-6 / 10-13 / 10-22)
+/// show the spend and the nested cast inside the rule skill's step, at the round-start
+/// `ProgressFull` check.
+pub(super) struct UseSkillHandler;
+
+fn use_skill_id(behavior: &ParsedBehavior) -> Option<i32> {
+    match (behavior.raw_arity, behavior.args.as_slice()) {
+        (1, [skill_id]) if *skill_id > 0 => Some(*skill_id),
+        _ => None,
+    }
+}
+
+impl BehaviorHandler for UseSkillHandler {
+    const VALIDATES_ARGUMENTS: bool = true;
+
+    fn supports(behavior: &ParsedBehavior) -> bool {
+        use_skill_id(behavior).is_some()
+    }
+
+    fn validate_slot(slot: &SkillEffectSlot, _: &str) -> Result<(), BehaviorConfigError> {
+        // Only the lone ProgressFull trigger has capture evidence; combined gates stay unsupported.
+        match slot.conditions.as_slice() {
+            [condition] if condition.kind == ParsedConditionKind::LegacyProgressFull => Ok(()),
+            _ => Err(BehaviorConfigError::Unsupported),
+        }
+    }
+
+    fn references(behavior: &ParsedBehavior) -> RuleReferences {
+        RuleReferences {
+            skills: use_skill_id(behavior).into_iter().collect(),
+            ..RuleReferences::default()
+        }
+    }
+
+    fn emit_ops(context: BehaviorOpContext<'_>, behavior: &ParsedBehavior) -> Option<Vec<RuleOp>> {
+        let skill_id = use_skill_id(behavior)?;
+        if !context.managers.fight_progress.legacy_is_full() {
+            return Some(Vec::new());
+        }
+        let origin = super::command_origin(behavior)?;
+        let target = context.target_uid;
+        let mut invocation: SkillInvocation = SkillRequest {
+            source_uid: context.source_uid,
+            skill_id,
+        }
+        .into();
+        invocation.target = SkillTarget::Explicit(target);
+        invocation.frame_target = Some(target);
+        Some(vec![
+            RuleOp::Command(BattleCommand::LegacyProgressConsume(LegacyProgressConsume {
+                origin,
+                target_uid: target,
+            })),
+            RuleOp::Skill(invocation),
+        ])
+    }
+}
+
 pub(super) struct InitializeHandler;
 
 impl BehaviorHandler for InitializeHandler {
@@ -139,21 +210,19 @@ impl BehaviorHandler for InitializeHandler {
     const SETUP_ONLY: bool = true;
 
     fn supports(behavior: &ParsedBehavior) -> bool {
-        behavior.raw_arity == 3
+        (behavior.raw_arity == 3
             && matches!(
                 behavior.args.as_slice(),
                 [initial, max, show_id] if *max > 0
                     && (0..=*max).contains(initial)
                     && *show_id > 0
-            )
-    }
-
-    fn unsupported_args(behavior: &ParsedBehavior) -> bool {
-        behavior.raw_arity == 2
-            && matches!(
-                behavior.args.as_slice(),
-                [initial, max] if *max > 0 && (0..=*max).contains(initial)
-            )
+            ))
+            // 12-22 【战线】 `60106#5#10`: the official opening writes max 10, show id 0, then +5.
+            || (behavior.raw_arity == 2
+                && matches!(
+                    behavior.args.as_slice(),
+                    [initial, max] if *max > 0 && (0..=*max).contains(initial)
+                ))
     }
 
     fn validate_slot(slot: &SkillEffectSlot, raw: &str) -> Result<(), BehaviorConfigError> {
@@ -178,8 +247,10 @@ impl BehaviorHandler for InitializeHandler {
     }
 
     fn emit_ops(context: BehaviorOpContext<'_>, behavior: &ParsedBehavior) -> Option<Vec<RuleOp>> {
-        let [initial, max, show_id] = *behavior.args.as_slice() else {
-            return None;
+        let (initial, max, show_id) = match *behavior.args.as_slice() {
+            [initial, max, show_id] => (initial, max, show_id),
+            [initial, max] => (initial, max, 0),
+            _ => return None,
         };
         Some(vec![RuleOp::Command(BattleCommand::LegacyProgressInit(
             LegacyProgressInit {

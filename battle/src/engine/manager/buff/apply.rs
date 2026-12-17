@@ -145,24 +145,12 @@ impl BuffManager {
         let team_type = self.team_type(target_uid).unwrap_or_default();
         let uid = uid_policy::commit(self, uid_owner, uid_plan);
         let count = definition.count(args.count);
+        let initial_private_state = definition.initial_private_state();
         let mut buff = BuffInfo {
             buff_id: Some(buff_id),
             duration: Some(definition.duration),
             uid: Some(uid),
-            ex_info: Some(
-                definition
-                    .features()
-                    .iter()
-                    .find_map(|feature| {
-                        feature.arguments_supported.then(|| {
-                            feature
-                                .wire?
-                                .initial_private_state(&feature.values)
-                                .filter(|value| *value > 0)
-                        })?
-                    })
-                    .unwrap_or_default(),
-            ),
+            ex_info: Some(initial_private_state.unwrap_or_default()),
             from_uid: Some(source_uid),
             count: Some(count),
             layer: Some(layer.max(0)),
@@ -240,6 +228,7 @@ impl BuffManager {
             markers,
             fanout: Vec::new(),
             derived_by: None,
+            pre_state_echo: effective && initial_private_state.is_some(),
         })
     }
 
@@ -559,8 +548,9 @@ impl BuffManager {
                 let action = match feature.kind {
                     Some(BuffActKind::Immunity)
                         if active.owner_uid == target_uid
-                            && incoming_status == BuffStatus::Control =>
+                            && definition.immunity_blocks(incoming_status) =>
                     {
+                        reason = BuffRejection::Immune(buff_id);
                         command::ConsumeAction::Noop
                     }
                     Some(BuffActKind::ImmunityTimes)

@@ -54,6 +54,24 @@ pub struct CardAddTemporary {
     pub cast_skill_id: i32,
 }
 
+/// Cards a skill puts into the player's deck (60096 CardDeckGenerate), such as
+/// the 【空弹壳】 8-19's enemy shuffles in. They raise the deck count, are drawn
+/// like any deck card, and leave the deck for good once drawn.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CardGenerateDeck {
+    pub origin: CommandOrigin,
+    pub cards: Vec<CardInfo>,
+    pub team_type: i32,
+}
+
+/// A card no entity owns (uid 0, hero 0), such as 12-22's 「最后的术式」 from a battle selection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CardAddFieldCard {
+    pub origin: CommandOrigin,
+    pub skill_id: i32,
+    pub team_type: i32,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CardAddGenerated {
     pub origin: CommandOrigin,
@@ -479,6 +497,8 @@ pub enum CardCommand {
         card_index: usize,
     },
     AddGenerated(CardAddGenerated),
+    AddFieldCard(CardAddFieldCard),
+    GenerateDeck(CardGenerateDeck),
     AddHedone(CardAddHedone),
     InsertSovereign(CardInsertSovereign),
     InitialSovereignBoost(CardInitialSovereignBoost),
@@ -672,6 +692,7 @@ pub enum CardChangeKind {
     Drawn,
     OpeningDrawn,
     DrawPileRecycled,
+    DeckGenerated,
     Refilled,
     RefilledConverted,
     UltimateAvailabilityChanged,

@@ -209,6 +209,49 @@ fn emitter_uses_average_attacker_stats_without_joining_the_team() {
 }
 
 #[test]
+fn card_playing_supporters_are_main_allies_but_not_emitter_stats() {
+    crate::test_support::init_config();
+    let entity = |uid, position, attack, cards: bool| FightEntityInfo {
+        uid: Some(uid),
+        position: Some(position),
+        team_type: Some(1),
+        current_hp: Some(100),
+        skill_group1: if cards { vec![101] } else { Vec::new() },
+        attr: Some(HeroAttribute {
+            hp: Some(100),
+            attack: Some(attack),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let fight = Fight {
+        attacker: Some(FightTeam {
+            entitys: vec![entity(1, 1, 100, true), entity(2, 2, 300, true)],
+            sp_entitys: vec![entity(-2, 5, 900, true), entity(-3, 6, 900, false)],
+            ..Default::default()
+        }),
+        defender: Some(FightTeam {
+            entitys: vec![entity(-1, 1, 200, true)],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let managers = crate::engine::manager::BattleManagers::seeded(&fight);
+
+    for pool in [TargetPool::from_fight(&fight), TargetPool::from_fight(&fight).runtime_view(&managers)] {
+        assert_eq!(
+            pool.main_allies(1).iter().map(|entity| entity.uid).collect::<Vec<_>>(),
+            vec![1, 2, -2]
+        );
+        assert_eq!(
+            pool.entity(crate::engine::manager::emitter::UID).unwrap().attack,
+            200
+        );
+    }
+    assert!(!TargetPool::from_fight(&fight).roster_changed(&managers));
+}
+
+#[test]
 fn team_uids_follow_roster_order() {
     crate::test_support::init_config();
     let roster = [41, 17, 93, 8, 65, 22, 70, 3];

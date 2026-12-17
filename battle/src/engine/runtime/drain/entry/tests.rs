@@ -11,13 +11,45 @@ fn round_transition_conditions_read_the_completed_round() {
             ..Default::default()
         },
         SetupStage::RoundTransitionStart,
+        1,
+        true,
     );
 
     assert_eq!(context.current_round, 1);
     assert_eq!(
-        context_for_setup_stage(context, SetupStage::RoundStart).current_round,
+        context_for_setup_stage(context, SetupStage::RoundStart, 1, true).current_round,
         1
     );
+    // Defender-owned 45102 intervals keep counting the completed round.
+    assert_eq!(
+        context_for_setup_stage(
+            TargetContext {
+                current_round: 2,
+                ..Default::default()
+            },
+            SetupStage::RoundTransitionStart,
+            0,
+            false,
+        )
+        .current_round,
+        1
+    );
+}
+
+#[test]
+fn round_transition_interval_conditions_read_the_entered_round() {
+    // 45102 (priority 0): 12-22's 45102#2#2 choice is offered as round 2 begins.
+    let context = context_for_setup_stage(
+        TargetContext {
+            current_round: 2,
+            ..Default::default()
+        },
+        SetupStage::RoundTransitionStart,
+        0,
+        true,
+    );
+
+    assert_eq!(context.current_round, 2);
 }
 
 #[test]

@@ -707,10 +707,10 @@ fn collect_setup_stage(
     let opposing_array = round_start_team
         .filter(|_| {
             version_seven
-                && matches!(
+                && (matches!(
                     stage,
                     SetupStage::RoundStartCondition | SetupStage::RoundStartLate
-                )
+                ) || (stage == SetupStage::RoundStart && priority == -1))
         })
         .and_then(|team| magic_circle::opposing_round_start_skills(team, managers));
     let mut skills = Vec::new();

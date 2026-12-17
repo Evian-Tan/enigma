@@ -107,6 +107,26 @@ pub fn holder_rule_ops(
     Some(ops)
 }
 
+/// 308 BeatBack: the 302 counter, then "行动后扣除" — the holding buff goes once the counter
+/// has been cast (official 7-12 厄险 capture removes hidden 11940061 after 捍卫之盾).
+pub fn spent_holder_rule_ops(
+    pool: &TargetPool,
+    subscriber: &BuffActSubscriber,
+    event: &BattleEvent,
+) -> Option<Vec<RuleOp>> {
+    let mut ops = holder_rule_ops(pool, subscriber, event)?;
+    if ops.iter().any(|op| matches!(op, RuleOp::Skill(_))) {
+        ops.push(RuleOp::Command(BattleCommand::Buff(BuffCommand::Remove(
+            BuffRemove {
+                origin: super::command_origin(subscriber)?,
+                target_uid: subscriber.owner_uid,
+                selector: BuffRemoveSelector::Uid(subscriber.buff_uid),
+            },
+        ))));
+    }
+    Some(ops)
+}
+
 pub fn holder_skill(args: &[i32]) -> Option<i32> {
     match args {
         [0, skill_id] if *skill_id > 0 => Some(*skill_id),

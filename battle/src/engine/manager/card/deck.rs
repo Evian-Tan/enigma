@@ -161,8 +161,16 @@ impl CardDeck {
             return false;
         };
         let (card, origin) = self.draw_pile.remove(index);
-        self.discard_pile.push(card, origin);
+        if origin != StockOrigin::Generated {
+            self.discard_pile.push(card, origin);
+        }
         true
+    }
+
+    pub(super) fn push_generated(&mut self, cards: Vec<CardInfo>) {
+        for card in cards {
+            self.draw_pile.push(card, StockOrigin::Generated);
+        }
     }
 
     pub(super) fn deal_from_draw_pile(&mut self, cards: &[CardInfo]) -> bool {

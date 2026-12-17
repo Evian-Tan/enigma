@@ -377,6 +377,10 @@ pub enum ParsedConditionKind {
         slot: i32,
     },
     UseSkillRank(Vec<i32>),
+    IncomingSkillRank(Vec<i32>),
+    HpGapTimes {
+        step_permille: i32,
+    },
     UseHurtSkill,
     DeviceCast,
     UseDeviceSkill,
@@ -650,6 +654,20 @@ pub(super) fn hp_more(_: i32, _: &str, raw_args: &[String]) -> Option<ParsedCond
     Some(ParsedConditionKind::HpPermille {
         compare: ConditionCompare::GreaterThan,
         threshold: raw_args.first().and_then(|arg| parse_i32(arg)).unwrap_or(0),
+    })
+}
+
+pub(super) fn hp_more_threshold(
+    _: i32,
+    _: &str,
+    raw_args: &[String],
+) -> Option<ParsedConditionKind> {
+    let [raw_threshold] = raw_args else {
+        return None;
+    };
+    Some(ParsedConditionKind::HpPermille {
+        compare: ConditionCompare::GreaterThan,
+        threshold: parse_i32(raw_threshold)?,
     })
 }
 

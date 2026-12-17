@@ -523,6 +523,7 @@ fn duration_only_refresh_does_not_emit_an_attribute_marker() {
         }],
         rejected: None,
         fanout: Vec::new(),
+        kept_echo: None,
     });
 
     assert_eq!(
@@ -713,6 +714,7 @@ fn stack_consumption_does_not_emit_an_attribute_marker() {
         }],
         rejected: None,
         fanout: Vec::new(),
+        kept_echo: None,
     });
 
     assert_eq!(
@@ -750,6 +752,7 @@ fn stack_refresh_emits_configured_refresh_markers() {
         }],
         rejected: None,
         fanout: Vec::new(),
+        kept_echo: None,
     });
 
     assert_eq!(

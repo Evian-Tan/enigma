@@ -5,7 +5,10 @@ use crate::engine::skill::rule::CommandOrigin;
 mod legacy;
 
 use legacy::LegacyProgress;
-pub use legacy::{LegacyProgressAdd, LegacyProgressClear, LegacyProgressDelta, LegacyProgressInit};
+pub use legacy::{
+    LegacyProgressAdd, LegacyProgressClear, LegacyProgressConsume, LegacyProgressDelta,
+    LegacyProgressInit,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FightProgressState {
@@ -102,6 +105,13 @@ impl FightProgressManager {
         &mut self,
     ) -> Result<Option<LegacyProgressDelta>, FightProgressError> {
         self.legacy.clear()
+    }
+
+    pub(crate) fn consume_legacy(
+        &mut self,
+        command: LegacyProgressConsume,
+    ) -> Result<Option<LegacyProgressDelta>, FightProgressError> {
+        self.legacy.consume(command)
     }
 
     pub fn initialize(

@@ -4,6 +4,8 @@ use sonettobuf::CardInfo;
 pub(super) enum StockOrigin {
     Authored,
     Precast,
+    /// Put in by a skill (60096); gone from the deck once drawn.
+    Generated,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]

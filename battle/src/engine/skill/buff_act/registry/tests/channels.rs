@@ -5,9 +5,14 @@ fn counted_channel_keeps_its_exact_state_event_route() {
     let definition = find(838, "CountContinueChannel").unwrap();
 
     assert_eq!(definition.kind, BuffActKind::CountContinueChannel);
+    // A finished count casts at the next round start; the count itself drops once
+    // per round after the final settlement.
     assert_eq!(
-        runtime_event(838, "CountContinueChannel", 1041),
-        Some(EventKind::BuffStateChanged)
+        definition.runtime.events,
+        &[
+            EventKind::RoundStart,
+            EventKind::RoundEndAfterFinalSettlement
+        ]
     );
     assert!(has_destination(
         838,

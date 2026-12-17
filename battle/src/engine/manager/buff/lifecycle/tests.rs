@@ -38,7 +38,7 @@ fn ordinary_settlements(
     manager: &BuffManager,
     action: &SkillActionEvent,
 ) -> Vec<BuffActionSettlement> {
-    manager.plan_action_settlements(action, action.skill_slot)
+    manager.plan_action_settlements(action, action.skill_slot, false)
 }
 
 fn action() -> SkillActionEvent {
@@ -235,7 +235,7 @@ fn conduit_incantations_spend_the_next_incantation_might() {
         let cast_slot = conduit.incantation_cast_slot(&cast);
         assert_eq!(cast_slot.is_some(), consumes);
         let cast_slot = cast_slot.unwrap_or(cast.skill_slot);
-        let settlements = manager.plan_action_settlements(&cast, cast_slot);
+        let settlements = manager.plan_action_settlements(&cast, cast_slot, false);
         if consumes {
             let [settlement] = settlements.as_slice() else {
                 panic!("expected one cast settlement for {skill_id}");
@@ -246,7 +246,7 @@ fn conduit_incantations_spend_the_next_incantation_might() {
                 .execute(&HpManager::default(), settlement.command.clone())
                 .unwrap();
             assert!(manager.snapshot(10, 20).is_none());
-            assert!(manager.plan_action_settlements(&cast, cast_slot).is_empty());
+            assert!(manager.plan_action_settlements(&cast, cast_slot, false).is_empty());
         } else {
             assert!(settlements.is_empty());
             assert!(manager.snapshot(10, 20).is_some());

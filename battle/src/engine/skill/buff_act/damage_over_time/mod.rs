@@ -27,6 +27,9 @@ enum DamageOverTimeKind {
     Dot,
     Poison,
     Radiance,
+    /// 925 BuffAddActAndHurt (9-13 【清洗】): every holder action costs a share of the
+    /// holder's own attribute per layer.
+    ActionHurt,
 }
 
 impl DamageOverTimeKind {
@@ -36,6 +39,7 @@ impl DamageOverTimeKind {
             BuffActKind::Dot => Some(Self::Dot),
             BuffActKind::Poison => Some(Self::Poison),
             BuffActKind::Radiance => Some(Self::Radiance),
+            BuffActKind::BuffAddActAndHurt => Some(Self::ActionHurt),
             _ => None,
         }
     }
@@ -60,6 +64,13 @@ pub fn supports_dot(args: &[i32]) -> bool {
                 && *rate > 0
                 && *cap > 0
     )
+}
+
+/// 【清洗】 `925#0#101#10`: 1% of the holder's max HP per layer after each of its actions
+/// (official 9-13 rounds: 112 / 225 for one / two layers on an 11.25k-HP holder).
+pub fn supports_action_hurt(args: &[i32]) -> bool {
+    matches!(args, [0, attr_id, permille]
+        if AttrId::from_raw(*attr_id) == Some(AttrId::Hp) && *permille > 0)
 }
 
 pub fn supports_round_end_dot(args: &[i32]) -> bool {
@@ -145,7 +156,12 @@ pub(crate) fn damage_rule_op(
         return None;
     }
     let origin = super::command_origin(subscriber)?;
-    let source_uid = if subscriber.source_uid != 0 {
+    // A field-granted Dot that scales off its holder keeps the field (uid 0) as its source:
+    // official 寒气弥漫 【深寒】 ticks report fromUid 0 and carry no holder genesis bonus.
+    let owner_scaled_field_dot = subscriber.source_uid == 0
+        && matches!(kind, DamageOverTimeKind::Dot)
+        && matches!(subscriber.args.as_slice(), [1, _, _]);
+    let source_uid = if subscriber.source_uid != 0 || owner_scaled_field_dot {
         subscriber.source_uid
     } else {
         subscriber.owner_uid
@@ -185,12 +201,15 @@ pub(crate) fn damage_rule_op(
             ))
         }
         (
-            DamageOverTimeKind::Burn | DamageOverTimeKind::Dot | DamageOverTimeKind::Radiance,
+            DamageOverTimeKind::Burn
+            | DamageOverTimeKind::Dot
+            | DamageOverTimeKind::Radiance
+            | DamageOverTimeKind::ActionHurt,
             [mode, attr_id, permille],
         ) => {
             let attr_id = AttrId::from_raw(*attr_id)?;
             let attribute_uid = match kind {
-                DamageOverTimeKind::Burn => subscriber.owner_uid,
+                DamageOverTimeKind::Burn | DamageOverTimeKind::ActionHurt => subscriber.owner_uid,
                 DamageOverTimeKind::Dot if *mode == 1 => subscriber.owner_uid,
                 DamageOverTimeKind::Dot => source_uid,
                 DamageOverTimeKind::Poison | DamageOverTimeKind::Radiance => source_uid,
@@ -384,7 +403,7 @@ fn settled_layer(kind: DamageOverTimeKind, args: &[i32], current: i32) -> Option
             Some(current / 2)
         }
         DamageOverTimeKind::Dot => None,
-        DamageOverTimeKind::Poison => None,
+        DamageOverTimeKind::Poison | DamageOverTimeKind::ActionHurt => None,
     }
 }
 

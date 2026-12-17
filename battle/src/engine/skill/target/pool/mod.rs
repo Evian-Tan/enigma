@@ -216,13 +216,24 @@ impl TargetPool {
             boss_model_ids: catalog.boss_model_ids(fight),
             ..Self::default()
         };
+        // The emitter averages the heroes only; card supporters fight beside
+        // them but never fed its stats.
+        let mut emitter_basis = Vec::new();
         if let Some(team) = &fight.attacker {
             pool.reserve_uids
                 .extend(team.sub_entitys.iter().filter_map(|entity| entity.uid));
             for uid in team_identities(team).filter_map(|entity| entity.uid) {
                 pool.set_team(uid, 1);
             }
-            pool.attacker_main = alive_uids(catalog, &team.entitys);
+            emitter_basis = alive_uids(catalog, &team.entitys);
+            pool.attacker_main = alive_uids(
+                catalog,
+                team.entitys.iter().chain(
+                    team.sp_entitys
+                        .iter()
+                        .filter(|entity| crate::engine::manager::card::pool::is_card_supporter(entity)),
+                ),
+            );
             if let Some(uid) = team.assist_boss.as_ref().and_then(|entity| entity.uid) {
                 pool.assist_bosses.insert(1, uid);
                 pool.assist_boss_skills.push((
@@ -274,9 +285,8 @@ impl TargetPool {
                     .chain(&team.sp_entitys),
             );
         }
-        if !pool.attacker_main.is_empty() {
-            pool.virtual_entities
-                .push(average_emitter(&pool.attacker_main));
+        if !emitter_basis.is_empty() {
+            pool.virtual_entities.push(average_emitter(&emitter_basis));
             pool.set_team(crate::engine::manager::emitter::UID, 1);
         }
         pool
@@ -301,8 +311,11 @@ impl TargetPool {
     pub(crate) fn roster_changed(&self, managers: &BattleManagers) -> bool {
         self.attacker_main
             .iter()
-            .chain(&self.defender_main)
-            .any(|entity| managers.entity.roster_lane(entity.uid) != Some(RosterLane::Main))
+            .any(|entity| !attacker_main_lane(managers.entity.roster_lane(entity.uid), entity))
+            || self
+                .defender_main
+                .iter()
+                .any(|entity| managers.entity.roster_lane(entity.uid) != Some(RosterLane::Main))
             || self
                 .reserve_uids
                 .iter()
@@ -408,7 +421,7 @@ impl TargetPool {
         pool.attacker_main = pool
             .attacker_all
             .iter()
-            .filter(|entity| managers.entity.roster_lane(entity.uid) == Some(RosterLane::Main))
+            .filter(|entity| attacker_main_lane(managers.entity.roster_lane(entity.uid), entity))
             .cloned()
             .collect();
         pool.defender_main = pool
@@ -630,6 +643,20 @@ impl TargetPool {
 
     pub fn source_is_attacker(&self, source_uid: i64) -> bool {
         Side::Attacker.is(self.team_type(source_uid))
+    }
+}
+
+/// Attacker units that count as main allies: heroes on the field, and the
+/// special supporters that play cards beside them. Officially 8-19's 181103
+/// receives every team-wide ally buff (target 101) the heroes cast
+/// (capture of 2026-12-14 00:34).
+fn attacker_main_lane(lane: Option<RosterLane>, entity: &TargetEntity) -> bool {
+    match lane {
+        Some(RosterLane::Main) => true,
+        Some(RosterLane::Special) => {
+            !entity.skill_group1.is_empty() || !entity.skill_group2.is_empty()
+        }
+        _ => false,
     }
 }
 

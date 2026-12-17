@@ -259,6 +259,9 @@ pub(super) fn condition_kind_matches(
         ParsedConditionKind::PerLostHp { interval_permille } => {
             resources::per_lost_hp(interval_permille, condition_targets, managers, context)
         }
+        ParsedConditionKind::HpGapTimes { step_permille } => managers.is_some_and(|managers| {
+            super::super::hp::hp_gap_times(source_uid, *step_permille, managers, pool) > 0
+        }),
         ParsedConditionKind::TeamLostHpPercent {
             team_type,
             interval_permille,
@@ -531,6 +534,18 @@ pub(super) fn condition_kind_matches(
         ParsedConditionKind::UseSkillRank(ranks) => {
             actions::use_skill_rank(ranks, source_uid, context)
         }
+        ParsedConditionKind::IncomingSkillRank(ranks) => {
+            let attacker_uid = if context.hit_source_uid == 0 && context.active_skill_is_attack {
+                context.active_skill_source_uid
+            } else {
+                context.hit_source_uid
+            };
+            attacker_uid != 0
+                && attacker_uid != source_uid
+                && context.active_skill_source_uid == attacker_uid
+                && context.active_skill_rank != 0
+                && ranks.contains(&context.active_skill_rank)
+        }
         ParsedConditionKind::UseHurtSkill => match context.hit_skill_is_attack {
             Some(is_attack) => {
                 is_attack
@@ -594,9 +609,17 @@ pub(super) fn condition_kind_matches(
         ParsedConditionKind::SourceDamageType(damage_type) => pool
             .entity(source_uid)
             .is_some_and(|source| source.damage_type == *damage_type),
-        ParsedConditionKind::AttackerDamageType(damage_type) => pool
-            .entity(context.hit_source_uid)
-            .is_some_and(|attacker| attacker.damage_type == *damage_type),
+        ParsedConditionKind::AttackerDamageType(damage_type) => {
+            // Before any hit lands the attacker is the attacking skill's source (7-12 厄险
+            // 1194006 gains its hidden counter as a reality attack starts, official capture).
+            let attacker_uid = if context.hit_source_uid == 0 && context.active_skill_is_attack {
+                context.active_skill_source_uid
+            } else {
+                context.hit_source_uid
+            };
+            pool.entity(attacker_uid)
+                .is_some_and(|attacker| attacker.damage_type == *damage_type)
+        }
         ParsedConditionKind::IncomingRealityAttack => {
             let attacker_uid = if context.hit_source_uid == 0 && context.active_skill_is_attack {
                 context.active_skill_source_uid

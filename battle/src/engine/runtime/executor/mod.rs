@@ -625,6 +625,10 @@ pub(crate) fn execute_rule_op(
             .fight_progress
             .clear_legacy()?
             .map_or(RuleOutcome::StateChanged, RuleOutcome::LegacyProgressDelta)),
+        RuleOp::Command(BattleCommand::LegacyProgressConsume(command)) => Ok(managers
+            .fight_progress
+            .consume_legacy(command)?
+            .map_or(RuleOutcome::StateChanged, RuleOutcome::LegacyProgressDelta)),
         RuleOp::Command(BattleCommand::FieldTransfer(command)) => {
             let changes = crate::engine::mechanic::field_transfer::execute(managers, command)?;
             for buff in &changes.buffs {

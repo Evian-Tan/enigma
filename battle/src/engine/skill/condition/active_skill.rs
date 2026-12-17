@@ -54,6 +54,17 @@ pub fn incantation_rank(_: i32, _: &str, args: &[String]) -> Option<ParsedCondit
     matches!(rank, 2 | 3).then_some(ParsedConditionKind::UseSkillRank(vec![rank]))
 }
 
+/// 6202 UseSkillStar: the incantation attacking the owner has one of these ranks
+/// (6-24 规则 1131009 cuts only rank-1 hits by 30%, official capture).
+pub fn incoming_rank(_: i32, _: &str, args: &[String]) -> Option<ParsedConditionKind> {
+    let [raw_ranks] = args else {
+        return None;
+    };
+    let ranks = parse_i32_list(raw_ranks)?;
+    (!ranks.is_empty() && ranks.iter().all(|rank| (1..=3).contains(rank)))
+        .then_some(ParsedConditionKind::IncomingSkillRank(ranks))
+}
+
 pub fn hurt_skill(_: i32, _: &str, args: &[String]) -> Option<ParsedConditionKind> {
     args.is_empty().then_some(ParsedConditionKind::UseHurtSkill)
 }

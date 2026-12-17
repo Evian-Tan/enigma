@@ -15,6 +15,8 @@ const EXTRA_ATTACK_CAST_SLOT: i32 = 5;
 #[repr(i32)]
 pub(crate) enum BuffTakeActionTrigger {
     Attacked = 2,
+    /// "受到现实创伤后": the owner is hit by a reality-damage attack.
+    RealityDamaged = 7,
     OwnerCastSkill = 9,
     OwnerAttackedBySkill = 10,
 }
@@ -32,6 +34,9 @@ impl BuffTakeActionTrigger {
         match self {
             Self::Attacked => {
                 crate::engine::skill::rule::DefinitionKey::new(self as i32, "Attacked")
+            }
+            Self::RealityDamaged => {
+                crate::engine::skill::rule::DefinitionKey::new(self as i32, "RealityDamaged")
             }
             Self::OwnerCastSkill => {
                 crate::engine::skill::rule::DefinitionKey::new(self as i32, "OwnerCastSkillSlot")
@@ -55,6 +60,12 @@ impl BuffTakeAction {
         if value.trim() == "2" {
             return Some(Self {
                 trigger: BuffTakeActionTrigger::Attacked,
+                skill_slots: Vec::new(),
+            });
+        }
+        if value.trim() == "7" {
+            return Some(Self {
+                trigger: BuffTakeActionTrigger::RealityDamaged,
                 skill_slots: Vec::new(),
             });
         }
@@ -154,6 +165,7 @@ impl BuffManager {
         &self,
         action: &crate::engine::skill::action::SkillActionEvent,
         owner_cast_slot: i32,
+        source_deals_reality: bool,
     ) -> Vec<BuffActionSettlement> {
         if action.phase != SkillPhase::HitPassives {
             return Vec::new();
@@ -208,6 +220,11 @@ impl BuffManager {
                     BuffTakeActionTrigger::OwnerAttackedBySkill => {
                         take_action.skill_slots.contains(&action.skill_slot) && attacked
                     }
+                    // Only the layer-spending types (耐寒性 / 冷适应) have capture evidence;
+                    // 反制's counterattack reading of takeAct 7 stays unsupported.
+                    BuffTakeActionTrigger::RealityDamaged => {
+                        attacked && source_deals_reality && definition.remove_num() > 0
+                    }
                 };
                 if !matches {
                     return None;
@@ -217,6 +234,51 @@ impl BuffManager {
                     domain: crate::engine::skill::rule::RuleDomain::Lifecycle,
                     key: take_action.trigger.key(),
                 };
+                let layered_spend = definition.remove_num() > 0 && definition.uses_stack_layer();
+                if layered_spend && take_action.trigger == BuffTakeActionTrigger::OwnerCastSkill {
+                    // 深寒 (the only such type): "扣除1层……最少保留1层". Official 10-4 rounds keep
+                    // a lone layer untouched after incantations and ultimates.
+                    let spend = definition
+                        .remove_num()
+                        .min(active.buff.layer.unwrap_or_default().saturating_sub(1));
+                    if spend <= 0 {
+                        return None;
+                    }
+                    return Some(BuffActionSettlement {
+                        owner_uid: active.owner_uid,
+                        source_uid: active.buff.from_uid.unwrap_or(active.owner_uid),
+                        buff_uid,
+                        buff_id: active.buff.buff_id?,
+                        trigger: take_action.trigger,
+                        command: BuffCommand::Consume(BuffConsume {
+                            origin,
+                            target_uid: active.owner_uid,
+                            selector: BuffSelector::Uid(buff_uid),
+                            amount: spend,
+                            depleted: DepletedBuff::Remove,
+                        }),
+                        in_action: false,
+                        after_hit_reactions: false,
+                    });
+                }
+                if layered_spend && take_action.trigger == BuffTakeActionTrigger::RealityDamaged {
+                    return Some(BuffActionSettlement {
+                        owner_uid: active.owner_uid,
+                        source_uid: active.buff.from_uid.unwrap_or(active.owner_uid),
+                        buff_uid,
+                        buff_id: active.buff.buff_id?,
+                        trigger: take_action.trigger,
+                        command: BuffCommand::Consume(BuffConsume {
+                            origin,
+                            target_uid: active.owner_uid,
+                            selector: BuffSelector::Uid(buff_uid),
+                            amount: definition.remove_num(),
+                            depleted: DepletedBuff::Remove,
+                        }),
+                        in_action: false,
+                        after_hit_reactions: false,
+                    });
+                }
                 let command = if definition.has_effect_count()
                     && active.buff.count.unwrap_or_default() > 0
                     && !copy
@@ -724,6 +786,17 @@ impl BuffManager {
         for entity in &team.sub_entitys {
             self.seed_entity(entity, fallback_team_type, false);
         }
+        // Card-playing special supporters fight as members of the player's
+        // team: team auras reach them (8-19's 181103).
+        if fallback_team_type == 1 {
+            for entity in team
+                .sp_entitys
+                .iter()
+                .filter(|entity| crate::engine::manager::card::pool::is_card_supporter(entity))
+            {
+                self.seed_entity(entity, fallback_team_type, true);
+            }
+        }
         if let Some(entity) = &team.assist_boss {
             let team_type = entity.team_type.unwrap_or(fallback_team_type);
             if let Some(uid) = entity.uid {
@@ -822,7 +895,17 @@ impl BuffManager {
                 .iter()
                 .chain(fight.defender.iter())
                 .flat_map(|team| &team.entitys)
-                .any(|entity| entity.uid == Some(tracked.uid));
+                .any(|entity| entity.uid == Some(tracked.uid))
+                // A card-playing special supporter is in every team aura
+                // (8-19's 181103 receives 回声谣's and 3087's halo buffs).
+                || fight
+                    .attacker
+                    .iter()
+                    .flat_map(|team| &team.sp_entitys)
+                    .any(|entity| {
+                        entity.uid == Some(tracked.uid)
+                            && crate::engine::manager::card::pool::is_card_supporter(entity)
+                    });
         }
     }
 

@@ -276,10 +276,14 @@ pub(in crate::engine::runtime::drain) fn dispatch_reactions(
             .conduit
             .incantation_cast_slot(action)
             .unwrap_or(action.skill_slot);
-        for settlement in managers
-            .buff
-            .plan_action_settlements(action, owner_cast_slot)
-        {
+        let source_deals_reality = pool.entity(action.source_uid).is_some_and(|entity| {
+            entity.damage_type == crate::engine::skill::target::EntityDamageType::Reality
+        });
+        for settlement in managers.buff.plan_action_settlements(
+            action,
+            owner_cast_slot,
+            source_deals_reality,
+        ) {
             let in_action = settlement.in_action;
             let queue = if settlement.after_hit_reactions {
                 &mut after_hit_settlements

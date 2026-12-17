@@ -95,6 +95,15 @@ impl CardPacket {
                 deck_num,
                 team_type,
             } => Self::card_deck_num(deck_num, team_type),
+            // Officially the effect names no target or team; the client adds the
+            // card count to its deck count.
+            CardChange::DeckGenerated { cards, .. } => ActEffect {
+                target_id: Some(0),
+                effect_type: Some(EffectType::Carddeckgenerate as i32),
+                effect_num: Some(0),
+                card_info_list: wire_cards(cards),
+                ..Default::default()
+            },
             CardChange::CardsPush { cards, team_type } => Self::cards_push(cards, team_type),
             CardChange::AddHand { target_uid, card } => Self::add_hand_card(target_uid, card),
             CardChange::PrecastPrinted { card } => ActEffect {

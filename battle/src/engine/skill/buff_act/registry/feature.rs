@@ -86,6 +86,12 @@ pub(super) fn references_for_feature(
         Some(BuffActKind::SovereignCardUnlock) => {
             add_skill(&mut references, feature.args.first().copied());
         }
+        // 12-22 「最后的术式」: a chosen option can add a card whose skill no entity owns.
+        Some(BuffActKind::BattleSelection) => references.skills.extend(
+            crate::engine::mechanic::battle_selection::referenced_skills(
+                feature.values.get(1..).unwrap_or_default(),
+            ),
+        ),
         Some(BuffActKind::UseSkillByTarget) => {
             add_skill(&mut references, feature.args.get(1).copied());
         }

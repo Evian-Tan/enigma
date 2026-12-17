@@ -78,6 +78,33 @@ pub(super) fn unlock_hedone(
     })
 }
 
+pub(super) fn add_field_card(
+    manager: &mut CardManager,
+    add: CardAddFieldCard,
+) -> Result<CardChanges, CardCommandError> {
+    if add.skill_id <= 0 || add.team_type == 0 {
+        return Err(CardCommandError::InvalidCommand);
+    }
+    let card = manager.add_to_hand_for(
+        0,
+        CardInfo {
+            uid: Some(0),
+            skill_id: Some(add.skill_id),
+            hero_id: Some(0),
+            temp_card: Some(false),
+            ..Default::default()
+        },
+    );
+    Ok(CardChanges {
+        operation: Some(CardChange::OwnedAddHand {
+            card: card.clone(),
+            team_type: add.team_type,
+        }),
+        added: Some(card),
+        ..CardChanges::new(Some(add.origin), CardChangeKind::OwnedGeneratedAdded)
+    })
+}
+
 pub(super) fn add_generated(
     manager: &mut CardManager,
     add: CardAddGenerated,

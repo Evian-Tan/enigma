@@ -892,6 +892,7 @@ behavior_definitions! {
     [60030] "ConvertAndUseCard" => super::convert_and_use::Handler, ConvertAndUseCard, AfterHit, destination;
     [60145] "AddBuffDuration" => super::buff::Handler, AddBuffDuration, Immediate, destination, arguments::exactly_two;
     [60094] "ReduceCastChannelCount" => super::buff::Handler, ReduceCastChannelCount, AfterDamage, destination, super::buff::supports_channel_count_reduction;
+    [60095] "ReduceCastChannelCount2" => super::buff::Handler, ReduceCastChannelCount2, AfterDamage, destination, super::buff::supports_channel_status_reduction;
     [50014] "ConsumeBuffByTypeId" => super::buff::Handler, ConsumeBuffByTypeId, AfterDamage, destination, @route(ConditionRouteOverride::Trigger { key: DefinitionKey::new(203, "None"), event: EventKind::SkillAction, phase: Some(SkillPhase::SourceOpening) }), arguments::exactly_two;
     [50016] "ConsumeBuffByTypeId2" => super::buff::Handler, ConsumeBuffByTypeId2, AfterDamage, destination, arguments::exactly_two;
     [60260] "ConsumeBuffLayerAndOtherAddBuff" => super::buff::Handler, ConsumeBuffLayerAndOtherAddBuff, AfterDamage, destination, arguments::exactly_four;
@@ -972,6 +973,7 @@ behavior_definitions! {
     [60017] "DelIndicator" => super::general::DelIndicatorHandler, DelIndicator, Immediate, destination;
     [60106] "ProgressInit" => super::legacy_progress::InitializeHandler, ProgressInit, Immediate, destination;
     [60107] "ProgressChange" => super::legacy_progress::ChangeHandler, ProgressChange, Immediate, transfer, @route(ConditionRouteOverride::SubscriberFrame { key: crate::engine::skill::condition::registry::OWNER_CONDUIT_CURRENT_COST_KEY, target: crate::engine::skill::condition::registry::ReactionFrameTarget::CausingFrame });
+    [60108] "ProgressUseSkill" => super::legacy_progress::UseSkillHandler, ProgressUseSkill, Immediate, destination;
     [100015] "ProgressInitNew" => super::fight_progress::InitializeHandler, ProgressInitNew, Immediate, destination;
     [100016] "ProgressChangeNew" => super::fight_progress::ChangeHandler, ProgressChangeNew, Immediate, destination;
     [60268] "ChangeScene" => super::scene::Handler, ChangeScene, Immediate, destination;
@@ -1055,6 +1057,7 @@ behavior_definitions! {
     [60134] "ShellRecycle" => super::shell::Handler, ShellRecycle, AfterDamage, destination, super::shell::supports_recycle;
     [60135] "ShellUseSkill" => super::shell::Handler, ShellUseSkill, Immediate, destination, super::shell::supports_use_skill;
     [60245] "CrystalAddCard" => super::crystal_card::Handler, CrystalAddCard, Immediate, destination, super::crystal_card::supports_arguments;
+    [60096] "CardDeckGenerate" => super::card_deck::Handler, CardDeckGenerate, AfterDamage, destination, super::card_deck::supports_arguments;
     [60065] "AttrFixByBurnLayerAndExtraBurnHurt" => super::attr_fix_by_burn_layer::Handler, AttrFixByBurnLayerAndExtraBurnHurt, Immediate, modifier;
     [60033] "AttrFixByLoseHp" => super::attr_fix_by_lost_hp::Handler, AttrFixByLoseHp, Immediate, modifier;
     [10010] "AttrFixExPoint" => super::attr_fix_by_moxie::Handler, AttrFixExPoint, Immediate, modifier;

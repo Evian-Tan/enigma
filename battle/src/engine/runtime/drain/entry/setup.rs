@@ -138,6 +138,33 @@ pub(in crate::engine::runtime) fn run_side_round_start_condition(
     )
 }
 
+/// One side's round-start skill stage that also runs the opposing circle's enemy skills
+/// for that side's units; buff acts of the stage are left to the caller.
+pub(in crate::engine::runtime) fn run_side_round_start_skill_stage(
+    battle: BattleAccess<'_>,
+    team: i32,
+    stage: SetupStage,
+    priority: i32,
+    owner_uids: &[i64],
+) -> Result<DrainResult, DrainError> {
+    let mut state = SetupStageState::default();
+    append_skill_setup_stage(
+        battle,
+        SetupSelection {
+            stage,
+            priority,
+            owner_uids: Some(owner_uids),
+            excluded_owner_uids: &[],
+        },
+        false,
+        SetupSkillFilter::SideRoundStart(team),
+        SetupFrameContainer::Standalone,
+        DefenderCardCleanupOwner::DeathAction,
+        &mut state,
+    )?;
+    Ok(state.result)
+}
+
 pub(in crate::engine::runtime) fn run_side_round_start_late(
     battle: BattleAccess<'_>,
     team: i32,
@@ -468,7 +495,9 @@ fn append_skill_setup_stage(
         determinism,
         context,
     } = battle;
-    let context = context_for_setup_stage(context, stage);
+    let attacker_owners =
+        owner_uids.is_some_and(|uids| !uids.is_empty() && uids.iter().all(|uid| *uid >= 0));
+    let context = context_for_setup_stage(context, stage, priority, attacker_owners);
     let trigger = FrameTrigger::Setup { stage, priority };
     let current_pool = pool.runtime_view(managers);
     let round_start_team = match skill_filter {
@@ -662,7 +691,9 @@ fn append_buff_act_setup_stage(
         determinism,
         context,
     } = battle;
-    let context = context_for_setup_stage(context, stage);
+    let attacker_owners =
+        owner_uids.is_some_and(|uids| !uids.is_empty() && uids.iter().all(|uid| *uid >= 0));
+    let context = context_for_setup_stage(context, stage, priority, attacker_owners);
     let trigger = FrameTrigger::Setup { stage, priority };
     let mut frames = std::mem::take(&mut state.result.frames);
     let side_paths = &mut state.side_paths;
@@ -815,8 +846,14 @@ fn append_buff_act_setup_stage(
 pub(super) fn context_for_setup_stage(
     mut context: TargetContext,
     stage: SetupStage,
+    priority: i32,
+    attacker_owners: bool,
 ) -> TargetContext {
-    if stage == SetupStage::RoundTransitionStart {
+    // Priority 0 holds only 45102 HeroRoundInterval. Attacker-side owners count the round
+    // being entered: official 12-22 captures run the field rule 飞行女巫的抉择 (45102#2#2) as
+    // rounds 2 and 4 begin. Defender owners keep the completed round (催生乳牙 tests).
+    let entered_round = priority == 0 && attacker_owners;
+    if stage == SetupStage::RoundTransitionStart && !entered_round {
         context.current_round = context.current_round.saturating_sub(1).max(0);
     }
     context

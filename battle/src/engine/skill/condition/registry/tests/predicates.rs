@@ -949,7 +949,21 @@ fn active_life_more_gate_keeps_its_exact_static_route() {
             threshold: 500,
         })
     );
-    assert!(find_key(2204, "LifeMore").is_none());
+    // SS-01 压制Ⅲ 2203 cuts hits while above 80% hp through 2204 (official capture).
+    let incoming = find_key(2204, "LifeMore").unwrap();
+    assert_eq!(incoming.role, ConditionRole::Predicate);
+    assert_eq!(
+        incoming.attack_modifier_side,
+        Some(AttackModifierSide::IncomingTarget)
+    );
+    assert_eq!(
+        parse(2204, "LifeMore", &["800".into()]),
+        Some(ParsedConditionKind::HpPermille {
+            compare: super::super::super::parse::ConditionCompare::GreaterThan,
+            threshold: 800,
+        })
+    );
+    assert_eq!(parse(2204, "LifeMore", &[]), None);
 }
 
 #[test]
@@ -1260,4 +1274,32 @@ fn active_device_group_gate_keeps_its_exact_after_hit_route() {
         })
     );
     assert!(find_key(794209, "DeviceSkillIndex").is_none());
+}
+
+#[test]
+fn incoming_hit_reductions_take_the_incoming_route() {
+    // 6-24 心灵余烬 22204 / 规则 1131009 6202#1 and 4-10 相形见益 72204 (official captures).
+    for (opcode, type_name) in [
+        (22204, "BeAttacked"),
+        (6202, "UseSkillStar"),
+        (72204, "LifePerGapTimes"),
+    ] {
+        assert_eq!(
+            find_key(opcode, type_name).and_then(|definition| definition.attack_modifier_side),
+            Some(AttackModifierSide::IncomingTarget),
+            "{opcode}"
+        );
+    }
+    assert_eq!(find_key(22202, "BeAttacked").and_then(|d| d.attack_modifier_side), None);
+    assert_eq!(find_key(72203, "LifePerGapTimes").and_then(|d| d.attack_modifier_side), None);
+    assert_eq!(
+        parse(6202, "UseSkillStar", &["1".into()]),
+        Some(ParsedConditionKind::IncomingSkillRank(vec![1]))
+    );
+    assert_eq!(parse(6202, "UseSkillStar", &["4".into()]), None);
+    assert_eq!(
+        parse(72203, "LifePerGapTimes", &["-200".into()]),
+        Some(ParsedConditionKind::HpGapTimes { step_permille: -200 })
+    );
+    assert_eq!(parse(72204, "LifePerGapTimes", &["0".into()]), None);
 }

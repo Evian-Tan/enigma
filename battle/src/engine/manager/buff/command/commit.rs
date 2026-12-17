@@ -147,6 +147,7 @@ impl BuffManager {
                     refreshed: Vec::new(),
                     rejected: None,
                     fanout: Vec::new(),
+                    kept_echo: None,
                 },
             ),
             BuffPlanAction::SetAmount(plan) => BuffChanges::set_amount(
@@ -169,6 +170,7 @@ impl BuffManager {
                         .collect(),
                     rejected: None,
                     fanout: Vec::new(),
+                    kept_echo: None,
                 },
             ),
             BuffPlanAction::SetState(plan) => BuffChanges::new(
@@ -194,6 +196,7 @@ impl BuffManager {
                         .collect(),
                     rejected: None,
                     fanout: Vec::new(),
+                    kept_echo: None,
                 },
             ),
             BuffPlanAction::SetInternalState(plan) => BuffChanges::new(
@@ -218,6 +221,7 @@ impl BuffManager {
                         .collect(),
                     rejected: None,
                     fanout: Vec::new(),
+                    kept_echo: None,
                 },
             )
             .internal(),
@@ -243,6 +247,7 @@ impl BuffManager {
                         .collect(),
                     rejected: None,
                     fanout: Vec::new(),
+                    kept_echo: None,
                 },
             )
             .with_state_snapshot_wire(catalog),
@@ -311,6 +316,7 @@ impl BuffManager {
                     ),
                     rejected: None,
                     fanout: Vec::new(),
+                    kept_echo: None,
                 },
             ),
             BuffPlanAction::ReserveChildUids(plan) => {
@@ -503,9 +509,11 @@ impl BuffManager {
             .iter()
             .partition(|refresh| copy_trims.owns(refresh.spec.rule));
         let fanout_refreshes = fanout_refreshes.into_iter().cloned().collect::<Vec<_>>();
-        for uid in &plan.pre_add_uids {
-            super::uid_policy::commit(self, plan.route.target_uid, *uid);
-        }
+        let reserved_uids = plan
+            .pre_add_uids
+            .iter()
+            .map(|uid| super::uid_policy::commit(self, plan.route.target_uid, *uid))
+            .collect::<Vec<_>>();
         let layer_refresh_uid = plan
             .layer_refresh_uid
             .map(|uid| super::uid_policy::commit(self, plan.route.target_uid, uid));
@@ -528,6 +536,37 @@ impl BuffManager {
             },
             planned_removed,
         );
+        if plan.action == GrantAction::KeepExisting
+            && let (Some(uid), Some(ex_info)) = (
+                reserved_uids.last().copied(),
+                plan.definition.initial_private_state(),
+            )
+        {
+            let echoed = sonettobuf::BuffInfo {
+                buff_id: Some(plan.route.buff_id),
+                duration: Some(plan.definition.duration),
+                uid: Some(uid),
+                ex_info: Some(ex_info),
+                from_uid: Some(plan.route.source_uid),
+                count: Some(plan.definition.count(plan.args.count)),
+                layer: Some(0),
+                act_common_params: Some(plan.definition.act_common_params.clone()),
+                r#type: Some(super::super::buff_wire_type(
+                    self.catalog(),
+                    plan.route.buff_id,
+                    plan.route.source_uid,
+                    plan.route.target_uid,
+                )),
+                ..Default::default()
+            };
+            change.kept_echo = Some(super::super::BuffUpdateResult {
+                source_uid: plan.route.source_uid,
+                target_uid: plan.route.target_uid,
+                before: echoed.clone(),
+                after: echoed,
+                added_type_total: None,
+            });
+        }
         if let Some(progress) = plan.transition_progress {
             self.transition_progress
                 .insert((plan.route.target_uid, plan.route.buff_id), progress);
@@ -639,6 +678,7 @@ impl BuffManager {
             refreshed: Vec::new(),
             rejected: None,
             fanout: Vec::new(),
+            kept_echo: None,
         };
         match action {
             ConsumeAction::Noop => {}

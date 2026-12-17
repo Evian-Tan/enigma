@@ -33,6 +33,43 @@ pub fn per_hp(_: i32, _: &str, args: &[String]) -> Option<ParsedConditionKind> {
     })
 }
 
+/// 72203 / 72204 LifePerGapTimes: one step for every `step` permille the holder's hp is above
+/// (positive) or below (negative) the other ally the 108 target names, the highest-attack
+/// other ally. 4-10 相形见益 -200 gave +150 then +600 as the holder fell from 70% to 11% while
+/// its teammate stayed full (official capture).
+pub fn per_gap_times(_: i32, _: &str, args: &[String]) -> Option<ParsedConditionKind> {
+    let [step_permille] = parse_fixed(args)?;
+    (step_permille != 0).then_some(ParsedConditionKind::HpGapTimes { step_permille })
+}
+
+pub fn hp_gap_times(
+    owner_uid: i64,
+    step_permille: i32,
+    managers: &BattleManagers,
+    pool: &TargetPool,
+) -> i32 {
+    let permille = |uid: i64| {
+        let max = managers.hp.max(uid);
+        (max > 0).then(|| (managers.hp.current(uid).max(0) as i64 * 1000 / max as i64) as i32)
+    };
+    let others = pool
+        .field_allies(owner_uid)
+        .into_iter()
+        .filter(|ally| ally.uid != owner_uid && managers.hp.current(ally.uid) > 0)
+        .collect::<Vec<_>>();
+    let Some(other_uid) = crate::engine::skill::target::resolve::highest_attack(&others, Some(managers))
+        .first()
+        .copied()
+    else {
+        return 0;
+    };
+    let (Some(own), Some(other)) = (permille(owner_uid), permille(other_uid)) else {
+        return 0;
+    };
+    let gap = if step_permille > 0 { own - other } else { other - own };
+    (gap / step_permille.abs()).max(0)
+}
+
 pub fn per_lost_hp(_: i32, _: &str, args: &[String]) -> Option<ParsedConditionKind> {
     let [interval_permille] = parse_fixed(args)?;
     (interval_permille > 0).then_some(ParsedConditionKind::PerLostHp { interval_permille })

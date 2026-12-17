@@ -44,6 +44,10 @@ buff_type_rules! {
     8304 => BuffTypeRule::Refuse(&[8111]);
     31210132 => BuffTypeRule::Refuse(&[31210131]);
     116330041 => BuffTypeRule::Refuse(&[116330040]);
+    /// 耐寒性 / 冷适应 "可抵御【深寒】": official 10-4 captures show every enemy holding
+    /// 耐寒性 rejecting the 寒气弥漫 【深寒】 grant (type 110500101).
+    110500102 => BuffTypeRule::Refuse(&[110500101]);
+    110500103 => BuffTypeRule::Refuse(&[110500101]);
     /// Rhiannon Babble-Gabble: ATK +12/13/14% for 3 rounds, one copy across ranks.
     31460111 => BuffTypeRule::ReplaceRank;
     /// Rhiannon Sneaky-Peeky: Max HP +12/13/14% for 3 rounds, one copy across ranks.

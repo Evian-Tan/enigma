@@ -23,10 +23,19 @@ pub struct LegacyProgressClear {
     pub origin: CommandOrigin,
 }
 
+/// `ProgressUseSkill` spending a full bar on the skill it casts at `target_uid`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LegacyProgressConsume {
+    pub origin: CommandOrigin,
+    pub target_uid: i64,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LegacyProgressDelta {
     pub max: i32,
     pub delta: i32,
+    /// The skill target a `ProgressUseSkill` spend names on the wire; `None` for plain changes.
+    pub spent_on: Option<i64>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -49,7 +58,7 @@ impl LegacyProgress {
     ) -> Result<FightProgressChange, FightProgressError> {
         if command.max <= 0
             || !(0..=command.max).contains(&command.initial)
-            || command.show_id <= 0
+            || command.show_id < 0
             || command.skill_id <= 0
         {
             return Err(FightProgressError::InvalidDefinition);
@@ -91,6 +100,7 @@ impl LegacyProgress {
         Ok((after != before).then_some(LegacyProgressDelta {
             max,
             delta: after - before,
+            spent_on: None,
         }))
     }
 
@@ -100,6 +110,22 @@ impl LegacyProgress {
         Ok((before > 0).then_some(LegacyProgressDelta {
             max,
             delta: -before,
+            spent_on: None,
+        }))
+    }
+
+    /// Empties a full bar for `ProgressUseSkill`. Official 寒气弥漫 captures show the spend as
+    /// `Progresschange` of minus the whole bar, aimed at the cast's target.
+    pub(super) fn consume(
+        &mut self,
+        command: LegacyProgressConsume,
+    ) -> Result<Option<LegacyProgressDelta>, FightProgressError> {
+        let (before, max) = self.checked_value()?;
+        self.value = Some(0);
+        Ok((before > 0).then_some(LegacyProgressDelta {
+            max,
+            delta: -before,
+            spent_on: Some(command.target_uid),
         }))
     }
 

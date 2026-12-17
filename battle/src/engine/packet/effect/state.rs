@@ -95,7 +95,21 @@ impl EffectPacket {
     pub fn legacy_progress_changed(
         change: crate::engine::manager::fight_progress::LegacyProgressDelta,
     ) -> ActEffect {
-        Self::progress_delta(0, change.max, change.delta)
+        match change.spent_on {
+            // A ProgressUseSkill spend names the cast's target and carries no boundary.
+            Some(target_uid) => ActEffect {
+                target_id: Some(target_uid),
+                effect_type: Some(EffectType::Progresschange as i32),
+                effect_num: Some(change.delta),
+                config_effect: Some(0),
+                buff_act_id: Some(0),
+                reserve_id: Some(0),
+                team_type: Some(0),
+                effect_num1: Some(0),
+                ..Default::default()
+            },
+            None => Self::progress_delta(0, change.max, change.delta),
+        }
     }
 
     fn progress_delta(id: i32, boundary: i32, delta: i32) -> ActEffect {

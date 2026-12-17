@@ -733,22 +733,32 @@ mod tests {
     use super::*;
 
     #[test]
-    fn two_argument_legacy_progress_initializers_remain_nonblocking() {
+    fn two_argument_legacy_progress_initializers_open_the_bar_on_entry() {
         crate::test_support::init_config();
         let db = crate::test_support::game_data();
         let mut catalog = SkillEffectCatalog::default();
 
-        for effect_id in [823000201, 823500201, 104332241] {
+        // 12-22 【战线】 `60106#5#10` on EnterFight: official openings write max 10 and +5.
+        for effect_id in [823000201, 104332241] {
             catalog.insert_configured_effect(db, db.skill_effect.get(effect_id).unwrap());
-            let issue = catalog
-                .issues(effect_id)
-                .iter()
-                .find(|issue| issue.slot == 1)
-                .unwrap();
-            assert_eq!(issue.opcode, Some(60106));
-            assert_eq!(issue.reason, RuleIssueReason::UnsupportedBehavior);
-            assert!(!issue.reason.is_blocking());
+            assert!(
+                catalog
+                    .issues(effect_id)
+                    .iter()
+                    .all(|issue| issue.slot != 1),
+                "{effect_id} slot 1 should be supported"
+            );
         }
+        // A non-opening condition stays an unsupported, nonblocking slot.
+        catalog.insert_configured_effect(db, db.skill_effect.get(823500201).unwrap());
+        let issue = catalog
+            .issues(823500201)
+            .iter()
+            .find(|issue| issue.slot == 1)
+            .unwrap();
+        assert_eq!(issue.opcode, Some(60106));
+        assert_eq!(issue.reason, RuleIssueReason::UnsupportedBehavior);
+        assert!(!issue.reason.is_blocking());
 
         let mut malformed = db.skill_effect.get(823500201).unwrap().clone();
         malformed.behavior1.push('#');

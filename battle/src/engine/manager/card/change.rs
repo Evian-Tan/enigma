@@ -33,6 +33,10 @@ pub enum CardChange {
         deck_num: i32,
         team_type: i32,
     },
+    DeckGenerated {
+        cards: Vec<CardInfo>,
+        team_type: i32,
+    },
     CardsPush {
         cards: Vec<CardInfo>,
         team_type: i32,

@@ -456,7 +456,7 @@ pub(super) fn project_card(
             vec![CardPacket::cards_push(changes.after.clone(), 1)]
         }
         CardChangeKind::OpeningDrawn => Vec::new(),
-        CardChangeKind::DrawPileRecycled => changes
+        CardChangeKind::DrawPileRecycled | CardChangeKind::DeckGenerated => changes
             .operation
             .clone()
             .map(CardPacket::from_change)

@@ -128,6 +128,9 @@ pub(super) fn condition_repeat_count(
                 .min()
                 .unwrap_or_default()
         }),
+        ParsedConditionKind::HpGapTimes { step_permille } => managers.map(|managers| {
+            super::super::hp::hp_gap_times(source_uid, *step_permille, managers, pool)
+        }),
         ParsedConditionKind::PerLostHp { interval_permille } => managers.map(|managers| {
             if context.hit_target_uid != 0 && condition_targets.contains(&context.hit_target_uid) {
                 return super::super::hp::lost_hp_interval_count(

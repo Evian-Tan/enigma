@@ -79,15 +79,17 @@ impl BuffManager {
         &self,
         update: BuffSetState,
     ) -> Result<SetStatePlan, BuffCommandError> {
-        if update.target_uid == 0
+        let exists = self.buffs.iter().any(|active| {
+            active.owner_uid == update.target_uid && active.buff.uid == Some(update.buff_uid)
+        });
+        // uid 0 is the attacker side; it is a valid holder only for a buff it really holds
+        // (12-22 飞行女巫的抉择 lives there).
+        if (update.target_uid == 0 && !exists)
             || update.buff_uid <= 0
             || (update.ex_info.is_none() && update.params.is_none() && update.act_info.is_none())
         {
             return Err(BuffCommandError::InvalidSetState);
         }
-        let exists = self.buffs.iter().any(|active| {
-            active.owner_uid == update.target_uid && active.buff.uid == Some(update.buff_uid)
-        });
         Ok(SetStatePlan {
             target_uid: update.target_uid,
             buff_uid: update.buff_uid,

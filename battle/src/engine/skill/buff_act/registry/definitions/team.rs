@@ -53,12 +53,16 @@ buff_act_definitions! {
     (837, "NoneCastChannel") => NoneCastChannel, effect_time_subscription: false,
         supports: |args| args.is_empty(), state_consumer: true, card_block: Every,
         wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(837, "NoneCastChannel"), &[]));
+    // Officially the add echoes the counted buff in a BuffUpdate before the BuffAdd
+    // and writes a None marker after it; the count drops by one once the round's
+    // final settlement has advanced durations (captures of 3100's 31000443 on
+    // 12-12/12-13 and of 8-19's 预备开火 on 12-14).
     (838, "CountContinueChannel") => CountContinueChannel,
-        event: EventKind::BuffStateChanged,
-        runtime: |context| buff_act::count_continue_channel::rule_ops(context.subscriber, context.event?),
+        events: [EventKind::RoundStart, EventKind::RoundEndAfterFinalSettlement],
+        scoped_runtime: |context| buff_act::count_continue_channel::scoped_rule_ops(context.managers, context.subscriber, context.event?),
         supports: buff_act::count_continue_channel::supports,
         references: references_for_feature,
-        wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(838, "CountContinueChannel"), &[])
+        wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(838, "CountContinueChannel"), &[EffectType::None as i32])
             .with_initial_private_state(buff_act::wire::InitialPrivateStateRule::FourthArgument));
     (861, "FixTempAttrByBuffLayer") => FixTempAttrByBuffLayer, stat_read: OnTrigger,
         supports: buff_act::fix_temp_attr_by_buff_layer::supports, state_consumer: true,
