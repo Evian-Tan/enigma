@@ -264,8 +264,9 @@ fn skill_damage_reduces_guard_at_the_active_action_rate() {
             running: true,
         })
         .unwrap();
+    // A running conduit has no rate of its own (official 13-21 0515: 回声谣's device hits 20%).
     let conduit = managers.execute_hp(damage()).unwrap();
-    assert_eq!(conduit.toughness.unwrap().value_delta, 1_000);
+    assert_eq!(conduit.toughness.unwrap().value_delta, 200);
 }
 
 #[test]

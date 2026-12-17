@@ -80,12 +80,14 @@ impl BattleManagers {
         self.buff_act_fires.clear();
         self.buff.clear_act_values(DEADLY_POISON_KEY);
         self.configured_rule_progress.begin_round_start();
+        self.buff.begin_round_start_grants();
         self.ex_point.clear_round_ultimate_spend();
         self.hp.begin_round();
     }
 
     pub(crate) fn begin_action_round(&mut self) {
         self.configured_rule_progress.begin_action_round();
+        self.buff.end_round_start_grants();
         self.card.begin_round();
         self.gauge.begin_combat_round();
         self.field.begin_round();

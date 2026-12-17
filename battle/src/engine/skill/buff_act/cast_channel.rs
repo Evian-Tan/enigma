@@ -41,12 +41,31 @@ pub fn rule_ops(subscriber: &BuffActSubscriber, event: &BattleEvent) -> Option<V
     ])
 }
 
+/// The channel's last argument is the round start it ends on. 13-21 学习行为 117371041
+/// (`731#117371021#1#1#2`) is granted during a round start and casts 词的意象 at the next one
+/// (official 0515: granted R3 → cast R4, granted R5 → cast R6), not at the round start that
+/// granted it; every other 731 row ends at the first round start (8-18 三点连发, 13-7 吟诵).
+fn waits_for_a_later_round_start(
+    subscriber: &BuffActSubscriber,
+    event: &BattleEvent,
+    managers: &crate::engine::manager::BattleManagers,
+) -> bool {
+    event.kind() == EventKind::RoundStart
+        && matches!(subscriber.args.as_slice(), [_, _, _, ends_on] if *ends_on > 1)
+        && managers.buff.granted_in_this_round_start(subscriber.buff_uid)
+}
+
 pub fn scoped_rule_ops(
     subscriber: &BuffActSubscriber,
     event: &BattleEvent,
     managers: &crate::engine::manager::BattleManagers,
     pool: &crate::engine::skill::target::TargetPool,
 ) -> Option<Vec<super::BuffActRuleOp>> {
+    if super::subscriber_is_kind(subscriber, BuffActKind::CastChannel)
+        && waits_for_a_later_round_start(subscriber, event, managers)
+    {
+        return Some(Vec::new());
+    }
     rule_ops(subscriber, event).map(|mut ops| {
         aim_selected_target_cast(&mut ops, managers, pool);
         ops.into_iter()

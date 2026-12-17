@@ -117,6 +117,11 @@ buff_act_definitions! {
         setup_handler: |context| buff_act::team_immunity_times::setup_rule_ops(context.managers, &context.subscriber.feature, context.subscriber.stage),
         supports: buff_act::team_immunity_times::supports, initial_state: SecondArgument,
         wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(1126, "TeamImmunityTimes"), &[EffectType::None as i32]));
+    // 13-21 phase 2 §二阶段破韧最多1格 117371059: a hit breaks at most the segment it lands on;
+    // the rest of its toughness damage is lost (ToughnessManager::reduce).
+    (1112, "ToughnessPointLimit") => ToughnessPointLimit, effect_time_subscription: false,
+        supports: |args| args.is_empty(), state_consumer: true,
+        wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(1112, "ToughnessPointLimit"), &[EffectType::None as i32]));
     (1102, "ToughnessRecover") => ToughnessRecover,
         effect_time_subscription: false, events: [EventKind::ToughnessBroken],
         setup: [RoundStartCondition(100)],

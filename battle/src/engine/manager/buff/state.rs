@@ -69,6 +69,21 @@ impl BuffManager {
         *self.act_values.entry((buff_uid, act_id)).or_default() += delta;
     }
 
+    /// The next round's start mechanics begin: buffs granted from here until the action round
+    /// are remembered (13-21 学习行为 waits for the round start after the one that granted it).
+    pub(crate) fn begin_round_start_grants(&mut self) {
+        self.round_start_open = true;
+        self.round_start_grants.clear();
+    }
+
+    pub(crate) fn end_round_start_grants(&mut self) {
+        self.round_start_open = false;
+    }
+
+    pub(crate) fn granted_in_this_round_start(&self, buff_uid: i64) -> bool {
+        self.round_start_open && self.round_start_grants.contains(&buff_uid)
+    }
+
     pub(crate) fn clear_act_values(&mut self, key: crate::engine::skill::rule::DefinitionKey) {
         self.act_values
             .retain(|(_, act_id), _| *act_id != key.opcode);

@@ -61,7 +61,33 @@ pub fn run_round_start_split(
     Ok((before, next_round))
 }
 
+/// The enemy side's own round start. Buffs it grants are remembered while it runs: 13-21's
+/// 学习行为 is granted here and casts at the enemy round start after this one (CastChannel).
 pub fn run_before_ai_round_start(
+    battle: BattleAccess<'_>,
+    team_type: i32,
+    wave_entry_condition_uids: &[i64],
+    action_phase_team: Option<i32>,
+) -> Result<DrainResult, DrainError> {
+    battle.managers.buff.begin_round_start_grants();
+    let BattleAccess {
+        managers,
+        pool,
+        catalog,
+        determinism,
+        context,
+    } = battle;
+    let result = run_before_ai_round_start_inner(
+        BattleAccess::new(managers, pool, catalog, determinism, context),
+        team_type,
+        wave_entry_condition_uids,
+        action_phase_team,
+    );
+    managers.buff.end_round_start_grants();
+    result
+}
+
+fn run_before_ai_round_start_inner(
     battle: BattleAccess<'_>,
     _team_type: i32,
     wave_entry_condition_uids: &[i64],

@@ -171,6 +171,20 @@ impl ToughnessManager {
         damage: i32,
         stronger_afflatus: bool,
     ) -> Option<ToughnessChange> {
+        self.reduce_limited(target_uid, damage, stronger_afflatus, false)
+    }
+
+    /// `one_segment`: 1112 ToughnessPointLimit. The hit's toughness damage stops at the end of
+    /// the segment it lands on. Official 13-21: 3853 into the first 4000 segment, then a 528 hit
+    /// breaks it with hurt toughness (1, -3853) (0515 R9); a 6887 hit on a full last segment
+    /// counts 4000, (1, 4000) (1053 R5).
+    pub fn reduce_limited(
+        &mut self,
+        target_uid: i64,
+        damage: i32,
+        stronger_afflatus: bool,
+        one_segment: bool,
+    ) -> Option<ToughnessChange> {
         let state = self.states.get_mut(&target_uid)?;
         if state.broken || state.point <= 0 || damage <= 0 {
             return None;
@@ -179,6 +193,11 @@ impl ToughnessManager {
             damage
         } else {
             damage / 5
+        };
+        let reduction = if one_segment && state.value > 0 {
+            reduction.min(state.value)
+        } else {
+            reduction
         };
         if reduction <= 0 {
             return None;

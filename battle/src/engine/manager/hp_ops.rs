@@ -497,10 +497,17 @@ impl BattleManagers {
                 if damage.effect_kind != hp::DamageEffectKind::Avoided
                     && damage.hurt.damage_from == hp::HurtDamageFromType::Skill =>
             {
-                self.toughness.reduce(
+                // Full toughness damage needs afflatus restraint; anything else counts 20%. A
+                // running conduit is no exception: 回声谣's unrestrained device hits on 13-21's
+                // phase-2 boss count 495 / 499 / 503 / 658 for 2476 / 2496 / 2517 / 3293 (0515).
+                self.toughness.reduce_limited(
                     damage.target_uid,
                     damage.amount,
-                    damage.hurt.career_restraint || self.conduit.is_running(damage.source_uid),
+                    damage.hurt.career_restraint,
+                    self.buff.has_buff_act_kind(
+                        damage.target_uid,
+                        crate::engine::skill::buff_act::registry::BuffActKind::ToughnessPointLimit,
+                    ),
                 )
             }
             _ => None,

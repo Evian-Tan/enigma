@@ -299,7 +299,14 @@ impl Defender {
             destiny_stone: Some(0),
             destiny_rank: Some(0),
             custom_unit_id: Some(0),
-            weak_careers: monster_ids(&monster.career_weak),
+            // Like the career, the weakness falls back to the skill template: 13-21's phase-2
+            // 117371220 (career 8) is weak to "2#4" there, and official 1053 marks 小叶尼塞's and
+            // 北方哨歌's (career 2) hits on it as restrained (×1.3, full toughness damage).
+            weak_careers: if monster.career_weak.trim().is_empty() {
+                monster_ids(&skill_template.career_weak)
+            } else {
+                monster_ids(&monster.career_weak)
+            },
             toughness_value,
             toughness_point,
             is_broken: toughness_value.map(|_| false),

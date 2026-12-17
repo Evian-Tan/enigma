@@ -231,6 +231,23 @@ pub fn primary_status_present(_: i32, _: &str, raw_args: &[String]) -> Option<Pa
     )?))
 }
 
+/// NoBuff takes status types (1..=7). 13-21's 由感知构建 117371041 writes `56102#117371041`, a
+/// buff id, and officially that check never fails: its 眼睛吟诵 slots fire again at the next round
+/// start while 学习行为 117371041 is still on the boss (0515 R4 and R6). Such ids name no
+/// status, so nothing of theirs is present.
+pub fn status_or_buff_absent(
+    opcode: i32,
+    type_name: &str,
+    raw_args: &[String],
+) -> Option<ParsedConditionKind> {
+    let ids = parse_buff_ids(raw_args)?;
+    if ids.iter().all(|id| (1..=7).contains(id)) {
+        status_absent(opcode, type_name, raw_args)
+    } else {
+        Some(ParsedConditionKind::None(super::none::NoneMode::Always))
+    }
+}
+
 pub fn status_absent(_: i32, _: &str, raw_args: &[String]) -> Option<ParsedConditionKind> {
     Some(ParsedConditionKind::PrimaryStatusAbsent(primary_statuses(
         raw_args,

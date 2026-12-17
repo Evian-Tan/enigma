@@ -82,6 +82,7 @@ condition_definitions! {
     [19100] "HasBuffId" => buff::buff_present, opening_buff_maintenance(filters_behavior_targets(setup_route(SetupStage::RoundStartCondition, 100, &[])));
     [19101] "HasBuffId" => buff::buff_present, filters_behavior_targets(setup_route(SetupStage::RoundStartCondition, 101, &[]));
     [19102] "HasBuffId" => buff::buff_present, filters_behavior_targets(setup_route(SetupStage::RoundStartCondition, 102, &[]));
+    [56102] "NoBuff" => buff::status_or_buff_absent, filters_behavior_targets(setup_route(SetupStage::RoundStartCondition, 102, &[]));
     [18201] "HasBuff" => buff::primary_status_present, predicate(&[EventKind::BuffChanged]);
     [18202] "HasBuff" => buff::any_status_present, incoming_attack_modifier(event_trigger(EventKind::SkillAction, None));
     [18203] "HasBuff" => buff::attack_status_present, behavior_trigger(predicate(&[EventKind::BuffChanged]), DefinitionKey::new(1, "AddBuff"), EventKind::SkillAction, SkillPhase::Immediate);

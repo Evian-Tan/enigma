@@ -290,6 +290,7 @@ pub enum BuffActKind {
     ToothFairyFantasy,
     ToughnessOverflowRecord,
     ToughnessRecover,
+    ToughnessPointLimit,
     TransferAddExPoint,
     TransferEnergyBuff,
     UseSkillConsumeFromAddEmitterEnergy,

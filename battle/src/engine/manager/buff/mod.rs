@@ -102,6 +102,9 @@ pub struct BuffManager {
     fight_version: FightVersion,
     attacker: BuffUidAllocator,
     defender: BuffUidAllocator,
+    /// Buffs granted while the current round-start sequence runs (not sent to the client).
+    round_start_open: bool,
+    round_start_grants: std::collections::HashSet<i64>,
 }
 
 impl Default for BuffManager {
@@ -128,6 +131,8 @@ impl Default for BuffManager {
             fight_version: FightVersion::default(),
             attacker: BuffUidAllocator::new(ATTACKER_BUFF_UID_START),
             defender: BuffUidAllocator::new(DEFENDER_BUFF_UID_START),
+            round_start_open: false,
+            round_start_grants: std::collections::HashSet::new(),
         }
     }
 }

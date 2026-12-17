@@ -178,6 +178,9 @@ impl BuffManager {
             })
             .collect();
 
+        if self.round_start_open {
+            self.round_start_grants.insert(uid);
+        }
         self.buffs.push(ActiveBuff {
             owner_uid: target_uid,
             team_type,
