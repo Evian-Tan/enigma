@@ -55,6 +55,7 @@ impl HpManager {
             damage: None,
             damage_immunity: None,
             publishes_hit: !matches!(command, HpCommand::SettleAccumulatedDamage(_)),
+            heal_requested: matches!(command, HpCommand::Heal(_)),
             fake_hp_consumed: None,
             team_shared_shield_absorbed: None,
             team_shared_shield_removed: None,

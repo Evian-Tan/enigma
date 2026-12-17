@@ -110,6 +110,7 @@ fn attr_max_hp_change(
         target_uid,
         damage_immunity: None,
         publishes_hit: true,
+        heal_requested: false,
         damage: None,
         fake_hp_consumed: None,
         team_shared_shield_absorbed: None,

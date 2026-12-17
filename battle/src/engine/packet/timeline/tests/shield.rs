@@ -12,6 +12,7 @@ fn fully_absorbed_damage_projects_shield_then_zero_damage() {
         target_uid: 10,
         damage_immunity: None,
         publishes_hit: true,
+        heal_requested: false,
         damage: Some(DamageRecord {
             amount: 40,
             config_effect: -1,
@@ -78,6 +79,7 @@ fn version_seven_embeds_shield_and_zero_fake_hp_consumption_in_hurt_info() {
         target_uid: 10,
         damage_immunity: None,
         publishes_hit: true,
+        heal_requested: false,
         damage: Some(DamageRecord {
             amount: 40,
             config_effect: -1,
@@ -186,6 +188,7 @@ fn version_seven_embeds_team_shared_shield_consumption_in_hurt_info() {
             target_uid: 10,
             damage_immunity: None,
             publishes_hit: true,
+            heal_requested: false,
             damage: Some(DamageRecord {
                 amount: 418,
                 config_effect: -1,
@@ -268,6 +271,7 @@ fn reduce_hp_wire_value_is_gated_by_fight_protocol_version() {
         target_uid: 10,
         damage_immunity: None,
         publishes_hit: true,
+        heal_requested: false,
         damage: None,
         fake_hp_consumed: None,
         team_shared_shield_absorbed: None,

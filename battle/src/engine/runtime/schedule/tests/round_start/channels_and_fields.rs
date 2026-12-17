@@ -394,6 +394,7 @@ fn round_start_capacity_uses_only_exact_raspberry_loss_instances() {
                 target_uid: 10,
                 damage_immunity: None,
                 publishes_hit: true,
+                heal_requested: false,
                 damage: None,
                 fake_hp_consumed: None,
                 team_shared_shield_absorbed: None,

@@ -111,12 +111,20 @@ fn ripple_accrues_overheal_and_keeps_the_qualifying_cast() {
             },
         )))],
     );
-    assert!(
-        !healing
-            .events
-            .iter()
-            .any(|event| matches!(event, BattleEvent::HpHealed { .. }))
-    );
+    // A heal on a full unit still counts as being healed, for nothing (2357: 卡卡尼亚's 591
+    // answered three heals at full HP); the ripple below still accrues only once.
+    assert!(healing.events.iter().all(|event| !matches!(
+        event,
+        BattleEvent::HpHealed { amount, .. } if *amount != 0
+    )));
+    assert!(healing.events.iter().any(|event| matches!(
+        event,
+        BattleEvent::HpHealed {
+            target_uid: 11,
+            amount: 0,
+            ..
+        }
+    )));
     let ripple = |managers: &BattleManagers| {
         let uid = managers.buff.buff_id_uid(11, 31572001).unwrap();
         managers.buff.snapshot(11, uid).unwrap().act_info[0].param[0]

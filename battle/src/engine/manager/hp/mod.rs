@@ -373,6 +373,8 @@ pub struct HpChanges {
     pub damage: Option<DamageRecord>,
     pub(crate) damage_immunity: Option<DamageImmunity>,
     pub publishes_hit: bool,
+    /// A heal command ran, even one that restored nothing (the target was full).
+    pub heal_requested: bool,
     pub fake_hp_consumed: Option<FakeHpConsumption>,
     pub team_shared_shield_absorbed: Option<TeamSharedShieldAbsorption>,
     pub team_shared_shield_removed: Option<crate::engine::manager::buff::BuffChanges>,
@@ -521,7 +523,11 @@ impl HpChanges {
                     .filter(|buff_uid| *buff_uid != 0),
             });
         }
-        if let Some(change) = self.hp.filter(|change| change.delta > 0) {
+        // A heal on a full unit still counts as being healed: officially 卡卡尼亚's 精神分析学说Ⅲ
+        // (591) answered heals at full HP three times in 2357 (rounds 2 and 4).
+        if let Some(change) = self.hp.filter(|change| {
+            change.delta > 0 || (self.heal_requested && change.delta == 0 && change.before > 0)
+        }) {
             events.push(BattleEvent::HpHealed {
                 origin: self.origin,
                 source_uid: self.source_uid,
