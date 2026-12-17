@@ -72,7 +72,7 @@ fn life_more_at_round_end_does_not_subscribe_to_hp_lost() {
 
 #[test]
 fn damage_hp_threshold_reactions_keep_their_owned_phase() {
-    for opcode in [1209, 1304] {
+    for opcode in [1209] {
         let definition = find_key(opcode, "LifeLess").unwrap();
         assert_eq!(
             definition.reaction_timing.resolve(Default::default()),
@@ -83,6 +83,21 @@ fn damage_hp_threshold_reactions_keep_their_owned_phase() {
             ReactionMultiplicity::OncePerAction
         );
     }
+}
+
+// 1304 is LifeLess at 304, the pair of 2304: 5-20's 奏乐礼 1143002 adds its extra attack after
+// the boss's actions, once per round below half (official 0523 R10/R11).
+#[test]
+fn life_less_at_round_end_matches_life_more() {
+    let definition = find_key(1304, "LifeLess").unwrap();
+    assert_eq!(
+        definition.role,
+        ConditionRole::Trigger {
+            event: EventKind::RoundEndAfterSettlement,
+            phase: None,
+        }
+    );
+    assert!(definition.dependencies.is_empty());
 }
 
 #[test]
@@ -967,11 +982,13 @@ fn dreamscape_active_skill_condition_runs_after_hit() {
     );
 }
 
+// 51213999 checks the stack at the 213 ally-hit that its 22213 slot reacts to (兔毛手袋 30470171,
+// official 5-20 1109 R4 step 12), not at every buff change.
 #[test]
-fn immediate_buff_type_threshold_observes_add_and_update() {
+fn ally_hit_buff_type_threshold_shares_the_ally_hit_phase() {
     assert_eq!(
-        find_key(51213999, "HasTypeIdBuffMoreThan").map(|definition| definition.dependencies),
-        Some(&[EventKind::BuffAdded, EventKind::BuffChanged][..])
+        find_key(51213999, "HasTypeIdBuffMoreThan").map(|definition| definition.role),
+        find_key(22213, "BeAttacked").map(|definition| definition.role)
     );
 }
 

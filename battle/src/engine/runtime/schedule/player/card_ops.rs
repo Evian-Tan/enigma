@@ -514,6 +514,14 @@ pub(super) fn run_player_card_ops(
             is_card_action && crate::engine::fight::rules::is_side_uid(source_uid);
         let source_alive =
             !is_card_action || side_owned_card || managers.hp.current(source_uid) > 0;
+        // A hero put under a card-blocking state (眩晕 etc.) earlier in the round loses the
+        // cards still queued for it, like an enemy does. 5-20 (1109): 不战之约 stuns the caster
+        // of each round's first card; that hero's later card comes up invalid (t160 with its
+        // action index) and its moxie is paid after it (R2: t160 #4, then t111 +1).
+        let source_blocked = is_card_action
+            && !side_owned_card
+            && source_alive
+            && card_skill_is_blocked(managers, catalog, source_uid, skill.plan.skill_id);
         let is_ultimate = pool.entity(source_uid).is_some_and(|entity| {
             crate::engine::mechanic::card::CardMechanic.is_ultimate_skill(
                 managers,
@@ -604,6 +612,7 @@ pub(super) fn run_player_card_ops(
         );
         if !source_alive
             || !target_alive
+            || source_blocked
             || current_opponents_defeated && (targets_enemy || side_owned_card)
         {
             append(

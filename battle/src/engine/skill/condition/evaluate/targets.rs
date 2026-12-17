@@ -210,6 +210,34 @@ pub(super) fn entity_count_matches(
                 })
                 .count()
         }
+        // "Alive or dying": a teammate felled this wave still counts until the wave is replaced.
+        // 5-20 (official 1109 R1/R6/R9, 0523 R4): the survivor that dissolves itself after its
+        // partner fell never also fires its own 618012#0&812 slots (11430001 / the other mark),
+        // and neither does the partner when its death settles after the dissolve.
+        EntityCountScope::AliveOrDyingTeammatesNoSp => match managers {
+            Some(managers) => {
+                let team = managers.entity.team_type(source_uid);
+                managers
+                    .entity
+                    .ordered_uids()
+                    .filter(|uid| {
+                        *uid != source_uid
+                            && team.is_some()
+                            && managers.entity.team_type(*uid) == team
+                            && managers.entity.roster_lane(*uid)
+                                == Some(crate::engine::manager::entity::RosterLane::Main)
+                    })
+                    .count()
+            }
+            None => {
+                let main = if source_is_attacker {
+                    &pool.attacker_main
+                } else {
+                    &pool.defender_main
+                };
+                main.iter().filter(|entity| entity.uid != source_uid).count()
+            }
+        },
         EntityCountScope::TeamSize | EntityCountScope::HeroCount => {
             if source_is_attacker {
                 pool.attacker_main.len()

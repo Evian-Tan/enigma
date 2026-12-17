@@ -90,25 +90,16 @@ pub(super) fn uids(entities: &[TargetEntity]) -> Vec<i64> {
     entities.iter().map(|entity| entity.uid).collect()
 }
 
-pub(super) fn other_allies(pool: &TargetPool, source_uid: i64, context: TargetContext) -> Vec<i64> {
-    let mut targets = pool
-        .field_allies(source_uid)
+/// The caster's other allies on the field. A teammate that has just fallen (the subject of
+/// the death event being answered) is not one of them: 5-20's wave-2/3 survivors give their
+/// mark to the hidden unit only (official 1109 R6: 151403's 616012#0 slot puts 11430031 on -8,
+/// not on the 151404 that died a moment before; R9: 11430061 on -8, not on 151405).
+pub(super) fn other_allies(pool: &TargetPool, source_uid: i64, _context: TargetContext) -> Vec<i64> {
+    pool.field_allies(source_uid)
         .iter()
         .filter(|entity| entity.uid != source_uid)
         .map(|entity| entity.uid)
-        .collect::<Vec<_>>();
-    let runtime_target = context.runtime_target_uid;
-    if runtime_target != 0
-        && runtime_target != source_uid
-        && pool.entity(runtime_target).is_none()
-        && pool
-            .team_type(source_uid)
-            .is_some_and(|team| pool.team_type(runtime_target) == Some(team))
-        && !targets.contains(&runtime_target)
-    {
-        targets.push(runtime_target);
-    }
-    targets
+        .collect()
 }
 
 pub(super) fn at_position(entities: &[TargetEntity], position: i32) -> Vec<i64> {

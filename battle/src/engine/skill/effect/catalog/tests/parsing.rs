@@ -18,6 +18,7 @@ fn hit_recipient_layer_count_requires_the_predicate_route() {
             config::configs::get(),
             RawSlot {
                 effect_id: 0,
+                slot: 1,
                 behavior: "10004#203#200",
                 target: "999",
                 condition,
@@ -39,6 +40,7 @@ fn burn_return_keeps_exact_argument_arity() {
             config::configs::get(),
             RawSlot {
                 effect_id: 0,
+                slot: 1,
                 behavior,
                 target: "103",
                 condition: "210",
@@ -65,6 +67,7 @@ fn status_extension_distinguishes_unsupported_and_malformed_arguments() {
             config::configs::get(),
             RawSlot {
                 effect_id: 0,
+                slot: 1,
                 behavior,
                 target: "202",
                 condition: "208",
@@ -117,6 +120,7 @@ fn reserve_clear_requires_the_defeated_owner_as_both_targets() {
             db,
             RawSlot {
                 effect_id: 0,
+                slot: 1,
                 behavior: "60178",
                 target,
                 condition,
@@ -145,6 +149,7 @@ fn scalar_progress_requires_complete_condition_arguments() {
                 db,
                 RawSlot {
                     effect_id: 0,
+                    slot: 1,
                     behavior: "60107#0#4",
                     target: "103",
                     condition,
@@ -361,6 +366,7 @@ fn slot_parser_rejects_malformed_targets() {
             db,
             RawSlot {
                 effect_id: 0,
+                slot: 1,
                 behavior: "60225#530000751:100&530000752:25",
                 target,
                 condition: "",
@@ -609,6 +615,7 @@ fn slot_parser_rejects_partial_weighted_skill_groups() {
             config::configs::get(),
             RawSlot {
                 effect_id: 0,
+                slot: 1,
                 behavior,
                 target: "103",
                 condition: "",
@@ -636,6 +643,7 @@ fn slot_parser_applies_registry_contract_to_numeric_behaviors() {
             config::configs::get(),
             RawSlot {
                 effect_id: 0,
+                slot: 1,
                 behavior,
                 target: "103",
                 condition: "",

@@ -306,6 +306,7 @@ impl SkillEffectCatalog {
                 db,
                 RawSlot {
                     effect_id: row.id,
+                    slot: index as u8 + 1,
                     behavior,
                     target,
                     condition,

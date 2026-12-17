@@ -20,7 +20,15 @@ pub fn supports(args: &[i32]) -> bool {
 pub fn resolve_command(buffs: &BuffManager, hp: &HpManager, mut command: HpCommand) -> HpCommand {
     let damage = match &mut command {
         HpCommand::Damage(damage) => Some((damage.target_uid, &mut damage.amount)),
-        HpCommand::Lose(loss) if loss.hurt.is_some() => Some((loss.target_uid, &mut loss.amount)),
+        // A kill (60018) takes the whole HP whatever caps the holder's damage: 5-20's boss
+        // 入场击杀 1144005 removes the hidden -8 through its 511#0 (official 1109 R9, 66219).
+        HpCommand::Lose(loss)
+            if loss.hurt.as_ref().is_some_and(|hurt| {
+                hurt.hurt_effect_type != sonettobuf::effect_type_enum::EffectType::Kill as i32
+            }) =>
+        {
+            Some((loss.target_uid, &mut loss.amount))
+        }
         _ => None,
     };
     if let Some((target_uid, damage)) = damage

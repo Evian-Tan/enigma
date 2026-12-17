@@ -139,6 +139,18 @@ pub fn teammates_without_special(_: i32, _: &str, args: &[String]) -> Option<Par
     )
 }
 
+pub fn teammates_alive_or_dying_without_special(
+    _: i32,
+    _: &str,
+    args: &[String],
+) -> Option<ParsedConditionKind> {
+    entity_count(
+        EntityCountScope::AliveOrDyingTeammatesNoSp,
+        ConditionCompare::Equal,
+        args,
+    )
+}
+
 pub fn alive_allied_model_at_least(
     _: i32,
     _: &str,

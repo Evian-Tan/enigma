@@ -457,6 +457,19 @@ pub(in super::super) fn damage_ops(
             damage::resolve_attack_command(&attack_plan, damage_runtime, main_origin)
         {
             if let HpCommand::Damage(damage) = &mut resolved.command {
+                if damage.amount > 0 {
+                    let share = crate::engine::damage::handler::skill_start_attribute_bonus(
+                        managers,
+                        pool,
+                        catalog,
+                        skill_id,
+                        effect_skill_id,
+                        source_uid,
+                        target_uid,
+                        extra_action,
+                    );
+                    damage.amount = damage.amount.saturating_add(share);
+                }
                 if damage.amount > 0
                     && let Some(amount) = fixed_damage
                 {

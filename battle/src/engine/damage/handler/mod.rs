@@ -66,8 +66,63 @@ pub(crate) fn supports_buff_group_damage(behavior: &ParsedBehavior) -> bool {
         )
 }
 
+fn skill_start_attribute(behavior: &ParsedBehavior) -> bool {
+    crate::catalog::BattleCatalog::try_global().is_some_and(|catalog| {
+        catalog.skill_start_attribute_slot(behavior.effect_id, behavior.slot)
+    })
+}
+
+/// The attribute shares a skill's "203 → 10006" slots add to its hit on `target_uid` (see
+/// BattleCatalog::skill_start_attribute_slot). Plain genesis amounts: no critical multiplier.
+pub(crate) fn skill_start_attribute_bonus(
+    managers: &crate::engine::manager::BattleManagers,
+    pool: &crate::engine::skill::target::TargetPool,
+    catalog: &crate::engine::skill::effect::SkillEffectCatalog,
+    skill_id: i32,
+    effect_skill_id: i32,
+    source_uid: i64,
+    target_uid: i64,
+    performs_extra_action: bool,
+) -> i32 {
+    let Some(effect) = catalog.get(effect_skill_id) else {
+        return 0;
+    };
+    effect
+        .slots
+        .iter()
+        .filter(|slot| {
+            matches!(
+                (slot.behavior.spec.key.opcode, slot.behavior.spec.kind),
+                (10006, BehaviorKind::Damage)
+            ) && skill_start_attribute(&slot.behavior)
+        })
+        .filter_map(|slot| {
+            origin::amount(
+                source_uid,
+                target_uid,
+                origin::OriginRuntime {
+                    managers,
+                    pool,
+                    skill_id,
+                    performs_extra_action,
+                },
+                &[],
+                false,
+                &slot.behavior,
+            )
+        })
+        .fold(0, i32::saturating_add)
+}
+
 pub fn supports_attribute_damage(behavior: &ParsedBehavior) -> bool {
     match behavior.args.as_slice() {
+        [0 | 1, raw_attr, rate]
+            if *rate >= 0
+                && AttrId::from_raw(*raw_attr).is_some()
+                && skill_start_attribute(behavior) =>
+        {
+            true
+        }
         [1, raw_attr, 100] => AttrId::from_raw(*raw_attr) == Some(AttrId::Hp),
         [1, raw_attr, rate] => {
             *rate > 0
@@ -725,6 +780,14 @@ impl BehaviorHandler for Handler {
                     leech: None,
                 },
             )))]);
+        }
+        // Part of the skill's own hit (skill_start_attribute_bonus adds it there).
+        if matches!(
+            (behavior.spec.key.opcode, behavior.spec.kind),
+            (10006, BehaviorKind::Damage)
+        ) && skill_start_attribute(behavior)
+        {
+            return Some(Vec::new());
         }
         if matches!(
             (behavior.spec.key.opcode, behavior.spec.kind),

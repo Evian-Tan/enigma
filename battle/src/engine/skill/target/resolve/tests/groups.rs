@@ -333,8 +333,10 @@ fn mass_attack_orders_aimable_field_enemies_in_v7() {
     }
 }
 
+// 5-20 (official 1109 R6/R9): a survivor's mark goes to the hidden unit only, never to the
+// partner that has just fallen (the death event's subject).
 #[test]
-fn other_allies_preserves_the_committed_dead_event_target() {
+fn other_allies_leave_out_the_fallen_event_target() {
     let fight = Fight {
         defender: Some(FightTeam {
             entitys: vec![entity_at(-1, 1), entity_at(-2, 2)],
@@ -363,7 +365,7 @@ fn other_allies_preserves_the_committed_dead_event_target() {
                 ..Default::default()
             },
         ),
-        vec![-2]
+        Vec::<i64>::new()
     );
 }
 

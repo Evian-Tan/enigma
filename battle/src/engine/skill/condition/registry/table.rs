@@ -208,7 +208,11 @@ condition_definitions! {
     // own status is 6, stacked ones (深寒) by layer; 护盾 (status 7, include 6) is not counted.
     [42304] "HasTypeBuffMoreThan" => buff::visible_stacked_status_types_at_least, reaction_targets_owner(event_trigger(EventKind::RoundEndAfterSettlement, None));
     [512210] "HasTypeBuffIdsLessThan" => buff::buff_status_at_most, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit));
-    [51213999] "HasTypeIdBuffMoreThan" => buff::buff_type_at_least, predicate(&[EventKind::BuffAdded, EventKind::BuffChanged]);
+    // 51213999 = the 213 "ally attacked" check made after that hit's own slots (the stack its
+    // 22213 slot just added): 兔毛手袋 30470171, 野树莓 31250144 and 303052018 all read
+    // "己方受到攻击后/时 …". Official 5-20 (1109): the stack left by a stunned 兔毛手袋 in R3 is
+    // spent at the next ally hit in R4 (step 12), not when 不战之约 lands on 小叶尼塞 earlier.
+    [51213999] "HasTypeIdBuffMoreThan" => buff::buff_type_at_least, after_hit_observers(before_publish(ally_of_attacked_target_observes(event_trigger(EventKind::SkillAction, Some(SkillPhase::HitPassives)))));
     [51104] "HasTypeIdBuffMoreThan" => buff::buff_type_at_least, setup_in_side_frame(setup_route(SetupStage::RoundStart, 4, &[EventKind::BuffChanged]));
     [51106] "HasTypeIdBuffMoreThan" => buff::buff_type_at_least, setup_route(SetupStage::CardSetup, 0, &[EventKind::BuffChanged]);
     [61201] "PerBuffIdCount" => buff::per_buff_id_count, uses_active_skill_targets(predicate(&[EventKind::BuffChanged]));
@@ -254,7 +258,7 @@ condition_definitions! {
     [578] "TeamInjuryCountRound" => injury::round_count, predicate(&[EventKind::SkillAction]);
     [629210] "TeammateInjuryCount" => injury::teammate_count::<false>, event_trigger(EventKind::SkillAction, None);
     [630212] "TeammateInjuryCountNotReset" => injury::teammate_count::<true>, event_trigger(EventKind::AllyAction, None);
-    [618012] "TeammateAliveOrDyingNumNoSp" => entity_count::teammates_without_special, predicate(&[EventKind::EntityDied]);
+    [618012] "TeammateAliveOrDyingNumNoSp" => entity_count::teammates_alive_or_dying_without_special, predicate(&[EventKind::EntityDied]);
     [616012] "TeammateAliveNumNoSp" => entity_count::teammates_without_special, predicate(&[EventKind::EntityDied]);
     [617012] "TeammateAliveOrDying" => entity_count::other_teammate_alive_or_dying, predicate(&[EventKind::EntityDied]);
     [73102] "TeammateAliveNum" => entity_count::teammates_equal, qualifies_driver(setup_route(SetupStage::RoundStartCondition, 102, &[]), ROUND_START_CONDITION_KEY);
@@ -546,9 +550,12 @@ condition_definitions! {
     // 7-12 厄险 1194006: a reality attack grants 11940061 as it starts (official capture).
     [20202] "HurtReal" => parse::reality_damage, behavior_trigger(incoming_attack_modifier(attack_target_observes(predicate(&[]))), DefinitionKey::new(1, "AddBuff"), EventKind::SkillAction, SkillPhase::Immediate);
     [20204] "HurtReal" => parse::incoming_reality_damage, behavior_trigger(incoming_attack_modifier(attack_target_observes(predicate(&[]))), DefinitionKey::new(1, "AddBuff"), EventKind::SkillAction, SkillPhase::Immediate);
-    [20209] "HurtReal" => parse::reality_damage, after_shared_hit(predicate(&[EventKind::TargetAttacked]));
+    // "受到现实/精神创伤时": only the unit that was hit reacts. 5-20's boss forms gained moxie
+    // from their own ultimate's hits (1143003 / 1143004, +1 per hero hit) where official
+    // 1109 R13 and 0523 R8 show none.
+    [20209] "HurtReal" => parse::reality_damage, after_shared_hit(event_target_observes(predicate(&[EventKind::TargetAttacked])));
     [21204] "HurtMagic" => parse::mental_damage, incoming_attack_modifier(predicate(&[]));
-    [21209] "HurtMagic" => parse::mental_damage, after_shared_hit(predicate(&[EventKind::TargetAttacked]));
+    [21209] "HurtMagic" => parse::mental_damage, after_shared_hit(event_target_observes(predicate(&[EventKind::TargetAttacked])));
     [538203] "EntityHurtMagic" => parse::mental_damage, predicate(&[]);
     [540203] "EntityHurtReal" => parse::reality_damage, predicate(&[]);
     [58201] "PerExPoint" => resource::per_ex_point, reads_action_start(predicate(&[]));
@@ -566,7 +573,11 @@ condition_definitions! {
     // 2-14 2539 祈祷降临 `1301#400` ("当回合结束时，若生命低于40%"): official 2240 casts its ritual in
     // the owner's round end after its actions, the lane 45304 uses (round 2, /12).
     [1301] "LifeLess" => parse::hp_less, reaction_targets_owner(event_trigger(EventKind::RoundEndAfterSettlement, None));
-    [1304] "LifeLess" => parse::hp_less, shares_limit_with_equal_threshold(event_target_observes(hp_thresholds(once_per_action(predicate(&[EventKind::HpLost])))));
+    // 1304 = LifeLess checked at 304 (after the round's settlement), the pair of 2304 LifeMore.
+    // 5-20 boss 151414's 奏乐礼 1143002 (`1304#500` → 50010#1#1): official 0523 adds its one extra
+    // attack after the boss's own two actions, once in each round it ends below half (R10 and R11),
+    // not once per hit taken. 120390200 lists 1209|1104|1304 as its three timings.
+    [1304] "LifeLess" => parse::hp_less, shares_limit_with_equal_threshold(reaction_targets_owner(event_trigger(EventKind::RoundEndAfterSettlement, None)));
     [1209] "LifeLess" => parse::hp_less, shares_limit_with_equal_threshold(event_target_observes(hp_thresholds(once_per_action(predicate(&[EventKind::HpLost])))));
     [2104] "LifeMore" => parse::hp_more, setup_route(SetupStage::RoundStartLate, 0, &[]);
     [2203] "LifeMore" => parse::hp_more, predicate(&[]);

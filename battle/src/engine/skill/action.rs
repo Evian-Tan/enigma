@@ -71,6 +71,23 @@ impl SkillExecutionMode {
     }
 }
 
+/// The action's place among the cards its side played this round (1 for the first card),
+/// as ActOrder conditions (352xx, 718212) read it. Casts made by skills and extra actions
+/// have no place (0). 5-20 (1109): the stage rule 不战之约 (1148002, 35210#1) stuns the
+/// caster of each round's first played card, attack or not.
+pub(crate) fn played_action_order(
+    card_index: i32,
+    mode: SkillExecutionMode,
+    extra_skill_kind: i32,
+    played_card_extra: bool,
+) -> i32 {
+    if card_index > 0 && (played_card_extra || !performs_extra_action(card_index, mode, extra_skill_kind)) {
+        card_index
+    } else {
+        0
+    }
+}
+
 pub(crate) fn performs_extra_action(
     card_index: i32,
     mode: SkillExecutionMode,
@@ -227,6 +244,12 @@ impl ActionEvent {
         context.active_skill_mode = self.mode;
         context.extra_skill_kind = self.extra_skill_kind;
         context.played_card_extra = self.played_card_extra;
+        context.action_order = played_action_order(
+            self.card_index,
+            self.mode,
+            self.extra_skill_kind,
+            self.played_card_extra,
+        );
         context.action_damage_amount = self.damage_amount;
         context.action_dealt_damage = self.damage_amount > 0;
         context.action_kill_count = self.kill_count;

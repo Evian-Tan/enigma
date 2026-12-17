@@ -273,6 +273,19 @@ impl BehaviorHandler for Handler {
                 else {
                     return Some(Vec::new());
                 };
+                // A holder whose card kind is blocked keeps its stacks for later. 兔毛手袋's
+                // 30470171 ("己方受到攻击后，自身追加释放1次1阶炼金容器"), official 5-20: stunned by
+                // 不战之约 it stacks and casts at the next ally hit after the stun (1109 R3 → R4
+                // step 12); a boss hit that silences it first (缄默 4061, 406) leaves the stack
+                // unspent (0523 R11 step 16).
+                let catalog = context.managers.catalog();
+                if context.managers.buff.blocks_card(
+                    context.source_uid,
+                    catalog.skill_effect_tag(skill_id),
+                    catalog.skill_is_big(skill_id),
+                ) {
+                    return Some(Vec::new());
+                }
                 let origin = super::command_origin(behavior)?;
                 let mut invocation: crate::engine::skill::action::SkillInvocation =
                     crate::engine::skill::action::SkillRequest {

@@ -517,6 +517,7 @@ pub enum EntityCountScope {
     LivingFieldTeammate,
     AliveOtherTeammates,
     AliveTeammatesNoSp,
+    AliveOrDyingTeammatesNoSp,
     TeamSize,
     HeroCount,
 }

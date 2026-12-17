@@ -97,6 +97,44 @@ impl BattleCatalog {
             .unwrap_or_default()
     }
 
+    /// A "203 → 10006#mode#attr#rate" slot aimed at the hit's own targets (0 or 999) in an
+    /// attack row that has a damage rate: its attribute share is part of the skill's hit, one
+    /// damage effect per target. 5-20's boss 直至构成枯萎 (114400331, "10006#1#100#200", 20% of
+    /// the target's current HP), official 1109 R13: 1459 + 1281 = 2740, 1826 + 977 = 2803, and
+    /// on the critical hit 1687 + 923 = 2610 (the share is not multiplied by the critical).
+    pub(crate) fn skill_start_attribute_slot(self, effect_id: i32, slot: u8) -> bool {
+        let Some(effect) = self.skill_effect(effect_id) else {
+            return false;
+        };
+        if effect.damage_rate <= 0 {
+            return false;
+        }
+        let (condition, target) = match slot {
+            1 => (&effect.condition1, &effect.behavior_target1),
+            2 => (&effect.condition2, &effect.behavior_target2),
+            3 => (&effect.condition3, &effect.behavior_target3),
+            4 => (&effect.condition4, &effect.behavior_target4),
+            5 => (&effect.condition5, &effect.behavior_target5),
+            6 => (&effect.condition6, &effect.behavior_target6),
+            7 => (&effect.condition7, &effect.behavior_target7),
+            8 => (&effect.condition8, &effect.behavior_target8),
+            9 => (&effect.condition9, &effect.behavior_target9),
+            10 => (&effect.condition10, &effect.behavior_target10),
+            11 => (&effect.condition11, &effect.behavior_target11),
+            12 => (&effect.condition12, &effect.behavior_target12),
+            13 => (&effect.condition13, &effect.behavior_target13),
+            14 => (&effect.condition14, &effect.behavior_target14),
+            15 => (&effect.condition15, &effect.behavior_target15),
+            16 => (&effect.condition16, &effect.behavior_target16),
+            17 => (&effect.condition17, &effect.behavior_target17),
+            18 => (&effect.condition18, &effect.behavior_target18),
+            19 => (&effect.condition19, &effect.behavior_target19),
+            20 => (&effect.condition20, &effect.behavior_target20),
+            _ => return false,
+        };
+        condition.trim() == "203" && matches!(target.trim(), "0" | "999")
+    }
+
     /// An attack row with no damage rate of its own (10-4's 基金会支援 110030132): its 10006
     /// attribute damage is the hit itself.
     pub(crate) fn skill_is_rateless_attack(self, skill_id: i32) -> bool {
