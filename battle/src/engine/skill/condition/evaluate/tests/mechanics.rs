@@ -605,15 +605,16 @@ fn alive_team_count_reads_manager_hp_not_the_fight_snapshot() {
     let pool = TargetPool::from_fight(&fight);
     let mut managers = BattleManagers::seeded(&fight);
     managers.hp.lose(11, 100, -1, None);
+    // The source itself is no teammate: with 11 down, 10 has no teammate alive (1109 R6).
     let condition = ParsedCondition {
         opcode: 616012,
         type_name: "TeammateAliveNumNoSp".into(),
         kind: ParsedConditionKind::EntityCount {
             scope: EntityCountScope::AliveTeammatesNoSp,
             compare: ConditionCompare::Equal,
-            count: 1,
+            count: 0,
         },
-        raw_args: vec!["1".into()],
+        raw_args: vec!["0".into()],
     };
 
     assert!(conditions_match(

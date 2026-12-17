@@ -195,12 +195,20 @@ pub(super) fn entity_count_matches(
                     && managers.is_none_or(|managers| managers.hp.current(entity.uid) > 0)
             })
             .count(),
+        // Teammates are the others: 5-20's 616012#0 (TeammateAliveNumNoSp) fires for 151403 once
+        // 151404 dies while it still stands (official 1109 R6: mark 31, then it dissolves).
         EntityCountScope::AliveTeammatesNoSp => {
-            if source_is_attacker {
-                alive_count(&pool.attacker_main)
+            let main = if source_is_attacker {
+                &pool.attacker_main
             } else {
-                alive_count(&pool.defender_main)
-            }
+                &pool.defender_main
+            };
+            main.iter()
+                .filter(|entity| {
+                    entity.uid != source_uid
+                        && managers.is_none_or(|managers| managers.hp.current(entity.uid) > 0)
+                })
+                .count()
         }
         EntityCountScope::TeamSize | EntityCountScope::HeroCount => {
             if source_is_attacker {
