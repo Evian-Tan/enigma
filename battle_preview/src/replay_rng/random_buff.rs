@@ -4,6 +4,70 @@ use battle::tooling::{
 };
 use sonettobuf::{FightRound, FightStep, effect_type_enum::EffectType};
 
+/// 20022 AddBuffRanTypeId draws from an ordinary pool, one target's grants dealt to the slots in
+/// slot order: 10-22's 统筹仪式 gives each target 2 from 【状态异常集合】 (slot 1), then 1 more
+/// under 颂祷 (slot 2), the target's BuffAdds following that order (official 1024/1040).
+fn ran_type_choices(
+    effect: &battle::tooling::scan::ParsedSkillEffect,
+    source_uid: i64,
+    target_uid: i64,
+    ids: &[i32],
+) -> Vec<RandomBuffChoice> {
+    let mut slots = effect
+        .slots
+        .iter()
+        .filter(|slot| {
+            behavior::registry::find(&slot.behavior).is_some_and(|definition| {
+                definition.key.opcode == 20022 && definition.key.type_name == "AddBuffRanTypeId"
+            }) && behavior::random_arsenal_pool(&slot.behavior).is_none()
+        })
+        .collect::<Vec<_>>();
+    slots.sort_by_key(|slot| slot.behavior.slot);
+    // Only when every random pool slot is one of these: a 20021 draw sharing the pool makes the
+    // split ambiguous, left to the general rule.
+    let other_pools = effect.slots.iter().any(|slot| {
+        behavior::registry::find(&slot.behavior)
+            .is_some_and(|definition| definition.key.opcode == 20021)
+    });
+    if other_pools {
+        return Vec::new();
+    }
+    let mut choices = Vec::new();
+    let mut cursor = 0;
+    for slot in slots {
+        let rule = &slot.behavior;
+        let (Some(pool), Some(count)) = (
+            behavior::random_buff_pool(rule),
+            rule.arg(1).and_then(|count| usize::try_from(count).ok()),
+        ) else {
+            break;
+        };
+        let pool: Vec<i32> = pool;
+        let drawn = ids
+            .get(cursor..)
+            .unwrap_or_default()
+            .iter()
+            .copied()
+            .take_while(|id: &i32| pool.contains(id))
+            .take(count)
+            .collect::<Vec<_>>();
+        if count == 0 || drawn.len() != count {
+            break;
+        }
+        cursor += count;
+        let Some(definition) = behavior::registry::find(rule) else {
+            break;
+        };
+        choices.push(RandomBuffChoice {
+            rule: ConfiguredRuleKey::new(rule.effect_id, rule.slot, definition.key),
+            source_uid,
+            target_uid,
+            buff_ids: drawn,
+        });
+    }
+    choices
+}
+
 pub(super) fn choices(catalog: &SkillEffectCatalog, round: &FightRound) -> Vec<RandomBuffChoice> {
     fn visit(catalog: &SkillEffectCatalog, step: &FightStep, choices: &mut Vec<RandomBuffChoice>) {
         if let Some((effect, source_uid)) = step
@@ -34,6 +98,11 @@ pub(super) fn choices(catalog: &SkillEffectCatalog, round: &FightRound) -> Vec<R
                 }
             }
             for (target_uid, ids) in grants {
+                let typed = ran_type_choices(effect, source_uid, target_uid, &ids);
+                if !typed.is_empty() {
+                    choices.extend(typed);
+                    continue;
+                }
                 let mut candidates = effect.slots.iter().filter_map(|slot| {
                     let rule = &slot.behavior;
                     let definition = behavior::registry::find(rule)?;
