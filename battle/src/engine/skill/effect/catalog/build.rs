@@ -305,6 +305,7 @@ impl SkillEffectCatalog {
             match parse_slot(
                 db,
                 RawSlot {
+                    effect_id: row.id,
                     behavior,
                     target,
                     condition,

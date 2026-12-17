@@ -86,6 +86,13 @@ impl BattleCatalog {
             .unwrap_or_default()
     }
 
+    /// An attack row with no damage rate of its own (10-4's 基金会支援 110030132): its 10006
+    /// attribute damage is the hit itself.
+    pub(crate) fn skill_is_rateless_attack(self, skill_id: i32) -> bool {
+        self.skill_effect(skill_id)
+            .is_some_and(|effect| effect.damage_rate == 0 && effect.skill_effect_type == 2)
+    }
+
     pub(crate) fn skill_is_attack(self, skill_id: i32) -> bool {
         self.skill_effect(skill_id).is_some_and(|effect| {
             effect.damage_rate > 0

@@ -690,3 +690,61 @@ fn direct_damage_uses_after_add_damage_bonus_snapshot() {
         HpCommand::Damage(HpDamage { amount: 1_750, .. })
     ));
 }
+
+// 10-4's 基金会支援 110030132 ("10006#1#101#50", no damage rate of its own) hits the boss for a
+// normal 2 × floor(max HP × 5%): 2668 on 26699 in all 11 official casts (0056/1114/1128/1134).
+#[test]
+fn a_rateless_attack_s_max_hp_damage_is_its_normal_hit() {
+    init_config();
+    let mut boss = entity(-1, 2, 6, 1_406, 785);
+    boss.current_hp = Some(26_699);
+    boss.attr.as_mut().unwrap().hp = Some(26_699);
+    let fight = Fight {
+        defender: Some(FightTeam {
+            entitys: vec![boss],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let pool = TargetPool::from_fight(&fight);
+    let managers = BattleManagers::seeded(&fight);
+    let mut behavior = ParsedBehavior::from_spec(
+        BehaviorSpec::new(10006, "Damage"),
+        vec![1, AttrId::Hp.id(), 50],
+        Vec::new(),
+    );
+    behavior.effect_id = 110030132;
+    assert!(supports_attribute_damage(&behavior));
+    let mut other = behavior.clone();
+    other.effect_id = 103721;
+    assert!(!supports_attribute_damage(&other), "a rated skill keeps 10006 at 100 only");
+
+    let mut determinism = crate::engine::runtime::determinism::RoundDeterminism::default();
+    let mut modifiers = crate::engine::skill::action::SkillModifiers::default();
+    let mut target = TargetContext::default();
+    let ops = crate::engine::skill::behavior::rule_ops(
+        BehaviorOpContext {
+            source_uid: -1,
+            source_team: 2,
+            target_uid: -1,
+            active_skill_id: 110030132,
+            transfer_count: 1,
+            event: None,
+            managers: &managers,
+            pool: &pool,
+            determinism: &mut determinism,
+            modifiers: &mut modifiers,
+            target: &mut target,
+        },
+        &behavior,
+    )
+    .unwrap();
+    assert!(matches!(
+        ops.as_slice(),
+        [RuleOp::Command(BattleCommand::Hp(HpCommand::Damage(damage)))]
+            if damage.amount == 2_668
+                && damage.config_effect == -1
+                && damage.effect_kind == DamageEffectKind::Normal
+                && damage.hurt.damage_from == HurtDamageFromType::Skill
+    ));
+}

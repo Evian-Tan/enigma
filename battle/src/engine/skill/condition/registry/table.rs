@@ -418,6 +418,9 @@ condition_definitions! {
     [564210] "BurnOverflow" => buff::main_burn_overflow, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit));
     [564203] "BurnOverflow" => buff::burn_overflow, event_trigger(EventKind::SkillAction, Some(SkillPhase::Immediate));
     [25212] "UseExSkill" => trigger::action_ultimate, event_trigger(EventKind::AllyAction, None);
+    // 10-4's 基金会的支援 110030133: after an opposing ultimate, as the last step of it, aimed at
+    // its caster (official 1134: /1.32 under 小瑞安侬's 唱予无忧之诗).
+    [25213] "UseExSkill" => trigger::action_ultimate, reaction_targets_event_source(after_skill(opposing_team_observes(event_trigger(EventKind::SkillAction, Some(SkillPhase::HitPassives)))));
     [720212] "TeammateUseExSkill" => trigger::parse_teammate_use_ex_skill, reaction_targets_delegated_anchor(event_trigger(EventKind::AllyAction, None));
     [737212] "IsEffectEntity" => target_identity::active_skill_source, predicate(&[]);
     [502212 as ACTIVE_ALLY_USE_SKILL_KEY] "ActiveUseSkill" => active_skill::active_ally_use, reaction_targets_causing_frame(ally_action_buff_grant(event_trigger(EventKind::AllyAction, None)));

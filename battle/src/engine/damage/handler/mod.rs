@@ -67,10 +67,30 @@ pub(crate) fn supports_buff_group_damage(behavior: &ParsedBehavior) -> bool {
 }
 
 pub fn supports_attribute_damage(behavior: &ParsedBehavior) -> bool {
-    matches!(
-        behavior.args.as_slice(),
-        [1, raw_attr, 100] if AttrId::from_raw(*raw_attr) == Some(AttrId::Hp)
-    )
+    match behavior.args.as_slice() {
+        [1, raw_attr, 100] => AttrId::from_raw(*raw_attr) == Some(AttrId::Hp),
+        [1, raw_attr, rate] => {
+            *rate > 0
+                && AttrId::from_raw(*raw_attr) == Some(AttrId::Hp)
+                && attribute_main_hit(behavior.effect_id)
+        }
+        _ => false,
+    }
+}
+
+fn attribute_main_hit(effect_id: i32) -> bool {
+    crate::catalog::BattleCatalog::try_global()
+        .is_some_and(|catalog| catalog.skill_is_rateless_attack(effect_id))
+}
+
+/// 10-4's 基金会支援 110030132 ("10006#1#101#50", no damage rate): officially a normal hit
+/// (effect 2, damageFromType 1, configEffect -1) of 2 × floor(target max HP × 5%) — 2668 on
+/// the 26699 boss in all 11 casts of captures 0056/1114/1128/1134, with or without buffs on
+/// it. Where the doubling comes from is not known; it is kept as observed.
+fn attribute_main_hit_amount(managers: &crate::engine::manager::BattleManagers, target_uid: i64, rate: i32) -> i32 {
+    let max_hp = i64::from(managers.hp.max(target_uid).max(0));
+    let share = i32::try_from(max_hp * i64::from(rate) / 1000).unwrap_or(i32::MAX);
+    share.saturating_mul(2)
 }
 
 pub fn supports_bloodlust(behavior: &ParsedBehavior) -> bool {
@@ -665,6 +685,40 @@ impl BehaviorHandler for Handler {
                 );
             }
             _ => {}
+        }
+        if matches!(
+            (behavior.spec.key.opcode, behavior.spec.kind),
+            (10006, BehaviorKind::Damage)
+        ) && let [1, _, rate] = behavior.args.as_slice()
+            && attribute_main_hit(behavior.effect_id)
+        {
+            return Some(vec![RuleOp::Command(BattleCommand::Hp(HpCommand::Damage(
+                HpDamage {
+                    origin,
+                    source_uid: context.source_uid,
+                    target_uid: context.target_uid,
+                    amount: attribute_main_hit_amount(context.managers, context.target_uid, *rate),
+                    config_effect: -1,
+                    effect_kind: DamageEffectKind::Normal,
+                    typed_attack: None,
+                    assassinate: false,
+                    ignore_riposte: false,
+                    hurt: HurtInfoData {
+                        from_uid: context.source_uid,
+                        is_crit: false,
+                        career_restraint: false,
+                        reduce_hp: 0,
+                        effect_id: 0,
+                        skill_id: 0,
+                        damage_from: HurtDamageFromType::Skill,
+                        buff_act_id: 0,
+                        buff_uid: 0,
+                        hurt_effect_type: EffectType::Damage as i32,
+                        display_amount: None,
+                    },
+                    leech: None,
+                },
+            )))]);
         }
         if matches!(
             (behavior.spec.key.opcode, behavior.spec.kind),

@@ -74,6 +74,8 @@ pub fn global() -> &'static SkillEffectCatalog {
 }
 
 pub(super) struct RawSlot<'a> {
+    /// The row's id, known to the behavior's support check.
+    pub(super) effect_id: i32,
     pub(super) behavior: &'a str,
     pub(super) target: &'a str,
     pub(super) condition: &'a str,
@@ -104,6 +106,7 @@ pub(super) enum SlotParseError {
 
 pub(super) fn parse_slot(db: &GameDB, raw: RawSlot<'_>) -> Result<SkillEffectSlot, SlotParseError> {
     let RawSlot {
+        effect_id,
         behavior,
         target,
         condition,
@@ -146,6 +149,7 @@ pub(super) fn parse_slot(db: &GameDB, raw: RawSlot<'_>) -> Result<SkillEffectSlo
     let raw_arity = behavior.matches('#').count();
     let mut behavior = ParsedBehavior::from_spec(spec, behavior_args, behavior_values);
     behavior.raw_arity = raw_arity;
+    behavior.effect_id = effect_id;
     let target_error = |raw: &str| SlotParseError::Target {
         raw: raw.to_owned(),
         opcode: behavior.spec.key.opcode,

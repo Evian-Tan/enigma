@@ -890,7 +890,7 @@ fn a_caster_that_cannot_act_withholds_its_direct_cast() {
         .expect("凄美腔调's 50008 slot");
     let definition = crate::engine::skill::behavior::registry::find(&slot.behavior).unwrap();
     let mut managers = crate::engine::manager::BattleManagers::seeded(&fight);
-    let mut cast = |managers: &crate::engine::manager::BattleManagers| {
+    let cast = |managers: &crate::engine::manager::BattleManagers| {
         let mut determinism = RoundDeterminism::default();
         let mut modifiers = crate::engine::skill::action::SkillModifiers::default();
         let mut target = crate::engine::skill::target::TargetContext::default();
