@@ -163,7 +163,7 @@ buff_act_definitions! {
         supports: |_| true;
     (731, "CastChannel") => CastChannel,
         event: EventKind::RoundStart,
-        scoped_runtime: |context| buff_act::cast_channel::scoped_rule_ops(context.subscriber, context.event?),
+        scoped_runtime: |context| buff_act::cast_channel::scoped_rule_ops(context.subscriber, context.event?, context.managers, context.pool),
         supports: buff_act::cast_channel::supports, references: references_for_feature, card_block: Every, wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(731, "CastChannel"), &[]));
     // 9-13 术前准备 926000003 `733#426000321#1#201#0#0`: official 0532 casts 切开术 at the next
     // round's card phase (buff_act effectTime 102, like 508) inside the buff's own step, as an extra
@@ -184,7 +184,7 @@ buff_act_definitions! {
             DefinitionKey::new(1074, "UseSkillByTarget"), &[EffectType::None as i32])
             .with_untagged_grant_marker());
     (726, "Burn") => Burn, stat_read: OnTrigger,
-        runtime: |context| Some(buff_act::damage_over_time::damage_rule_ops(context.managers, context.pool, context.determinism, context.subscriber)),
+        runtime: |context| Some(buff_act::damage_over_time::periodic_tick_rule_ops(context.managers, context.pool, context.determinism, context.subscriber)),
         supports: |_| true, wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(726, "Burn"), &[EffectType::Burn as i32]));
     (728, "ChangeRemoveBuffUseSkillParam") => ChangeRemoveBuffUseSkillParam,
         effect_time_subscription: false,
@@ -220,7 +220,7 @@ buff_act_definitions! {
         shield_hit: buff_act::effect_time::RIPOSTE => (buff_act::shield_counter::earn, buff_act::shield_counter::admits_cast),
         wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(802, "BeatBackByCounter"), &[EffectType::None as i32]));
     (803, "Poison") => Poison, stat_read: OnGrant,
-        runtime: |context| Some(buff_act::damage_over_time::damage_rule_ops(context.managers, context.pool, context.determinism, context.subscriber)),
+        runtime: |context| Some(buff_act::damage_over_time::periodic_tick_rule_ops(context.managers, context.pool, context.determinism, context.subscriber)),
         supports: |_| true, wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(803, "Poison"), &[EffectType::Poison as i32]));
     (1110, "SettleDotAndCostDotDuration") => RepeatPoison, event: EventKind::RoundEnd,
         scoped_runtime: buff_act::repeat_poison::rule_ops,

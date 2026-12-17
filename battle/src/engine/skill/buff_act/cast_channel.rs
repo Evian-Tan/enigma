@@ -44,8 +44,11 @@ pub fn rule_ops(subscriber: &BuffActSubscriber, event: &BattleEvent) -> Option<V
 pub fn scoped_rule_ops(
     subscriber: &BuffActSubscriber,
     event: &BattleEvent,
+    managers: &crate::engine::manager::BattleManagers,
+    pool: &crate::engine::skill::target::TargetPool,
 ) -> Option<Vec<super::BuffActRuleOp>> {
-    rule_ops(subscriber, event).map(|ops| {
+    rule_ops(subscriber, event).map(|mut ops| {
+        aim_selected_target_cast(&mut ops, managers, pool);
         ops.into_iter()
             .enumerate()
             .map(|(index, op)| match index {
@@ -58,6 +61,29 @@ pub fn scoped_rule_ops(
 
 pub fn supports(args: &[i32]) -> bool {
     matches!(args, [skill_id, _, target_code, _] if *skill_id > 0 && *target_code > 0)
+}
+
+/// A code-1 cast of a spell aimed at "the selected target" (its own logic target 1) has no
+/// selection at round start and strikes the first enemy, as an attack's selected-target rule
+/// falls back: 8-18 三点连发 `731#222001451#1#1#1` fired 托勒密-吟诵攻击 at 维拉 (position 1) in
+/// official 0540 R4 and R7.
+fn aim_selected_target_cast(
+    ops: &mut [RuleOp],
+    managers: &crate::engine::manager::BattleManagers,
+    pool: &crate::engine::skill::target::TargetPool,
+) {
+    let Some(RuleOp::Skill(invocation)) = ops.first_mut() else {
+        return;
+    };
+    if invocation.target != SkillTarget::Configured
+        || managers.catalog().skill_logic_target(invocation.plan.skill_id)
+            != Some(crate::engine::skill::target::request::SELECTED_TARGET_CODE)
+    {
+        return;
+    }
+    if let Some(first) = pool.field_enemies(invocation.plan.source_uid).first() {
+        invocation.target = SkillTarget::Explicit(first.uid);
+    }
 }
 
 #[cfg(test)]

@@ -173,6 +173,7 @@ pub enum BehaviorKind {
     Kill,
     LethalHpLoss,
     KillTargets,
+    DelCardAndDamage,
     ClearMonsterSub,
     ColdSaturdayFixBuff,
     FocusShift,

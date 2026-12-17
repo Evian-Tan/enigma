@@ -750,6 +750,22 @@ impl CardManager {
             })
     }
 
+    /// Takes the cards at the ascending `indices` out of the hand, whoever owns them.
+    fn remove_hand_indices(&mut self, indices: &[usize]) -> bool {
+        if indices.is_empty()
+            || indices.windows(2).any(|pair| pair[0] >= pair[1])
+            || indices.iter().any(|&index| self.hand().get(index).is_none())
+        {
+            return false;
+        }
+        for &index in indices.iter().rev() {
+            self.deck
+                .take_for_play(index)
+                .expect("validated card index remains present");
+        }
+        true
+    }
+
     fn consume_for_effect(&mut self, owner_uid: i64, indices: &[usize]) -> bool {
         if indices.windows(2).any(|pair| pair[0] >= pair[1])
             || indices.iter().any(|&index| {

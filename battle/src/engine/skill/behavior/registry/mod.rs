@@ -956,6 +956,7 @@ behavior_definitions! {
     [60230] "FocusShift" => super::focus_shift::Handler, FocusShift, Immediate, destination, super::focus_shift::supports_arguments;
     [100009] "EzioReuseDead" => super::ezio_reuse_dead::Handler, EzioReuseDead, Immediate, destination, super::ezio_reuse_dead::supports_arguments;
     [60019] "KillTargets" => super::kill::Handler, KillTargets, AfterDamage, destination, super::kill::supports_targets;
+    [60099] "DelCardAndDamage" => super::del_card_and_damage::Handler, DelCardAndDamage, AfterDamage, once_destination, super::del_card_and_damage::supports;
     [40006] "MonsterChange" => super::monster_change::Handler, MonsterChange, Immediate, destination, super::monster_change::supports;
     [40008] "MonsterChangeClearSelfCard" => super::monster_change::Handler, MonsterChangeClearSelfCard, Immediate, destination, super::monster_change::supports_clear_self_card;
     [40020] "ImmediatelyMonster" => super::general::ImmediatelyMonsterHandler, ImmediatelyMonster, Immediate, once_destination, arguments::none;

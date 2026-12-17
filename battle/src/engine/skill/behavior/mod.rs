@@ -34,6 +34,7 @@ pub mod hedone;
 pub mod hedone_card;
 pub mod hedone_device_power;
 pub mod injury_bank;
+pub mod del_card_and_damage;
 pub mod kill;
 mod legacy_progress;
 pub mod magic_circle;

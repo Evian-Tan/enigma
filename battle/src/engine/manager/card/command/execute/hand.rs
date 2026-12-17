@@ -9,6 +9,7 @@ pub(super) fn consume_for_effect(
         CardConsumptionKind::Generic | CardConsumptionKind::PaperCircle => {
             manager.consume_for_effect(consume.owner_uid, &consume.indices)
         }
+        CardConsumptionKind::Trap => manager.remove_hand_indices(&consume.indices),
     };
     if !consumed {
         return Err(CardCommandError::InvalidCommand);

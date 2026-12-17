@@ -491,6 +491,8 @@ pub enum CardConsumptionKind {
     Generic,
     PaperCircle,
     Hedone,
+    /// Trapped cards blown up by 60099, whoever owns them (8-18 精准牵制).
+    Trap,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
