@@ -74,12 +74,12 @@ fn captured_threshold_clears_state_marks_totals_and_casts_peace_skill() {
         ops.as_slice(),
         [
             RuleOp::Command(BattleCommand::Buff(BuffCommand::SetStateSnapshot(state))),
-            RuleOp::EffectMarker {
+            RuleOp::EffectMarker(crate::engine::skill::rule::output::EffectMarker {
                 effect_type,
                 reserve_id: Some(31100563),
                 reserve_str: Some(totals),
                 ..
-            },
+            }),
             RuleOp::Skill(invocation),
         ] if state.params.as_deref() == Some("")
             && *effect_type == EffectType::Redorbluecountexskill as i32
@@ -151,9 +151,10 @@ fn shen_xing_layers_lower_the_threshold() {
         ops.as_slice(),
         [
             RuleOp::Command(BattleCommand::Buff(BuffCommand::SetStateSnapshot(_))),
-            RuleOp::EffectMarker { reserve_id: Some(31100561), reserve_str: Some(totals), .. },
+            RuleOp::EffectMarker(marker),
             RuleOp::Skill(invocation),
-        ] if totals == "2.5#1.5"
+        ] if marker.reserve_id == Some(31100561)
+            && marker.reserve_str.as_deref() == Some("2.5#1.5")
             && invocation.red_or_blue_spend == RedOrBlueSpend { justice_halves: 5, peace_halves: 3 }
     ));
 

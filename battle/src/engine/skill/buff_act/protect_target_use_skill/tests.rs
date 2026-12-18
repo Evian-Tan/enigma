@@ -247,7 +247,7 @@ fn an_enemy_attack_is_answered_once_when_its_action_closes() {
     }
     let definition = super::super::registry::find(899, "ProtectTargetUseSkill").unwrap();
     assert_eq!(
-        definition.runtime.timing_for(
+        definition.runtime.schedule.timing_for(
             BattleManagers::seeded(&fight(1)).catalog(),
             31_100_121,
             &[31_100_111],
@@ -255,5 +255,5 @@ fn an_enemy_attack_is_answered_once_when_its_action_closes() {
         ),
         ReactionTiming::AfterAction
     );
-    assert!(!definition.runtime.events.contains(&EventKind::BeAttacked));
+    assert!(!definition.runtime.subscription.events.contains(&EventKind::BeAttacked));
 }

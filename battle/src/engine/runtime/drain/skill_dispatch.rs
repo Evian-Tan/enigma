@@ -69,7 +69,7 @@ pub(super) fn drain_skill(
     if let Some(FrameOwner::BuffAct { key, .. }) = &frame_owner
         && let Some(route) =
             crate::engine::skill::buff_act::registry::find(key.opcode, key.type_name)
-                .and_then(|definition| definition.state.shield_hit)
+                .and_then(|definition| definition.state.hooks.shield_hit)
         && !(route.admits_cast)(managers, invocation.plan.source_uid)
     {
         cancel_invocation_progress(managers, state, None, &invocation);
@@ -335,6 +335,17 @@ pub(super) fn drain_skill(
         (Some(execution), None) => execution,
         (None, payment) => SkillExecution::with_payment(context, payment),
     };
+    if matches!(trigger, SkillOpTrigger::Event(BattleEvent::EntityDied(_)))
+        && let Some(batch_id) = invocation.reaction_batch_id
+        && let Some(count) = state.team_exits.opposing_exit_count(
+            batch_id,
+            invocation.plan.source_uid,
+            base_pool,
+            managers,
+        )
+    {
+        execution.set_team_entity_exit_count(count);
+    }
     if matches!(trigger, SkillOpTrigger::Event(_)) {
         execution.set_causing_skill_target(
             active_skill_target_uid(&result.frames, &frame_path).unwrap_or_default(),
@@ -379,31 +390,37 @@ pub(super) fn drain_skill(
             invocation.plan.source_uid,
             pool,
         );
-    for &(slot_index, condition_key) in &emission.fired_rules {
-        managers.mark_rule_fired(
+    for &fired_rule in &emission.fired_rules {
+        managers.mark_rule_fired_times(
             invocation.plan.source_uid,
             invocation.plan.skill_id,
-            catalog.rule_limit_owner(invocation.plan.skill_id, slot_index),
+            catalog.rule_limit_owner(invocation.plan.skill_id, fired_rule.slot_index),
+            fired_rule.count,
         );
-        mark_reaction_fired(state, &invocation, slot_index, condition_key);
+        mark_reaction_fired(
+            state,
+            &invocation,
+            fired_rule.slot_index,
+            fired_rule.condition_key,
+        );
     }
     // A direct cast its caster cannot make (眩晕 etc.) still shows the passive's step, empty:
     // official 1015 (6-24), 凄美腔调 1173004 under 【余烬】.
     let withheld_direct_cast = managers.buff.cannot_act(invocation.plan.source_uid)
-        && emission.fired_rules.iter().any(|&(slot_index, _)| {
+        && emission.fired_rules.iter().any(|fired_rule| {
             catalog
                 .get(invocation.plan.skill_id)
-                .and_then(|effect| effect.slots.get(slot_index))
+                .and_then(|effect| effect.slots.get(fired_rule.slot_index))
                 .is_some_and(|slot| {
                     slot.behavior.spec.kind
                         == crate::engine::skill::behavior::classify::BehaviorKind::DirectUseSkill
                 })
         });
     if withheld_direct_cast
-        || emission.fired_rules.iter().any(|&(_, condition_key)| {
+        || emission.fired_rules.iter().any(|fired_rule| {
             crate::engine::skill::condition::registry::find_key(
-                condition_key.opcode,
-                condition_key.type_name,
+                fired_rule.condition_key.opcode,
+                fired_rule.condition_key.type_name,
             )
             .is_some_and(|definition| definition.shows_empty_cast)
         })
@@ -466,6 +483,7 @@ pub(super) fn drain_skill(
             owner,
             consequence,
             frame_owner,
+            frame_group,
         } = emission;
         let op = attach_buff_grant_relation(op, consequence);
         summons_combatants |= summon_entry::spawns_combatant(&op);
@@ -544,7 +562,7 @@ pub(super) fn drain_skill(
                     skill_execution: None,
                     frame_path: None,
                     parent_path: Some(frame_path.clone()),
-                    frame_group: None,
+                    frame_group,
                     independent_parent_group: None,
                     frame_owner: Some(frame_owner),
                     subscriber: subscriber.clone(),

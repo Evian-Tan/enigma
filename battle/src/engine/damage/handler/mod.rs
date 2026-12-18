@@ -1,4 +1,6 @@
 #[cfg(test)]
+pub(crate) use critical::raw_chance as raw_crit_chance;
+#[cfg(test)]
 pub(crate) use resolve::DamageFraction;
 
 use crate::engine::{
@@ -10,7 +12,7 @@ use crate::engine::{
     },
     skill::{
         behavior::{BehaviorOpContext, classify::BehaviorKind, registry::BehaviorHandler},
-        buff_act::{is_kind, registry::BuffActKind},
+        buff_act::registry::BuffActKind,
         effect::ParsedBehavior,
         rule::output::{BattleCommand, RuleOp},
     },
@@ -78,7 +80,7 @@ pub(crate) fn skill_start_attribute_bonus(
     managers: &crate::engine::manager::BattleManagers,
     pool: &crate::engine::skill::target::TargetPool,
     catalog: &crate::engine::skill::effect::SkillEffectCatalog,
-    skill_id: i32,
+    _skill_id: i32,
     effect_skill_id: i32,
     source_uid: i64,
     target_uid: i64,
@@ -103,8 +105,8 @@ pub(crate) fn skill_start_attribute_bonus(
                 origin::OriginRuntime {
                     managers,
                     pool,
-                    skill_id,
                     performs_extra_action,
+                    origin_damage_rate_bonus: 0,
                 },
                 &[],
                 false,
@@ -187,15 +189,14 @@ impl BehaviorHandler for Handler {
     fn references(behavior: &ParsedBehavior) -> crate::engine::skill::rule::RuleReferences {
         crate::engine::skill::rule::RuleReferences {
             skills: Vec::new(),
-            buffs: matches!(
-                (behavior.spec.key.opcode, behavior.spec.kind),
-                (60216, BehaviorKind::DamageRealLostLife)
-            )
-            .then(|| behavior.arg(0))
-            .flatten()
-            .filter(|buff_id| *buff_id > 0)
-            .into_iter()
-            .collect(),
+            buffs: behavior
+                .spec
+                .is(crate::engine::skill::behavior::registry::DAMAGE_REAL_LOST_LIFE_KEY)
+                .then(|| behavior.arg(0))
+                .flatten()
+                .filter(|buff_id| *buff_id > 0)
+                .into_iter()
+                .collect(),
             models: Vec::new(),
             summons: Vec::new(),
         }
@@ -237,8 +238,8 @@ impl BehaviorHandler for Handler {
                 )))]
             }
         };
-        match (behavior.spec.key.opcode, behavior.spec.kind) {
-            (20001 | 90001, BehaviorKind::Heal) => {
+        match behavior.spec.kind {
+            BehaviorKind::Heal if crate::engine::skill::behavior::registry::find(behavior).is_some() => {
                 let is_crit = !heal::is_full_restore(behavior)
                     && context.determinism.roll_hidden_crit(
                         context.active_skill_id,
@@ -266,10 +267,19 @@ impl BehaviorHandler for Handler {
                     )
                 });
             }
-            (20012 | 20016, BehaviorKind::HealCantCrit) => {
+            BehaviorKind::HealCantCrit
+                if behavior
+                    .spec
+                    .is(crate::engine::skill::behavior::registry::HEAL_CANT_CRIT_KEY)
+                    || behavior.spec.key.opcode == 20012 =>
+            {
                 return heal::noncritical_ops(context, behavior, origin);
             }
-            (60232, BehaviorKind::HealByTwoAttr) => {
+            BehaviorKind::HealByTwoAttr
+                if behavior
+                    .spec
+                    .is(crate::engine::skill::behavior::registry::HEAL_BY_TWO_ATTR_KEY) =>
+            {
                 return heal::two_attribute_amount(
                     context.source_uid,
                     context.target_uid,
@@ -279,7 +289,11 @@ impl BehaviorHandler for Handler {
                 )
                 .map(|amount| heal(amount, HpHealKind::Normal));
             }
-            (20010, BehaviorKind::Bloodlust) => {
+            BehaviorKind::Bloodlust
+                if behavior
+                    .spec
+                    .is(crate::engine::skill::behavior::registry::BLOODLUST_KEY) =>
+            {
                 let [rate] = behavior.args.as_slice() else {
                     return None;
                 };
@@ -297,7 +311,14 @@ impl BehaviorHandler for Handler {
                 }
                 return Some(heal(amount, HpHealKind::Bloodlust));
             }
-            (30014, BehaviorKind::OriginDamage) | (30015, BehaviorKind::OriginDamageCanCrit) => {
+            BehaviorKind::OriginDamage | BehaviorKind::OriginDamageCanCrit
+                if behavior
+                    .spec
+                    .is(crate::engine::skill::behavior::registry::ORIGIN_DAMAGE_KEY)
+                    || behavior
+                        .spec
+                        .is(crate::engine::skill::behavior::registry::ORIGIN_DAMAGE_CAN_CRIT_KEY) =>
+            {
                 let is_crit = behavior.spec.kind == BehaviorKind::OriginDamageCanCrit
                     && (force_critical()
                         || context.determinism.roll_hidden_crit(
@@ -318,8 +339,8 @@ impl BehaviorHandler for Handler {
                     origin::OriginRuntime {
                         managers: context.managers,
                         pool: context.pool,
-                        skill_id: context.active_skill_id,
                         performs_extra_action,
+                        origin_damage_rate_bonus: context.modifiers.origin_damage_rate_bonus,
                     },
                     &context.modifiers.attack_attributes,
                     is_crit,
@@ -375,7 +396,11 @@ impl BehaviorHandler for Handler {
                 };
                 return Some(vec![RuleOp::Command(BattleCommand::Hp(command))]);
             }
-            (60127, BehaviorKind::OriginDamageByAttrAndBuffGroupSize) => {
+            BehaviorKind::OriginDamageByAttrAndBuffGroupSize
+                if behavior
+                    .spec
+                    .is(crate::engine::skill::behavior::registry::ORIGIN_DAMAGE_BY_ATTR_AND_BUFF_GROUP_SIZE_KEY) =>
+            {
                 let is_crit = force_critical()
                     || context.determinism.roll_hidden_crit(
                         context.active_skill_id,
@@ -389,8 +414,8 @@ impl BehaviorHandler for Handler {
                     origin::OriginRuntime {
                         managers: context.managers,
                         pool: context.pool,
-                        skill_id: context.active_skill_id,
                         performs_extra_action,
+                        origin_damage_rate_bonus: 0,
                     },
                     &context.modifiers.attack_attributes,
                     is_crit,
@@ -426,15 +451,19 @@ impl BehaviorHandler for Handler {
                     },
                 )))]);
             }
-            (60146, BehaviorKind::OriginDamageByTeamAttr) => {
+            BehaviorKind::OriginDamageByTeamAttr
+                if behavior
+                    .spec
+                    .is(crate::engine::skill::behavior::registry::ORIGIN_DAMAGE_BY_TEAM_ATTR_KEY) =>
+            {
                 let amount = origin::team_attribute_amount(
                     source_uid,
                     target_uid,
                     origin::OriginRuntime {
                         managers: context.managers,
                         pool: context.pool,
-                        skill_id: context.active_skill_id,
                         performs_extra_action,
+                        origin_damage_rate_bonus: 0,
                     },
                     behavior,
                 )?;
@@ -464,7 +493,11 @@ impl BehaviorHandler for Handler {
                     },
                 )))]);
             }
-            (60282, BehaviorKind::ButterflyDamage) => {
+            BehaviorKind::ButterflyDamage
+                if behavior
+                    .spec
+                    .is(crate::engine::skill::behavior::registry::BUTTERFLY_DAMAGE_KEY) =>
+            {
                 let [base_rate, raw_step, rate_per_step, raw_cap] = behavior.args.as_slice() else {
                     return None;
                 };
@@ -537,7 +570,11 @@ impl BehaviorHandler for Handler {
                     },
                 )))]);
             }
-            (60212, BehaviorKind::LostAllLifeByAttr) => {
+            BehaviorKind::LostAllLifeByAttr
+                if behavior
+                    .spec
+                    .is(crate::engine::skill::behavior::registry::LOST_ALL_LIFE_BY_ATTR_KEY) =>
+            {
                 let [raw_current_hp, current_rate, raw_max_hp, max_rate] = behavior.args.as_slice()
                 else {
                     return None;
@@ -592,7 +629,11 @@ impl BehaviorHandler for Handler {
                         .collect(),
                 );
             }
-            (60216, BehaviorKind::DamageRealLostLife) => {
+            BehaviorKind::DamageRealLostLife
+                if behavior
+                    .spec
+                    .is(crate::engine::skill::behavior::registry::DAMAGE_REAL_LOST_LIFE_KEY) =>
+            {
                 let [replacement_buff_id, count_scope, rate_per_character] =
                     behavior.args.as_slice()
                 else {
@@ -601,16 +642,9 @@ impl BehaviorHandler for Handler {
                 if *replacement_buff_id <= 0 || *count_scope != 3 || *rate_per_character <= 0 {
                     return None;
                 }
-                let mut feature = context
-                    .managers
-                    .buff
-                    .definition_features(*replacement_buff_id)
-                    .into_iter()
-                    .find(|feature| is_kind(feature, BuffActKind::AttrOnlyCalDamageReplaceAttr))?;
-                feature.owner_uid = source_uid;
-                feature.source_uid = source_uid;
-                let replacement = crate::engine::skill::buff_act::attack_replacement_rule(
-                    &feature,
+                let replacement = crate::engine::skill::buff_act::attr_only_cal_damage_replace_attr_ad_creator::configured_skill_replacement(
+                    context.managers.buff.definition_features(*replacement_buff_id),
+                    source_uid,
                     &context.managers.hp,
                 )?;
                 let character_count = context
@@ -737,10 +771,9 @@ impl BehaviorHandler for Handler {
             }
             _ => {}
         }
-        if matches!(
-            (behavior.spec.key.opcode, behavior.spec.kind),
-            (10006, BehaviorKind::Damage)
-        ) && attribute_main_hit(behavior.effect_id)
+        if behavior
+            .spec
+            .is(crate::engine::skill::behavior::registry::DAMAGE_KEY) && attribute_main_hit(behavior.effect_id)
         {
             // 10-4's 基金会支援 110030132 ("10006#1#101#50", no damage rate of its own) is the
             // skill's hit: officially effect 2, damageFromType 1, configEffect -1, while its
@@ -752,8 +785,8 @@ impl BehaviorHandler for Handler {
                 origin::OriginRuntime {
                     managers: context.managers,
                     pool: context.pool,
-                    skill_id: context.active_skill_id,
                     performs_extra_action,
+                    origin_damage_rate_bonus: 0,
                 },
                 behavior,
             )?;
@@ -786,25 +819,23 @@ impl BehaviorHandler for Handler {
             )))]);
         }
         // Part of the skill's own hit (skill_start_attribute_bonus adds it there).
-        if matches!(
-            (behavior.spec.key.opcode, behavior.spec.kind),
-            (10006, BehaviorKind::Damage)
-        ) && skill_start_attribute(behavior)
+        if behavior
+            .spec
+            .is(crate::engine::skill::behavior::registry::DAMAGE_KEY) && skill_start_attribute(behavior)
         {
             return Some(Vec::new());
         }
-        if matches!(
-            (behavior.spec.key.opcode, behavior.spec.kind),
-            (10006, BehaviorKind::Damage)
-        ) {
+        if behavior
+            .spec
+            .is(crate::engine::skill::behavior::registry::DAMAGE_KEY) {
             let amount = origin::amount(
                 context.source_uid,
                 context.target_uid,
                 origin::OriginRuntime {
                     managers: context.managers,
                     pool: context.pool,
-                    skill_id: context.active_skill_id,
                     performs_extra_action,
+                    origin_damage_rate_bonus: 0,
                 },
                 &context.modifiers.attack_attributes,
                 false,
@@ -838,10 +869,10 @@ impl BehaviorHandler for Handler {
                 },
             )))]);
         }
-        if !matches!(
-            (behavior.spec.key.opcode, behavior.spec.kind),
-            (10008, BehaviorKind::Damage2)
-        ) {
+        if !behavior
+            .spec
+            .is(crate::engine::skill::behavior::registry::DAMAGE2_KEY)
+        {
             return None;
         }
         let amount = behavior.args.first().copied()?;

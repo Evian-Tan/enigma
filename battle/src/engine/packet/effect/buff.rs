@@ -40,7 +40,7 @@ impl EffectPacket {
                     target_uid: refreshed.target_uid,
                     before: refreshed.before.clone(),
                     after: refreshed.before.clone(),
-                    added_type_total: None,
+                    added_totals: None,
                 }));
             }
             effects.push(Self::buff_update(refreshed));
@@ -49,12 +49,12 @@ impl EffectPacket {
                     marker::refresh_markers(refreshed.after.buff_id.unwrap_or_default())
                         .into_iter()
                         .map(|marker| {
-                            Self::buff_marker(&BuffMarkerResult {
-                                target_uid: refreshed.target_uid,
-                                effect_type: marker.effect_type,
-                                effect_num: 0,
-                                buff_act_id: 0,
-                            })
+                            Self::buff_marker(&BuffMarkerResult::new(
+                                refreshed.target_uid,
+                                marker.effect_type,
+                                0,
+                                0,
+                            ))
                         }),
                 );
             }
@@ -160,6 +160,14 @@ impl EffectPacket {
             changes.pre_add_refreshes..change.refreshed.len(),
         ));
         effects.extend(change.kept_echo.iter().map(Self::buff_update));
+        if let Some(receipt) = changes.decryption_key {
+            effects.push(Self::buff_marker(&BuffMarkerResult::new(
+                receipt.target_uid(),
+                EffectType::Getsecretkey as i32,
+                0,
+                0,
+            )));
+        }
         effects
     }
 
@@ -196,7 +204,7 @@ impl EffectPacket {
                     target_uid: refreshed.target_uid,
                     before: echoed.clone(),
                     after: echoed,
-                    added_type_total: None,
+                    added_totals: None,
                 }));
             }
             effects.push(Self::buff_update(refreshed));
@@ -252,7 +260,7 @@ impl EffectPacket {
                 target_uid: change.target_uid,
                 before: change.buff.clone(),
                 after: change.buff.clone(),
-                added_type_total: None,
+                added_totals: None,
             }));
         }
         effects.push(ActEffect {
@@ -374,7 +382,7 @@ impl EffectPacket {
             config_effect: Some(0),
             buff_act_id: Some(change.buff_act_id),
             reserve_id: Some(0),
-            team_type: Some(0),
+            team_type: Some(change.team_type),
             effect_num1: Some(0),
             ..Default::default()
         }

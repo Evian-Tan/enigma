@@ -196,8 +196,10 @@ mod hand_over {
         assert_eq!(consumes(&ops), vec![(-3, BuffSelector::Uid(900), 2)]);
         assert!(ops.iter().any(|op| matches!(
             op,
-            RuleOp::EffectMarker { target_uid: -3, effect_num: 2, reserve_str: Some(source), .. }
-                if source == "1"
+            RuleOp::EffectMarker(marker)
+                if marker.target_uid == -3
+                    && marker.effect_num == 2
+                    && marker.reserve_str.as_deref() == Some("1")
         )));
         let dealt = ops
             .iter()

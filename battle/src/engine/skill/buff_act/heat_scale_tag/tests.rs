@@ -320,7 +320,7 @@ fn burn_an_enemy_puts_on_itself_feeds_our_lingering_glow() {
             buff_id: 4150001,
             before_amount: 0,
             after_amount: 3,
-            added_type_total: None,
+            added_totals: None,
             act_id: 0,
             act_value: 0,
             replaced_fixed_max_hp: None,

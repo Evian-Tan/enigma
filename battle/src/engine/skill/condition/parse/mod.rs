@@ -74,6 +74,9 @@ pub enum ParsedConditionKind {
         mode: BuffConditionMode,
         buff_ids: Vec<i32>,
     },
+    DirectBuffAdded {
+        buff_ids: Vec<i32>,
+    },
     BuffIdCount {
         buff_ids: Vec<i32>,
         compare: ConditionCompare,
@@ -399,6 +402,7 @@ pub enum ParsedConditionKind {
     UseHurtSkill,
     DeviceCast,
     UseDeviceSkill,
+    ActiveUseQteSkill,
     SpecificSkill {
         group: i32,
         rank: i32,

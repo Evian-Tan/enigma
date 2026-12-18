@@ -517,6 +517,40 @@ pub(in super::super) fn damage_ops(
                 .filter(|leech| leech.rate > 0 && leech.efficacy > 0);
             }
             damage_commands.push(resolved.command);
+        } else if matches!(
+            source_uid,
+            crate::engine::fight::rules::ATTACKER_SIDE_UID
+                | crate::engine::fight::rules::DEFENDER_SIDE_UID
+        ) && pool.entity(target_uid).is_some()
+        {
+            // A side's own attack (no attack of its own) still lands as a 0 hit: 11-5's 坐标回传
+            // 530000432 from -99999 shows effect 2 / 0 on 兔毛手袋, which then counts as attacked
+            // (its 30470171 follow-up; official 0042 R1/R2).
+            damage_commands.push(HpCommand::Damage(crate::engine::manager::hp::HpDamage {
+                origin: main_origin,
+                source_uid,
+                target_uid,
+                amount: 0,
+                config_effect: -1,
+                effect_kind: crate::engine::manager::hp::DamageEffectKind::Normal,
+                typed_attack: None,
+                assassinate: false,
+                ignore_riposte: false,
+                hurt: crate::engine::manager::hp::HurtInfoData {
+                    from_uid: source_uid,
+                    is_crit: false,
+                    career_restraint: false,
+                    reduce_hp: 0,
+                    effect_id: 0,
+                    skill_id: 0,
+                    damage_from: crate::engine::manager::hp::HurtDamageFromType::Skill,
+                    buff_act_id: 0,
+                    buff_uid: 0,
+                    hurt_effect_type: sonettobuf::effect_type_enum::EffectType::Damage as i32,
+                    display_amount: None,
+                },
+                leech: None,
+            }));
         }
         for (_, additional, uses_extra_lane, origin) in &additional {
             if additional.requires_assassination && !assassination.assassinate {

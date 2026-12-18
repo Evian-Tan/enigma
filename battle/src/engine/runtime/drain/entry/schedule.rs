@@ -58,8 +58,8 @@ pub fn run_command_group_as(
                 | RuleOp::DebitUltimate { .. }
                 | RuleOp::PayDelegatedUltimate { .. }
                 | RuleOp::PaidSkillStarted(_)
-                | RuleOp::BuffFeatureMarker { .. }
-                | RuleOp::EffectMarker { .. }
+                | RuleOp::BuffFeatureMarker(_)
+                | RuleOp::EffectMarker(_)
                 | RuleOp::CopyPreview { .. }
                 | RuleOp::SceneChange { .. }
                 | RuleOp::BuffActTrigger(_)
@@ -122,6 +122,20 @@ pub(super) fn run_owned_command_group_as(
     owner: FrameOwner,
     operations: impl IntoIterator<Item = (FrameOwner, RuleOp)>,
 ) -> Result<(DrainResult, FramePath), DrainError> {
+    run_owned_command_group_as_with_cleanup(
+        BattleAccess::new(managers, pool, catalog, determinism, context),
+        owner,
+        operations,
+        DefenderCardCleanupOwner::DeathAction,
+    )
+}
+
+pub(super) fn run_owned_command_group_as_with_cleanup(
+    battle: BattleAccess<'_>,
+    owner: FrameOwner,
+    operations: impl IntoIterator<Item = (FrameOwner, RuleOp)>,
+    cleanup_owner: DefenderCardCleanupOwner,
+) -> Result<(DrainResult, FramePath), DrainError> {
     let mut frames = Vec::new();
     let root = push_root(&mut frames, owner, FrameTrigger::Active);
     let mut queue = operations
@@ -142,13 +156,7 @@ pub(super) fn run_owned_command_group_as(
             }
         })
         .collect::<VecDeque<_>>();
-    drain_queue(
-        BattleAccess::new(managers, pool, catalog, determinism, context),
-        &mut queue,
-        frames,
-        DefenderCardCleanupOwner::DeathAction,
-    )
-    .map(|result| (result, root))
+    drain_queue(battle, &mut queue, frames, cleanup_owner).map(|result| (result, root))
 }
 
 pub fn run_opening_settlement_skills_in_owner_order(
@@ -304,7 +312,7 @@ pub fn run_round_sync_setup_in_owner_order(
     // ...and so do the enemy units: 6-21H's stage props cast 术式凭依 (19104) after the enemy's
     // power clear, not at the player's round start (official 0415 R2).
     let defender_units = if defender_side.is_some() {
-        managers.entity.alive_combatants(2, &managers.hp)
+        pool.defender_action_owner_uids(&managers.hp)
     } else {
         Vec::new()
     };
@@ -449,14 +457,12 @@ fn run_owner_events_then_transitions(
 
     let mut result = DrainResult::default();
     for owner_uid in owner_uids {
-        let owner_result = run_setup_schedule(
+        let owner_result = run_combined_skill_then_buff_act_setup_stages(
             BattleAccess::new(managers, pool, catalog, determinism, context),
             OWNER_SCHEDULE,
-            SetupScope {
-                owner_uids: Some(std::slice::from_ref(owner_uid)),
-                frame_container: SetupFrameContainer::RoundStartSettlement,
-                cleanup_owner: DefenderCardCleanupOwner::ScheduledRoundPhase,
-            },
+            Some(std::slice::from_ref(owner_uid)),
+            SetupFrameContainer::RoundStartSettlement,
+            DefenderCardCleanupOwner::ScheduledRoundPhase,
         )?;
         result.outcomes.extend(owner_result.outcomes);
         result.events.extend(owner_result.events);

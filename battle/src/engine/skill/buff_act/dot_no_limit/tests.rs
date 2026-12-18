@@ -139,12 +139,13 @@ fn defeated_holder_still_reports_the_trigger_without_damage() {
             .unwrap()
             .as_slice(),
         [BuffActRuleOp {
-            op: RuleOp::BuffFeatureMarker {
+            op: RuleOp::BuffFeatureMarker(crate::engine::manager::buff::BuffMarkerResult {
                 target_uid: 20,
                 effect_type,
                 effect_num: 530000412,
                 buff_act_id: 721,
-            },
+                ..
+            }),
             source: BuffActFrameSource::Applier,
             ..
         }] if *effect_type == EffectType::Dot as i32
@@ -173,10 +174,10 @@ fn zero_damage_still_reports_the_trigger() {
             .unwrap()
             .as_slice(),
         [BuffActRuleOp {
-            op: RuleOp::BuffFeatureMarker {
+            op: RuleOp::BuffFeatureMarker(crate::engine::manager::buff::BuffMarkerResult {
                 buff_act_id: 721,
                 ..
-            },
+            }),
             ..
         }]
     ));
@@ -206,7 +207,7 @@ fn registry_path_does_not_duplicate_owned_markers() {
         let ops = ops(owner_alive);
         assert_eq!(
             ops.iter()
-                .filter(|op| matches!(op.op, RuleOp::BuffFeatureMarker { .. }))
+                .filter(|op| matches!(op.op, RuleOp::BuffFeatureMarker(_)))
                 .count(),
             1
         );

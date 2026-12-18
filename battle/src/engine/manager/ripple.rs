@@ -12,7 +12,8 @@ pub(super) struct BalancePlan {
 pub(super) enum Preparation {
     Unchanged,
     Immune,
-    Consume(Box<BalancePlan>),
+    ConsumeSkill(Box<BalancePlan>),
+    ConsumeBuffLoss(Box<BalancePlan>),
 }
 
 pub(super) fn prepare(
@@ -23,28 +24,55 @@ pub(super) fn prepare(
     share_spent: &HashMap<i64, i32>,
     command: &mut hp::HpCommand,
 ) -> Result<Preparation, hp::HpCommandError> {
-    let hp::HpCommand::Damage(hit) = command else {
-        return Ok(Preparation::Unchanged);
+    let (target_uid, amount, has_other_mitigation, is_buff_loss) = match command {
+        hp::HpCommand::Damage(hit)
+            if hit.hurt.damage_from == hp::HurtDamageFromType::Skill
+                && matches!(
+                    hit.effect_kind,
+                    hp::DamageEffectKind::Normal | hp::DamageEffectKind::Critical
+                ) =>
+        {
+            (
+                hit.target_uid,
+                hit.amount,
+                other_mitigation(managers, hp, hit, target_count, shared_values, share_spent),
+                false,
+            )
+        }
+        // Our 202 Dot ticks reach here as genesis Damage so shields take them; they are the same
+        // buff losses for the balance.
+        hp::HpCommand::Damage(hit) if is_shielded_buff_dot_tick(hit) => (
+            hit.target_uid,
+            hit.amount,
+            other_loss_mitigation(managers, hp, hit.target_uid, hit.amount),
+            true,
+        ),
+        hp::HpCommand::Lose(loss) if is_proven_buff_genesis_dot_loss(loss) => (
+            loss.target_uid,
+            loss.amount,
+            other_loss_mitigation(managers, hp, loss.target_uid, loss.amount),
+            true,
+        ),
+        _ => return Ok(Preparation::Unchanged),
     };
-    if hit.hurt.damage_from != hp::HurtDamageFromType::Skill
-        || !matches!(
-            hit.effect_kind,
-            hp::DamageEffectKind::Normal | hp::DamageEffectKind::Critical
-        )
-    {
-        return Ok(Preparation::Unchanged);
-    }
-    let Some(mitigation) = buff_act::ripple_balance::mitigate(managers, hit.target_uid, hit.amount)
+    let Some(mitigation) = buff_act::ripple_balance::mitigate(managers, target_uid, amount)
         .map_err(|_| hp::HpCommandError::InvalidRippleBalance)?
     else {
         return Ok(Preparation::Unchanged);
     };
-    if other_mitigation(managers, hp, hit, target_count, shared_values, share_spent) {
-        return Err(hp::HpCommandError::UnsupportedRippleInteraction(
-            hit.target_uid,
-        ));
+    if has_other_mitigation {
+        return Err(hp::HpCommandError::UnsupportedRippleInteraction(target_uid));
     }
-    hit.amount = mitigation.damage;
+    match command {
+        hp::HpCommand::Damage(hit) => hit.amount = mitigation.damage,
+        hp::HpCommand::Lose(loss) => {
+            loss.amount = mitigation.damage;
+            if let Some(hurt) = &mut loss.hurt {
+                hurt.display_amount = Some(mitigation.damage);
+            }
+        }
+        _ => unreachable!("filtered command must remain Damage or Lose"),
+    }
     let Some(clear) = mitigation.clear else {
         return Ok(Preparation::Immune);
     };
@@ -53,11 +81,51 @@ pub(super) fn prepare(
             .plan_buff(command, None)
             .map_err(|_| hp::HpCommandError::InvalidRippleBalance)
     };
-    Ok(Preparation::Consume(Box::new(BalancePlan {
+    let balance = Box::new(BalancePlan {
         reset: plan(clear.reset)?,
         remove: plan(clear.remove)?,
         marker: clear.marker,
-    })))
+    });
+    if is_buff_loss {
+        Ok(Preparation::ConsumeBuffLoss(balance))
+    } else {
+        Ok(Preparation::ConsumeSkill(balance))
+    }
+}
+
+fn is_shielded_buff_dot_tick(hit: &hp::HpDamage) -> bool {
+    hit.origin.domain == crate::engine::skill::rule::RuleDomain::BuffAct
+        && buff_act::registry::kind(hit.origin.key.opcode, hit.origin.key.type_name)
+            == Some(BuffActKind::Dot)
+        && hit.effect_kind == hp::DamageEffectKind::Genesis
+        && hit.hurt.damage_from == hp::HurtDamageFromType::Buff
+}
+
+fn is_proven_buff_genesis_dot_loss(loss: &hp::HpLoss) -> bool {
+    loss.origin.domain == crate::engine::skill::rule::RuleDomain::BuffAct
+        && buff_act::registry::kind(loss.origin.key.opcode, loss.origin.key.type_name)
+            == Some(BuffActKind::Dot)
+        && loss.hurt.is_some_and(|hurt| {
+            hurt.damage_from == hp::HurtDamageFromType::Buff
+                && matches!(
+                    hurt.hurt_effect_type,
+                    x if x == sonettobuf::effect_type_enum::EffectType::Origindamage as i32
+                        || x == sonettobuf::effect_type_enum::EffectType::Origincrit as i32
+                )
+        })
+}
+
+fn other_loss_mitigation(
+    managers: &BattleManagers,
+    hp: &hp::HpManager,
+    target_uid: i64,
+    amount: i32,
+) -> bool {
+    managers
+        .buff
+        .has_buff_act_kind(target_uid, BuffActKind::LockHp)
+        && buff_act::lock_hp::max_loss(&managers.buff, hp, target_uid)
+            .is_some_and(|limit| limit < amount)
 }
 
 fn other_mitigation(

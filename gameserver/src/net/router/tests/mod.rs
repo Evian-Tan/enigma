@@ -72,4 +72,5 @@ mod social;
 mod story;
 mod teaching;
 mod unregistered;
+mod v4a0_handlers;
 mod weekwalk;

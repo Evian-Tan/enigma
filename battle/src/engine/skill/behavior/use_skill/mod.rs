@@ -177,11 +177,19 @@ pub(super) fn supports_group_and_star_skill(behavior: &ParsedBehavior) -> bool {
     })
 }
 
+fn crystal_reuse_kind(raw: i32) -> Option<EmanationKind> {
+    // 4.0.0 config encodes Beryl's Blue CrystalReuse lane as 10 alongside legacy 1.
+    match raw {
+        10 => Some(EmanationKind::Blue),
+        other => EmanationKind::from_id(other),
+    }
+}
+
 pub(super) fn supports_crystal_reuse(behavior: &ParsedBehavior) -> bool {
     matches!(behavior.args.as_slice(), [chance, skill_id, crystal_type]
         if (1..=1000).contains(chance)
             && *skill_id > 0
-            && EmanationKind::from_id(*crystal_type).is_some())
+            && crystal_reuse_kind(*crystal_type).is_some())
 }
 
 /// An enemy forced into its own ultimate (`50008` of a skill with a bigSkillPoint) pays its moxie,
@@ -640,7 +648,7 @@ impl BehaviorHandler for Handler {
                 Some(vec![cast])
             }
             BehaviorKind::DirectUseSkill2 => {
-                let [skill_id, _, _, extra_kind] = behavior.args.as_slice() else {
+                let [skill_id, _, _, _] = behavior.args.as_slice() else {
                     return None;
                 };
                 if *skill_id <= 0 {
@@ -654,7 +662,6 @@ impl BehaviorHandler for Handler {
                     .into();
                 invocation.target =
                     crate::engine::skill::action::SkillTarget::Explicit(context.target_uid);
-                invocation.extra_skill_kind = skill_kind_from_is_extra(*extra_kind);
                 // A spell of its own (露西's 动能守恒 "视为2阶咒语"): official 1618 (4-4) ends its
                 // step with 北方哨歌's 融合主义 for its crits, apart from the card's.
                 invocation.mode = crate::engine::skill::action::SkillExecutionMode::NestedExtra;
@@ -782,7 +789,7 @@ impl BehaviorHandler for Handler {
                 let [chance, skill_id, crystal_type] = behavior.args.as_slice() else {
                     return Some(Vec::new());
                 };
-                let Some(kind) = EmanationKind::from_id(*crystal_type) else {
+                let Some(kind) = crystal_reuse_kind(*crystal_type) else {
                     return Some(Vec::new());
                 };
                 let count = context

@@ -301,12 +301,13 @@ fn hit_ops(
     }
     let amount = trace.amount;
     let opcode = subscriber.key.definition.opcode;
-    let mut ops = vec![RuleOp::BuffFeatureMarker {
+    let mut ops = vec![RuleOp::BuffFeatureMarker(crate::engine::manager::buff::BuffMarkerResult {
         target_uid: bearer_uid,
         effect_type: EffectType::None as i32,
         effect_num: subscriber.buff_id,
         buff_act_id: opcode,
-    }];
+        team_type: 0,
+    })];
     if amount > 0 {
         ops.push(RuleOp::Command(BattleCommand::Hp(HpCommand::Lose(HpLoss {
             origin,
@@ -333,7 +334,7 @@ fn hit_ops(
             }),
         }))));
     }
-    ops.push(RuleOp::EffectMarker {
+    ops.push(RuleOp::EffectMarker(crate::engine::skill::rule::output::EffectMarker {
         target_uid: bearer_uid,
         effect_type: EffectType::Coldsaturdayhurt as i32,
         effect_num: spent,
@@ -341,7 +342,7 @@ fn hit_ops(
         config_effect: 0,
         reserve_id: None,
         reserve_str: Some(source_uid.to_string()),
-    });
+    }));
     Some((ops, amount))
 }
 
@@ -426,7 +427,7 @@ fn exit_ops(
                 amount: layers,
                 depleted: DepletedBuff::Remove,
             }))),
-            RuleOp::EffectMarker {
+            RuleOp::EffectMarker(crate::engine::skill::rule::output::EffectMarker {
                 target_uid: bearer_uid,
                 effect_type: EffectType::Coldsaturdayhurt as i32,
                 effect_num: layers,
@@ -434,7 +435,7 @@ fn exit_ops(
                 config_effect: 0,
                 reserve_id: None,
                 reserve_str: Some(source_uid.to_string()),
-            },
+            }),
         ];
         ops.extend(deal_cards(managers, subscriber, source_uid, team_type, skill, layers)?);
         return Some(ops);

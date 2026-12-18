@@ -53,10 +53,13 @@ pub mod career_ratio_fix;
 pub mod career_restraint;
 pub mod cast_channel;
 pub mod change_remove_buff_use_skill_param;
+pub mod chant_add_buff_and_replace;
+pub mod chant_clear_buff_on_remove;
 pub mod charge_sovereign_card;
 pub mod conduit_select;
 pub mod consume_and_grant;
 pub mod consume_buff_add_buff_continue_channel;
+mod consume_buff_continue_channel;
 pub mod consume_buff_layer_cast_channel;
 mod continue_channel;
 pub mod contract_cast_channel;
@@ -70,6 +73,7 @@ pub mod crit_rate_alter2;
 pub mod crit_rate_alter_by_other_buff;
 pub mod crystal_add_buff;
 pub mod cure;
+pub mod cure_up_by_lost_hp;
 pub(crate) mod cycle_to_sub;
 pub mod damage_not_more_than;
 pub mod damage_over_time;
@@ -98,6 +102,7 @@ pub mod emitter_num_change;
 pub mod emitter_rend_target;
 pub mod emitter_skill;
 pub mod emitter_tag;
+pub mod equip_attr;
 pub mod eureka_to_inspiration;
 pub mod ex_point_add_by_hit;
 pub mod ex_point_del;
@@ -124,6 +129,7 @@ pub mod hedone_card;
 pub mod hedone_fix_attr;
 pub mod hedone_hurt_counter;
 pub mod hurt_to_progress;
+pub mod injury;
 pub mod injury_bank;
 pub mod life_attack_fix_rate;
 pub mod lock_hp;
@@ -141,9 +147,14 @@ pub mod paper_circle_continue_channel;
 pub mod per_electric_add_buff;
 pub mod petrified;
 pub(crate) mod probability_status_grant;
+pub mod qte_ally_add_buff;
+pub mod qte_cost_modify;
+pub mod qte_origin_damage;
+pub mod qte_tag;
 pub(crate) mod rank_judgment;
 pub mod raspberry;
 pub mod real_damage_kill;
+pub mod real_hurt_rate_by_origin_dmg;
 pub mod rebound;
 pub mod record_replace_magic_circle;
 pub mod card_area_red_or_blue;
@@ -278,7 +289,7 @@ pub fn subscriber_from_feature(
         owner_alive: feature.owner_alive,
         amount: feature.amount,
         key: SubscriptionKey::new(event, definition.key)
-            .with_timing(definition.runtime.reaction_timing),
+            .with_timing(definition.runtime.schedule.reaction_timing),
         act_type: feature.act_type,
         effect_time: feature.effect_time,
         effect_condition: feature.effect_condition,
@@ -287,56 +298,89 @@ pub fn subscriber_from_feature(
     })
 }
 
-pub fn attack_consumption_rule_ops(
+fn collect_attack_consumption_rule_ops(
     managers: &BattleManagers,
     source_uid: i64,
-    is_big_skill: bool,
+    select: impl Fn(&ActiveBuffFeature) -> Option<RuleOp>,
 ) -> Vec<(ActiveBuffFeature, RuleOp)> {
     managers
         .buff
         .active_features(&managers.hp)
         .into_iter()
         .filter(|feature| feature.owner_uid == source_uid)
-        .filter_map(|feature| {
-            let op = match feature_kind(&feature)? {
-                registry::BuffActKind::AttrOnlyCalDamageAttack => {
-                    if !attr_only_cal_damage_attack::applies_to_skill(&feature, is_big_skill) {
-                        return None;
-                    }
-                    attr_only_cal_damage_attack::consume_rule_op(managers, &feature)?
-                }
-                registry::BuffActKind::AttrOnlyCalDamageAttackBigSkill if is_big_skill => {
-                    attr_only_cal_damage_attack::ultimate::consume(managers, &feature)?
-                }
-                // A bullet spends its charge on any attack: 8-18's 计划子弹 91130038
-                // (`740#205#500|827`, extra-action bonus only) left 托勒密 after a plain 精准牵制
-                // (official 1117 R2), so the next card no longer counted as carrying bullets.
-                registry::BuffActKind::AttrOnlyCalDamageInExtra
-                    if managers.catalog().buff_has_effect_count(feature.buff_id)
-                        && managers.buff.buff_has_act(
-                            feature.owner_uid,
-                            feature.buff_uid,
-                            registry::BuffActKind::Bullet,
-                        ) =>
-                {
-                    managers.buff.snapshot(feature.owner_uid, feature.buff_uid)?;
-                    RuleOp::Command(crate::engine::skill::rule::output::BattleCommand::Buff(crate::engine::manager::buff::BuffCommand::ConsumeAttackCharge(
-                        crate::engine::manager::buff::BuffConsume {
-                            origin: feature_command_origin(&feature)?,
-                            target_uid: feature.owner_uid,
-                            selector: crate::engine::manager::buff::BuffSelector::Uid(
-                                feature.buff_uid,
-                            ),
-                            amount: 1,
-                            depleted: crate::engine::manager::buff::DepletedBuff::Remove,
-                        },
-                    )))
-                }
-                _ => return None,
-            };
-            Some((feature, op))
-        })
+        .filter_map(|feature| select(&feature).map(|op| (feature, op)))
         .collect()
+}
+
+pub fn big_skill_attack_consumption_rule_ops(
+    managers: &BattleManagers,
+    source_uid: i64,
+) -> Vec<(ActiveBuffFeature, RuleOp)> {
+    collect_attack_consumption_rule_ops(managers, source_uid, |feature| {
+        (feature_kind(feature) == Some(registry::BuffActKind::AttrOnlyCalDamageAttackBigSkill))
+            .then(|| attr_only_cal_damage_attack::ultimate::consume(managers, feature))
+            .flatten()
+    })
+}
+
+pub fn hit_observer_attack_consumption_rule_ops(
+    managers: &BattleManagers,
+    source_uid: i64,
+    is_big_skill: bool,
+) -> Vec<(ActiveBuffFeature, RuleOp)> {
+    collect_attack_consumption_rule_ops(managers, source_uid, |feature| {
+        match feature_kind(feature) {
+            Some(registry::BuffActKind::AttrOnlyCalDamageAttack)
+                if attr_only_cal_damage_attack::applies_to_skill(feature, is_big_skill) =>
+            {
+                attr_only_cal_damage_attack::consume_rule_op(managers, feature)
+            }
+            Some(registry::BuffActKind::AttrOnlyCalDamageInExtra) => {
+                spent_extra_action_bullet(managers, feature)
+            }
+            _ => None,
+        }
+    })
+}
+
+/// A bullet spends its charge on any attack: 8-18's 计划子弹 91130038 (`740#205#500|827`,
+/// extra-action bonus only) left 托勒密 after a plain 精准牵制 (official 1117 R2), so the next
+/// card no longer counted as carrying bullets.
+fn spent_extra_action_bullet(managers: &BattleManagers, feature: &ActiveBuffFeature) -> Option<RuleOp> {
+    if !managers.catalog().buff_has_effect_count(feature.buff_id)
+        || !managers
+            .buff
+            .buff_has_act(feature.owner_uid, feature.buff_uid, registry::BuffActKind::Bullet)
+    {
+        return None;
+    }
+    managers.buff.snapshot(feature.owner_uid, feature.buff_uid)?;
+    Some(RuleOp::Command(
+        crate::engine::skill::rule::output::BattleCommand::Buff(
+            crate::engine::manager::buff::BuffCommand::ConsumeAttackCharge(
+                crate::engine::manager::buff::BuffConsume {
+                    origin: feature_command_origin(feature)?,
+                    target_uid: feature.owner_uid,
+                    selector: crate::engine::manager::buff::BuffSelector::Uid(feature.buff_uid),
+                    amount: 1,
+                    depleted: crate::engine::manager::buff::DepletedBuff::Remove,
+                },
+            ),
+        ),
+    ))
+}
+
+#[cfg(test)]
+pub fn attack_consumption_rule_ops(
+    managers: &BattleManagers,
+    source_uid: i64,
+    is_big_skill: bool,
+) -> Vec<(ActiveBuffFeature, RuleOp)> {
+    let mut ops = hit_observer_attack_consumption_rule_ops(managers, source_uid, is_big_skill);
+    if is_big_skill {
+        ops.extend(big_skill_attack_consumption_rule_ops(managers, source_uid));
+    }
+    ops
 }
 
 pub fn be_attacked_consumption_rule_ops(
@@ -502,6 +546,16 @@ impl BuffActRuleOp {
         }
     }
 
+    pub fn separate_subscriber_from_applier(op: RuleOp) -> Self {
+        Self {
+            op,
+            scope: BuffActFrameScope::SubscriberFrame,
+            source: BuffActFrameSource::Applier,
+            group_with_siblings: false,
+            frame_owner: BuffActFrameOwner::Subscriber,
+        }
+    }
+
     pub fn independent_event(op: RuleOp) -> Self {
         Self {
             op,
@@ -594,46 +648,49 @@ pub fn try_rule_ops(
     else {
         return Ok(None);
     };
-    let ops = if let Some(handler) = definition.runtime.handler {
-        let Some(ops) = handler(&mut context) else {
-            return Ok(None);
-        };
-        scoped_rule_ops(
-            definition.runtime.frame_scope,
-            definition.runtime.frame_source,
-            ops,
-        )
-    } else if let Some(handler) = definition.runtime.scoped_handler {
-        let Some(ops) = handler(&mut context) else {
-            return Ok(None);
-        };
-        ops
-    } else if let Some(handler) = definition.runtime.fallible_scoped_handler {
-        handler(&mut context)?
-    } else {
-        let Some(mut ops) = registry::linked_rule_ops(
-            subscriber.owner_uid,
-            subscriber.key.definition.opcode,
-            &subscriber.act_type,
-            &subscriber.args,
-        ) else {
-            return Ok(None);
-        };
-        if definition.kind == registry::BuffActKind::ConsumeBuffContinueChannel
-            && let Some(aim) =
-                selected_enemy_target(context.managers, context.pool, subscriber.owner_uid)
-        {
-            for op in &mut ops {
-                if let RuleOp::Skill(invocation) = op {
-                    invocation.frame_target.get_or_insert(aim);
+    let ops = match definition.runtime.execution.handler {
+        registry::RuntimeHandlerSpec::Simple(handler) => {
+            let Some(ops) = handler(&mut context) else {
+                return Ok(None);
+            };
+            scoped_rule_ops(
+                definition.runtime.frame.frame_scope,
+                definition.runtime.frame.frame_source,
+                ops,
+            )
+        }
+        registry::RuntimeHandlerSpec::Scoped(handler) => {
+            let Some(ops) = handler(&mut context) else {
+                return Ok(None);
+            };
+            ops
+        }
+        registry::RuntimeHandlerSpec::FallibleScoped(handler) => handler(&mut context)?,
+        registry::RuntimeHandlerSpec::None => {
+            let Some(mut ops) = registry::linked_rule_ops(
+                subscriber.owner_uid,
+                subscriber.key.definition.opcode,
+                &subscriber.act_type,
+                &subscriber.args,
+            ) else {
+                return Ok(None);
+            };
+            if definition.kind == registry::BuffActKind::ConsumeBuffContinueChannel
+                && let Some(aim) =
+                    selected_enemy_target(context.managers, context.pool, subscriber.owner_uid)
+            {
+                for op in &mut ops {
+                    if let RuleOp::Skill(invocation) = op {
+                        invocation.frame_target.get_or_insert(aim);
+                    }
                 }
             }
+            scoped_rule_ops(
+                definition.runtime.frame.frame_scope,
+                definition.runtime.frame.frame_source,
+                ops,
+            )
         }
-        scoped_rule_ops(
-            definition.runtime.frame_scope,
-            definition.runtime.frame_source,
-            ops,
-        )
     };
     Ok(Some(with_runtime_marker(
         definition, subscriber, event, ops,
@@ -689,7 +746,8 @@ fn scoped_rule_ops(
 ) -> Vec<BuffActRuleOp> {
     let wrap = match scope {
         registry::RuntimeFrameScope::CausingFrame => BuffActRuleOp::causing,
-        registry::RuntimeFrameScope::SubscriberFrame => BuffActRuleOp::subscriber,
+        registry::RuntimeFrameScope::SubscriberFrame
+        | registry::RuntimeFrameScope::SubscriberFramePublishAfter => BuffActRuleOp::subscriber,
         registry::RuntimeFrameScope::IndependentEvent => BuffActRuleOp::independent_event,
     };
     ops.into_iter()
@@ -750,7 +808,7 @@ pub fn attack_replacement_rule(
     hp: &crate::engine::manager::hp::HpManager,
 ) -> Option<AttackReplacement> {
     let definition = registry::find(feature.act_id()?, &feature.act_type)?;
-    (definition.state.attack_replacement?)(feature, hp)
+    (definition.state.hooks.attack_replacement?)(feature, hp)
 }
 
 #[cfg(test)]
@@ -796,6 +854,7 @@ pub use attribute_delta::attack_attribute_delta;
 pub use attribute_delta::attack_attribute_delta_for_skill;
 pub use attribute_delta::calculated_attack_attribute_delta_for_skill;
 pub use attribute_delta::dynamic_attribute_delta;
+pub use attribute_delta::extra_action_performer_attribute_delta;
 pub use attribute_delta::hp_loss_state_updates;
 #[cfg(test)]
 pub use attribute_delta::incoming_target_attack_attribute_delta;

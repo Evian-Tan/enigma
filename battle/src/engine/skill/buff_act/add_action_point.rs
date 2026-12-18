@@ -42,13 +42,7 @@ fn team_bonus_where(
         .filter_map(|feature| {
             let (kind, amount) = contribution(feature)?;
             if kind == BuffActKind::BuffAddActLimit {
-                let configured_type = managers.catalog().buff_type_id(feature.buff_id);
-                let buff_type = if configured_type == 0 {
-                    feature.buff_id
-                } else {
-                    configured_type
-                };
-                return limited.insert((buff_type, amount)).then_some(amount);
+                return limited.insert(amount).then_some(amount);
             }
             Some(amount)
         })

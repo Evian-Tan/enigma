@@ -66,8 +66,8 @@ pub(super) use dispel::{
 };
 use distribute::*;
 use grant::{
-    grant_command, random_pool_grant_commands, snapshot_shared_attribute, stacks_as_copies,
-    weighted_grant_commands,
+    expand_repeated_replace_grants, grant_command, random_pool_grant_commands,
+    snapshot_shared_attribute, stacks_as_copies, weighted_grant_commands,
 };
 pub use grant::{random_arsenal_pool, random_buff_pool, weighted_buff_pool};
 pub(super) use layer::supports_team_layer;
@@ -335,10 +335,15 @@ impl BehaviorHandler for Handler {
                             behavior,
                         )
                         .map(|command| {
-                            vec![RuleOp::Command(snapshot_shared_attribute(
-                                context.managers,
-                                stacks_as_copies(command),
-                            ))]
+                            expand_repeated_replace_grants(command)
+                                .into_iter()
+                                .map(|command| {
+                                    RuleOp::Command(snapshot_shared_attribute(
+                                        context.managers,
+                                        stacks_as_copies(command),
+                                    ))
+                                })
+                                .collect()
                         })
                     })
             }

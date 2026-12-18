@@ -29,6 +29,7 @@ enum BuffIncludeType {
 }
 
 impl BuffIncludeType {
+    const CONDITION_STACK_LAYER_TYPES: [Self; 2] = [Self::Stacked, Self::TimedIndependentStacks];
     const STACK_TYPES: [Self; 3] = [Self::Stacked, Self::Stacked12, Self::TimedIndependentStacks];
     const LAYER_TYPES: [Self; 4] = [
         Self::Stacked,
@@ -397,6 +398,24 @@ impl BuffDefinition {
             .collect()
     }
 
+    pub(super) fn state_snapshot_wire_for_buff_act(
+        &self,
+        key: crate::engine::skill::rule::DefinitionKey,
+        params: Option<&str>,
+    ) -> Vec<(i32, Option<String>)> {
+        self.features
+            .iter()
+            .filter_map(|feature| feature.wire)
+            .filter(|wire| wire.key == key)
+            .flat_map(|wire| {
+                wire.markers(crate::engine::skill::buff_act::wire::WirePhase::Refresh)
+                    .iter()
+                    .copied()
+                    .map(move |effect_type| (effect_type, wire.snapshot_reserve_str(params)))
+            })
+            .collect()
+    }
+
     pub(super) fn state_snapshot_effect_num(
         &self,
         effect_type: i32,
@@ -616,6 +635,7 @@ impl BuffDefinition {
     pub(super) fn initial_planned_act_info(
         &self,
         source_attack: Option<i32>,
+        target_max_hp: i32,
         grant_values: &[(i32, i32)],
     ) -> Option<Vec<sonettobuf::BuffActInfo>> {
         let values = self
@@ -633,6 +653,7 @@ impl BuffDefinition {
                         str_param: Some(
                             crate::engine::skill::buff_act::real_damage_kill::initial_source_attack_threshold(
                                 source_attack?,
+                                target_max_hp,
                                 feature.values.get(1..)?,
                             )?
                             .to_string(),
@@ -797,7 +818,9 @@ impl BuffDefinition {
     }
 
     pub(super) fn counts_stacked_layers_in_conditions(&self) -> bool {
-        self.has_include_type(BuffIncludeType::Stacked)
+        BuffIncludeType::CONDITION_STACK_LAYER_TYPES
+            .into_iter()
+            .any(|include| self.has_include_type(include))
     }
 
     /// The 轰鸣无间 chants (吟诵 type 14, untimed, stacking "10#4": 104331113/4/5, the only such
@@ -827,7 +850,7 @@ impl BuffDefinition {
                     *feature.values.first()?,
                     &feature.act_type,
                 )?;
-                let (take_stage, phase) = act.runtime.non_attack_duration?;
+                let (take_stage, phase) = act.runtime.execution.non_attack_duration?;
                 (take_stage == self.take_stage).then_some(phase)
             })
     }
@@ -872,8 +895,7 @@ impl BuffDefinition {
             || (before_layer != Some(1)
                 && !self.is_no_show
                 && self.cannot_remove
-                && self.has_include_type(BuffIncludeType::Stacked)
-                && self.stack_max_layer() > 0)
+                && self.has_include_type(BuffIncludeType::Stacked))
     }
 
     pub(super) fn uses_typed_count(&self) -> bool {
@@ -1045,6 +1067,10 @@ impl BuffDefinition {
             && self.include_entries.as_slice() == [(BuffIncludeType::ReapplyReserve.id(), 0)]
     }
 
+    pub(super) fn repeats_as_individual_grants(&self) -> bool {
+        !self.uses_stack_layer() && self.has_include_type(BuffIncludeType::ReplaceExisting)
+    }
+
     pub(super) fn capped_separate_copy_limit(&self) -> Option<i32> {
         self.include_entries
             .iter()
@@ -1099,6 +1125,28 @@ impl BuffDefinition {
                 && !self.has_features
                 && (self.cannot_remove || self.take_act.is_empty())
                 && self.has_include_type(BuffIncludeType::ReplaceExisting))
+    }
+
+    pub(super) fn retains_existing_timed_channel(&self) -> bool {
+        self.status == BuffStatus::Channel
+            && self.duration > 0
+            && self.count == 0
+            && !self.is_no_show
+            && self.include_entries.is_empty()
+            && self.stack_transition().is_none()
+            && !self.blocks_status_id(self.status_id)
+            && !self.blocks_type(self.effective_type_id())
+    }
+
+    pub(super) fn retains_existing_timed_hidden_marker(&self) -> bool {
+        self.is_no_show
+            && self.duration > 0
+            && self.count == 0
+            && !self.has_features
+            && self.include_entries.is_empty()
+            && self.stack_transition().is_none()
+            && !self.blocks_status_id(self.status_id)
+            && !self.blocks_type(self.effective_type_id())
     }
 
     /// A buff with no include types keeps the held copy on a re-grant, timed or not: official
@@ -1295,6 +1343,7 @@ fn initial_act_common_params(game: &config::GameDB, features: &str) -> String {
             let act = game.buff_act.get(act_id)?;
             let params = crate::engine::skill::buff_act::registry::find(act_id, &act.r#type)?
                 .state
+                .lifecycle
                 .initial_common_params?;
             Some(format!("{act_id}#{params}"))
         })

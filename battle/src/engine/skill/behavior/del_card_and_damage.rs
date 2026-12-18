@@ -60,7 +60,7 @@ impl BehaviorHandler for Handler {
                     kind: CardConsumptionKind::Trap,
                 },
             ))),
-            RuleOp::EffectMarker {
+            RuleOp::EffectMarker(crate::engine::skill::rule::output::EffectMarker {
                 target_uid: 0,
                 effect_type: EffectType::Delcardanddamage as i32,
                 effect_num: 0,
@@ -68,7 +68,7 @@ impl BehaviorHandler for Handler {
                 config_effect: 0,
                 reserve_id: None,
                 reserve_str: None,
-            },
+            }),
         ];
         for target in context.pool.field_enemies(context.source_uid) {
             if context.managers.hp.current(target.uid) <= 0 {

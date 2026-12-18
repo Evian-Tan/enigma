@@ -251,7 +251,7 @@ fn queued_skill_card_ops(
             action.card_index = card_index;
             action.mode = SkillExecutionMode::Active;
             Some(RuleOp::Command(BattleCommand::Card(
-                CardCommand::QueueUseCard(CardQueueUse {
+                CardCommand::QueueUseCard(Box::new(CardQueueUse {
                     origin: super::command_origin(behavior)?,
                     card_index,
                     card,
@@ -259,7 +259,7 @@ fn queued_skill_card_ops(
                     source_skill_id: 0,
                     reserve_id: 0,
                     action: Some(action),
-                }),
+                })),
             )))
         })
         .collect()
@@ -465,6 +465,7 @@ fn card_level_change_ops(
         );
     }
     let (mode, count) = match behavior.args.as_slice() {
+        [1, count, 2] if *count == 0 => return card_level_change_all_ops(context, behavior),
         [1, count, 1] if *count > 0 => (1, *count),
         [3, 1, 1] => (3, 1),
         _ => return None,
@@ -492,6 +493,7 @@ fn card_level_change_ops(
                 origin,
                 owner_uid: context.target_uid,
                 hand_index,
+                target_rank: None,
             }),
         ))]);
     }
@@ -514,6 +516,7 @@ fn card_level_change_ops(
                 origin,
                 owner_uid: context.target_uid,
                 hand_index,
+                target_rank: None,
             }),
         )));
         candidates.swap_remove(chosen);
@@ -522,6 +525,42 @@ fn card_level_change_ops(
         }
     }
     Some(ops)
+}
+
+fn card_level_change_all_ops(
+    context: BehaviorOpContext<'_>,
+    behavior: &ParsedBehavior,
+) -> Option<Vec<RuleOp>> {
+    let catalog = context.managers.catalog();
+    let candidates = context
+        .managers
+        .card
+        .hand_rank_up_candidates(context.target_uid)
+        .into_iter()
+        .filter(|&hand_index| {
+            let card = &context.managers.card.hand()[hand_index];
+            (1..=2).contains(&catalog.card_skill_rank(card))
+        })
+        .collect::<Vec<_>>();
+    if candidates.is_empty() {
+        return Some(Vec::new());
+    }
+    let origin = super::command_origin(behavior)?;
+    Some(
+        candidates
+            .into_iter()
+            .map(|hand_index| {
+                RuleOp::Command(BattleCommand::Card(CardCommand::RankUpHand(
+                    HandCardRankUp {
+                        origin,
+                        owner_uid: context.target_uid,
+                        hand_index,
+                        target_rank: Some(3),
+                    },
+                )))
+            })
+            .collect(),
+    )
 }
 
 fn deck_top_rank_correct_ops(
@@ -631,6 +670,7 @@ fn power_card_upgrade_ops(
                 origin,
                 owner_uid: context.source_uid,
                 hand_index,
+                target_rank: None,
             }),
         )));
         hand[hand_index].skill_id = Some(next_skill_id);
@@ -687,6 +727,7 @@ pub(super) fn supports_hit_rank_down(behavior: &ParsedBehavior) -> bool {
 
 pub(super) fn supports_card_level_change(behavior: &ParsedBehavior) -> bool {
     match behavior.args.as_slice() {
+        [1, 0, 2] => true,
         [1, count, 1] => *count > 0,
         [3, 1, 1] => true,
         _ => false,

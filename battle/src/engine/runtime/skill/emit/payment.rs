@@ -1,8 +1,5 @@
 use super::*;
-use crate::engine::{
-    manager::ex_point::ExPointCommand,
-    skill::{action::ActionPayment, rule::output::BattleCommand},
-};
+use crate::engine::skill::{action::ActionPayment, rule::output::BattleCommand};
 
 pub(super) fn settle(
     invocation: &SkillInvocation,
@@ -13,25 +10,13 @@ pub(super) fn settle(
     let Some(payment) = execution.take_payment() else {
         return std::iter::once(completed).chain(prepared).collect();
     };
-    let mut ops: Vec<_> = prepared.into_iter().collect();
     execution.record_payment(&payment);
     let ActionPayment {
         cost,
         composition: rewards,
     } = payment;
     if rewards.is_empty() {
-        let RuleOp::SkillLifecycle(lifecycle) = completed.op else {
-            unreachable!("a completed phase emits a skill lifecycle")
-        };
-        if !matches!(cost, ExPointCommand::Spend(_)) {
-            completed.op = RuleOp::BeginSkillAction { lifecycle, cost };
-            ops.push(completed);
-            return ops;
-        }
-        // Officially the cast's own immediate reactions settle before the moxie
-        // is spent: 冷周六's 31160143 +1 at full moxie is lost to the cap, then
-        // the ultimate pays 5. So the action starts first and pays after them.
-        let pay = SkillEmissionOp {
+        let payment_op = SkillEmissionOp {
             op: RuleOp::PaySkillAction {
                 action: invocation.plan,
                 cost,
@@ -39,12 +24,14 @@ pub(super) fn settle(
             owner: completed.owner,
             consequence: completed.consequence,
             frame_owner: completed.frame_owner.clone(),
+            frame_group: None,
         };
-        completed.op = RuleOp::PaidSkillStarted(lifecycle);
-        ops.push(completed);
-        ops.push(pay);
-        return ops;
+        return std::iter::once(completed)
+            .chain(prepared)
+            .chain(std::iter::once(payment_op))
+            .collect();
     }
+    let mut ops: Vec<_> = prepared.into_iter().collect();
     ops.extend(
         std::iter::once(RuleOp::PaySkillAction {
             action: invocation.plan,
@@ -60,6 +47,7 @@ pub(super) fn settle(
             owner: completed.owner,
             consequence: completed.consequence,
             frame_owner: completed.frame_owner.clone(),
+            frame_group: None,
         }),
     );
     let RuleOp::SkillLifecycle(lifecycle) = completed.op else {

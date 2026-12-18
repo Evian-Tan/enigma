@@ -218,8 +218,8 @@ fn scope_ops(
         return Vec::new();
     };
     super::scoped_rule_ops(
-        definition.runtime.frame_scope,
-        definition.runtime.frame_source,
+        definition.runtime.frame.frame_scope,
+        definition.runtime.frame.frame_source,
         ops,
     )
 }

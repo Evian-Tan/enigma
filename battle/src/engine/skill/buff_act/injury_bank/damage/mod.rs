@@ -95,12 +95,7 @@ pub(crate) fn plan(
         }),
         // Official 1128 writes one 167 carrying the updated buff and the new total (125, 250,
         // 287…), not a BuffUpdate plus the stored amount.
-        marker: BuffMarkerResult {
-            target_uid: uid,
-            effect_type: *marker,
-            effect_num: next,
-            buff_act_id: 0,
-        },
+        marker: BuffMarkerResult::new(uid, *marker, next, 0),
         heals: heal_commands,
         remaining_crossings: usize::try_from(remaining_crossings)
             .map_err(|_| HpCommandError::InvalidHpLossState)?,

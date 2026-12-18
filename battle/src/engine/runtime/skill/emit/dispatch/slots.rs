@@ -172,6 +172,7 @@ pub(super) fn emit(
                         *priority,
                         managers.fight_version(),
                         Some(source_team),
+                        invocation.passive_source,
                     )
                     .map_err(|route| SkillOpError::UncompiledRoute {
                         skill_id: invocation.plan.skill_id,
@@ -376,6 +377,13 @@ pub(super) fn emit(
                 )
             })
         };
+        let consumes_per_fire_count = condition_key
+            .and_then(|key| {
+                crate::engine::skill::condition::registry::find_key(key.opcode, key.type_name)
+            })
+            .is_some_and(
+                crate::engine::skill::condition::registry::round_limit::consumes_per_fire_count,
+            );
         let fire_count = (definition.resolve_fire_count)(
             behavior::registry::BehaviorFireCountContext {
                 managers,
@@ -384,6 +392,18 @@ pub(super) fn emit(
             &slot.behavior,
             fire_count,
         );
+        let fire_count = if consumes_per_fire_count {
+            managers
+                .remaining_round_rule_fires(
+                    invocation.plan.source_uid,
+                    invocation.plan.skill_id,
+                    catalog.rule_limit_owner(invocation.plan.skill_id, slot_index),
+                    slot.round_limit,
+                )
+                .map_or(fire_count, |remaining| fire_count.min(remaining))
+        } else {
+            fire_count
+        };
         if fire_count <= 0 {
             continue;
         }
@@ -421,7 +441,12 @@ pub(super) fn emit(
                 inherits_action_targets,
             );
         let condition_uses_hit_targets = behavior_target_source
-            == crate::engine::skill::condition::registry::BehaviorTargetSource::HitTargets;
+            == crate::engine::skill::condition::registry::BehaviorTargetSource::HitTargets
+            || (behavior_target_source
+                == crate::engine::skill::condition::registry::BehaviorTargetSource::Resolved
+                && crate::engine::skill::condition::registry::conditions_use_hit_targets(
+                    &conditions,
+                ));
         let event_subject = (slot.target_from_condition
             && behavior_target_source
                 == crate::engine::skill::condition::registry::BehaviorTargetSource::EventSubject
@@ -690,6 +715,7 @@ pub(super) fn emit(
                     },
                     slot,
                     catalog,
+                    condition_key,
                 )
                 .ok_or(SkillOpError::MissingBehaviorOp {
                     skill_id: invocation.plan.skill_id,
@@ -731,6 +757,7 @@ pub(super) fn emit(
                         owner,
                         consequence,
                         frame_owner: None,
+                        frame_group: None,
                     }
                 }));
             }
@@ -779,7 +806,15 @@ pub(super) fn emit(
                 )
                 .is_some_and(|definition| definition.shows_empty_cast))
         {
-            fired_rules.push((slot_index, condition_key));
+            fired_rules.push(super::super::FiredRule {
+                slot_index,
+                condition_key,
+                count: if consumes_per_fire_count {
+                    fire_count
+                } else {
+                    1
+                },
+            });
         }
         if outputs.len() == outputs_before {
             continue;
