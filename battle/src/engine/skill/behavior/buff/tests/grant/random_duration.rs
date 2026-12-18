@@ -217,10 +217,13 @@ fn ordinary_add_buff_rule_executes_without_a_battle_intent() {
         &behavior,
     )
     .unwrap();
-    let [RuleOp::Command(BattleCommand::Buff(command))] = ops.as_slice() else {
-        panic!("expected one buff command");
+    // 101's bare type-7 family takes `1#101#2` as two separate copies (official captures never
+    // layer a type-7 grant).
+    let [RuleOp::Command(BattleCommand::BuffBatch(commands))] = ops.as_slice() else {
+        panic!("expected one buff batch");
     };
-    let changes = managers.execute_buff(command.clone()).unwrap();
+    assert_eq!(commands.len(), 2);
+    let changes = managers.execute_buff(commands[0].clone()).unwrap();
 
     assert!(matches!(
         changes.events().as_slice(),
@@ -228,7 +231,6 @@ fn ordinary_add_buff_rule_executes_without_a_battle_intent() {
             if event.source_uid == 10
                 && event.target_uid == 10
                 && event.buff_id == 101
-                && event.after_amount == 2
     ));
 }
 

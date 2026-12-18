@@ -120,6 +120,7 @@ fn lethal_cure_recovers_configured_max_hp_and_consumes_its_buff() {
         [RuleOp::Command(BattleCommand::Revive(ReviveCommand {
             amount: 6_600,
             buff_uid: 20,
+            plain_heal: true,
             ..
         }))]
     ));

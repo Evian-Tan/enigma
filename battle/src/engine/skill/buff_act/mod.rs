@@ -308,6 +308,30 @@ pub fn attack_consumption_rule_ops(
                 registry::BuffActKind::AttrOnlyCalDamageAttackBigSkill if is_big_skill => {
                     attr_only_cal_damage_attack::ultimate::consume(managers, &feature)?
                 }
+                // A bullet spends its charge on any attack: 8-18's 计划子弹 91130038
+                // (`740#205#500|827`, extra-action bonus only) left 托勒密 after a plain 精准牵制
+                // (official 1117 R2), so the next card no longer counted as carrying bullets.
+                registry::BuffActKind::AttrOnlyCalDamageInExtra
+                    if managers.catalog().buff_has_effect_count(feature.buff_id)
+                        && managers.buff.buff_has_act(
+                            feature.owner_uid,
+                            feature.buff_uid,
+                            registry::BuffActKind::Bullet,
+                        ) =>
+                {
+                    managers.buff.snapshot(feature.owner_uid, feature.buff_uid)?;
+                    RuleOp::Command(crate::engine::skill::rule::output::BattleCommand::Buff(crate::engine::manager::buff::BuffCommand::ConsumeAttackCharge(
+                        crate::engine::manager::buff::BuffConsume {
+                            origin: feature_command_origin(&feature)?,
+                            target_uid: feature.owner_uid,
+                            selector: crate::engine::manager::buff::BuffSelector::Uid(
+                                feature.buff_uid,
+                            ),
+                            amount: 1,
+                            depleted: crate::engine::manager::buff::DepletedBuff::Remove,
+                        },
+                    )))
+                }
                 _ => return None,
             };
             Some((feature, op))

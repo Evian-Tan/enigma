@@ -242,6 +242,7 @@ impl BattleManagers {
         let Some(roster) = self.wave.advance(catalog)? else {
             return Ok(None);
         };
+        self.wave.mark_entered(round);
         self.entity
             .replace_team_roster(catalog, 2, &roster.entitys, &roster.sub_entitys);
         self.entity.add_special_entities(2, &roster.sp_entitys);

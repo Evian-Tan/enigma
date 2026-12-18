@@ -57,6 +57,9 @@ buff_type_rules! {
     /// 告死鸟 【高温焊合】: "同时只能存在1个"; officially re-casting on another
     /// enemy removes it from the previous one first.
     31320113 => BuffTypeRule::SingleHolder;
+    /// 6-8 镜中虚幻 1179001: the mirror mark moves to a random 卡卡尼亚 every 2 rounds, the
+    /// previous holder losing it first (official 0345 R2/R4/R6/R8).
+    11790012 => BuffTypeRule::SingleHolder;
 }
 
 pub(super) fn refuses(holder_type: i32, incoming_type: i32) -> bool {

@@ -45,47 +45,52 @@ fn consume_buff_by_type_id_emits_one_manager_owned_consume() {
 }
 
 #[test]
-fn consume_buff_by_type_id_2_uses_an_exact_type_selector() {
-    let managers = BattleManagers::default();
+fn consume_buff_by_type_id_2_removes_whole_copies() {
+    // 8-21 莫莉德尔 `50016#90001#1` drops its 4-layer 【倾力】 outright (official 0237 R6).
     let mut determinism = RoundDeterminism::default();
     let mut modifiers = crate::engine::skill::action::SkillModifiers::default();
     let mut target = crate::engine::skill::target::TargetContext::default();
-    let behavior = ParsedBehavior::from_spec(
-        crate::engine::skill::behavior::classify::BehaviorSpec::new(50016, "ConsumeBuffByTypeId2"),
-        vec![90001, 1],
-        Vec::new(),
-    );
-
-    let ops = super::super::super::super::rule_ops(
-        BehaviorOpContext {
-            source_uid: 10,
-            source_team: 1,
-            target_uid: 20,
-            active_skill_id: 22302341,
-            transfer_count: 1,
-            event: None,
-            managers: &managers,
-            pool: &TargetPool::default(),
-            determinism: &mut determinism,
-            modifiers: &mut modifiers,
-            target: &mut target,
-        },
-        &behavior,
-    )
-    .unwrap();
-
-    assert!(matches!(
-        ops.as_slice(),
-        [RuleOp::Command(BattleCommand::Buff(BuffCommand::Consume(
-            BuffConsume {
+    for (amount, expected_empty) in [(1, true), (10, false)] {
+        let managers = BattleManagers::default();
+        let behavior = ParsedBehavior::from_spec(
+            crate::engine::skill::behavior::classify::BehaviorSpec::new(
+                50016,
+                "ConsumeBuffByTypeId2",
+            ),
+            vec![90001, amount],
+            Vec::new(),
+        );
+        let ops = super::super::super::super::rule_ops(
+            BehaviorOpContext {
+                source_uid: 10,
+                source_team: 1,
                 target_uid: 20,
-                selector: BuffSelector::TypeId(90001),
-                amount: 1,
-                depleted: DepletedBuff::Remove,
-                ..
-            }
-        )))]
-    ));
+                active_skill_id: 22302341,
+                transfer_count: 1,
+                event: None,
+                managers: &managers,
+                pool: &TargetPool::default(),
+                determinism: &mut determinism,
+                modifiers: &mut modifiers,
+                target: &mut target,
+            },
+            &behavior,
+        )
+        .unwrap();
+        if expected_empty {
+            // No copy on the target: nothing to remove.
+            assert!(ops.is_empty());
+        } else {
+            assert!(matches!(
+                ops.as_slice(),
+                [RuleOp::Command(BattleCommand::Buff(BuffCommand::Remove(BuffRemove {
+                    target_uid: 20,
+                    selector: BuffRemoveSelector::IdOrType(90001),
+                    ..
+                })))]
+            ));
+        }
+    }
 }
 
 #[test]

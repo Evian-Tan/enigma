@@ -84,7 +84,9 @@ pub(crate) fn route(managers: &BattleManagers, command: &mut HpCommand) -> Optio
         return None;
     }
     *amount -= absorbed;
-    Some(HpCommand::Lose(HpLoss {
+    // The absorber's own shields take the share first (official 1128: 474 and 710 land in
+    // 卡卡尼亚's 炼金容器 shield, 1631 → 447, effect 192 shows 0 and 移情 still grows).
+    Some(HpCommand::PayCost(HpLoss {
         origin,
         source_uid,
         target_uid: absorber.owner_uid,

@@ -238,7 +238,11 @@ fn origin_damage_order_follows_its_slot_route() {
         .iter()
         .find(|slot| slot.behavior.spec.kind == BehaviorKind::OriginDamage)
         .unwrap();
-    assert!(missing_hp_slot.active_phases().unwrap().is_empty());
+    // "2081 → 30014" settles after the hit, like 7-7H's 119100131 `30014#1#99` (official 0255).
+    assert_eq!(
+        missing_hp_slot.active_phases().unwrap(),
+        vec![crate::engine::skill::action::SkillPhase::AdditionalDamage]
+    );
     catalog.insert(ParsedSkillEffect {
         skill_id: 100,
         slots: vec![SkillEffectSlot::new(

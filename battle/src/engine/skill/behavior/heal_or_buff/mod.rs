@@ -85,6 +85,28 @@ impl BehaviorHandler for Handler {
                 &[],
             ),
         );
+        if attr == AttrId::LostHp {
+            let critical = is_crit.then(|| {
+                crit_heal_multiplier(
+                    context.source_uid,
+                    context.target_uid,
+                    context.pool,
+                    context.managers,
+                )
+            });
+            return Some(vec![RuleOp::Command(BattleCommand::MissingHpHeal(
+                crate::engine::damage::handler::MissingHpHeal::lost_hp(
+                    origin,
+                    context.source_uid,
+                    context.target_uid,
+                    basis_uid,
+                    *rate,
+                    behavior.config_effect,
+                    &context.modifiers.attack_attributes,
+                    critical,
+                ),
+            ))]);
+        }
         let mut amount = modified_heal(
             scale_permille(context.managers.origin_attribute(basis_uid, attr), *rate),
             context.source_uid,

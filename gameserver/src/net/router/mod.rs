@@ -1,4 +1,4 @@
-use crate::error::{AppError, ClientErrorAction, CmdError};
+use crate::error::{AppError, ClientErrorAction, ClientResultCode, CmdError};
 use crate::handlers::{
     activity, arcade, bgm, bp, charge, chat, collection, command_post, common, critter, dice_hero,
     dungeon, equipment, exploration, fairyland, friends, guide, hero, hero_group, hero_invitation,
@@ -30,9 +30,20 @@ pub async fn dispatch_command(ctx: &mut ConnectionContext, req: Vec<u8>) -> Resu
     let cmd_id = match TryInto::<CmdId>::try_into(req.cmd_id as i32) {
         Ok(cmd_id) => cmd_id,
         Err(_) => {
-            tracing::warn!("Unregistered command {}; reconnecting client", req.cmd_id);
-            ctx.request_disconnect();
-            return Ok(());
+            // The 4.0 client (12-17) sends ten commands the 3.9 protocol lacks,
+            // five of them in the first seconds of login, so kicking here made
+            // every login loop. Answer them like an unhandled command instead.
+            let body = unregistered_reply_body(req.cmd_id, &req.data);
+            tracing::warn!(
+                "Unregistered command {} ({} bytes); replied with {} bytes",
+                req.cmd_id,
+                req.data.len(),
+                body.len()
+            );
+            let result_code = ClientResultCode::Success.id();
+            return ctx
+                .send_unregistered_reply(req.cmd_id, body, result_code, req.up_tag)
+                .await;
         }
     };
 
@@ -606,6 +617,22 @@ async fn dispatch_registered_command(
         CmdId::UseTalentStyleCmd => talent::on_use_talent_style,
         CmdId::UseTalentTemplateCmd => talent::on_use_talent_template,
     })
+}
+
+/// The reply body for a command id `CmdId` does not list. Where the official
+/// 4.0 server answered with a fixed default (capture
+/// official-20261217-1046-4.0-login), this sends the same bytes; any other id
+/// gets an empty message.
+fn unregistered_reply_body(cmd_id: i16, request: &[u8]) -> Vec<u8> {
+    match cmd_id {
+        // Login: request empty, reply {1: 0}.
+        12557 => vec![0x08, 0x00],
+        // Login: request empty, reply {1: <empty>}.
+        15010 => vec![0x0a, 0x00],
+        // Login: request {1: 14021}, reply the same activity id.
+        17304 => request.to_vec(),
+        _ => Vec::new(),
+    }
 }
 
 async fn handle_command_error(

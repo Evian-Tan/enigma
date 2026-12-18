@@ -114,11 +114,31 @@ impl HpManager {
                         .or_default() += changes.applied_damage();
                 }
             }
-            HpCommand::Lose(value) | HpCommand::OriginDamage(value) | HpCommand::PayCost(value) => {
+            HpCommand::Lose(value) | HpCommand::OriginDamage(value) => {
                 if before > 0 {
                     changes.requested_loss = Some(value.amount);
                     changes.hp =
                         self.lose(target_uid, value.amount, value.config_effect, value.hurt);
+                }
+            }
+            // 卡卡尼亚's 60039 self-loss goes through her own shields first (official 1128, 10-4:
+            // 1259 requested, the 炼金容器 shield takes 1216, HP drops by 43).
+            HpCommand::PayCost(value) => {
+                if before > 0 {
+                    changes.requested_loss = Some(value.amount);
+                    changes.shield_absorbed = self.absorb_shield(target_uid, value.amount);
+                    let remaining = value.amount
+                        - changes
+                            .shield_absorbed
+                            .map(|change| change.absorbed)
+                            .unwrap_or_default();
+                    let hurt = value.hurt.map(|mut hurt| {
+                        if remaining < value.amount {
+                            hurt.display_amount.get_or_insert(value.amount);
+                        }
+                        hurt
+                    });
+                    changes.hp = self.lose(target_uid, remaining, value.config_effect, hurt);
                 }
             }
             HpCommand::Kill(value) => {

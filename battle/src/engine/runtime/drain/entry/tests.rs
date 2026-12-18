@@ -13,11 +13,12 @@ fn round_transition_conditions_read_the_completed_round() {
         SetupStage::RoundTransitionStart,
         1,
         true,
+        false,
     );
 
     assert_eq!(context.current_round, 1);
     assert_eq!(
-        context_for_setup_stage(context, SetupStage::RoundStart, 1, true).current_round,
+        context_for_setup_stage(context, SetupStage::RoundStart, 1, true, false).current_round,
         1
     );
     // Defender-owned 45102 intervals keep counting the completed round.
@@ -29,6 +30,7 @@ fn round_transition_conditions_read_the_completed_round() {
             },
             SetupStage::RoundTransitionStart,
             0,
+            false,
             false,
         )
         .current_round,
@@ -46,6 +48,24 @@ fn round_transition_interval_conditions_read_the_entered_round() {
         },
         SetupStage::RoundTransitionStart,
         0,
+        true,
+        false,
+    );
+
+    assert_eq!(context.current_round, 2);
+}
+
+#[test]
+fn our_side_rules_read_the_entered_round_at_transition_priority_one() {
+    // 13-20 厄险 rule 32821010 (45104#2#2) puts 噩梦 on a hero as round 2 begins (official 2030).
+    let context = context_for_setup_stage(
+        TargetContext {
+            current_round: 2,
+            ..Default::default()
+        },
+        SetupStage::RoundTransitionStart,
+        1,
+        true,
         true,
     );
 

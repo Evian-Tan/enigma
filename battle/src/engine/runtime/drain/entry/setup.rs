@@ -126,6 +126,60 @@ pub fn run_setup_stage_for_owners(
     run_owned_setup_stage(battle, stage, priority, owner_uids, SetupSkillFilter::All)
 }
 
+/// A 60007 WeightSkillGroup roll: the rolled skill answers the side's late round start (its
+/// `104` slots) once, as if owned for that stage (9-11 骰子游戏, official 0140).
+pub(in crate::engine::runtime) fn run_rolled_skill_late_round_start(
+    battle: BattleAccess<'_>,
+    owner_uid: i64,
+    skill_id: i32,
+) -> Result<DrainResult, DrainError> {
+    let owned = battle.managers.battle_rule.owns_skill(owner_uid, skill_id);
+    if !owned {
+        battle
+            .managers
+            .battle_rule
+            .extend_owned_skills([crate::engine::fight::rules::OwnedBattleSkill { owner_uid, skill_id }]);
+    }
+    let select = |subscriber: &SetupSubscriber, _: &SkillEffectSlot| {
+        subscriber.owner_uid == owner_uid && subscriber.skill_id == skill_id
+    };
+    let BattleAccess {
+        managers,
+        pool,
+        catalog,
+        determinism,
+        context,
+    } = battle;
+    let result = run_owned_setup_stage(
+        BattleAccess::new(managers, pool, catalog, determinism, context),
+        SetupStage::RoundStartLate,
+        0,
+        &[owner_uid],
+        SetupSkillFilter::Select(&select),
+    );
+    if !owned {
+        managers.battle_rule.remove_owned_skill(owner_uid, skill_id);
+    }
+    result
+}
+
+/// The enemy units' deferred round-start buff checks (see `defers_to_enemy_round`).
+pub(in crate::engine::runtime) fn run_deferred_enemy_buff_sync(
+    battle: BattleAccess<'_>,
+    owner_uids: &[i64],
+) -> Result<DrainResult, DrainError> {
+    let select = |_: &SetupSubscriber, slot: &SkillEffectSlot| {
+        super::schedule::defers_to_enemy_round(slot)
+    };
+    run_owned_setup_stage(
+        battle,
+        SetupStage::BuffSync,
+        0,
+        owner_uids,
+        SetupSkillFilter::Select(&select),
+    )
+}
+
 pub(in crate::engine::runtime) fn run_side_round_start_condition(
     battle: BattleAccess<'_>,
     team: i32,
@@ -542,7 +596,14 @@ fn append_skill_setup_stage(
     } = battle;
     let attacker_owners =
         owner_uids.is_some_and(|uids| !uids.is_empty() && uids.iter().all(|uid| *uid >= 0));
-    let context = context_for_setup_stage(context, stage, priority, attacker_owners);
+    let attacker_rules_only = owner_uids.is_some_and(|uids| {
+        !uids.is_empty()
+            && uids
+                .iter()
+                .all(|uid| *uid == crate::engine::fight::rules::ATTACKER_SIDE_UID)
+    });
+    let context =
+        context_for_setup_stage(context, stage, priority, attacker_owners, attacker_rules_only);
     let trigger = FrameTrigger::Setup { stage, priority };
     let current_pool = pool.runtime_view(managers);
     let round_start_team = match skill_filter {
@@ -740,7 +801,14 @@ fn append_buff_act_setup_stage(
     } = battle;
     let attacker_owners =
         owner_uids.is_some_and(|uids| !uids.is_empty() && uids.iter().all(|uid| *uid >= 0));
-    let context = context_for_setup_stage(context, stage, priority, attacker_owners);
+    let attacker_rules_only = owner_uids.is_some_and(|uids| {
+        !uids.is_empty()
+            && uids
+                .iter()
+                .all(|uid| *uid == crate::engine::fight::rules::ATTACKER_SIDE_UID)
+    });
+    let context =
+        context_for_setup_stage(context, stage, priority, attacker_owners, attacker_rules_only);
     let trigger = FrameTrigger::Setup { stage, priority };
     let mut frames = std::mem::take(&mut state.result.frames);
     let side_paths = &mut state.side_paths;
@@ -895,11 +963,15 @@ pub(super) fn context_for_setup_stage(
     stage: SetupStage,
     priority: i32,
     attacker_owners: bool,
+    attacker_rules_only: bool,
 ) -> TargetContext {
     // Priority 0 holds only 45102 HeroRoundInterval. Attacker-side owners count the round
     // being entered: official 12-22 captures run the field rule 飞行女巫的抉择 (45102#2#2) as
     // rounds 2 and 4 begin. Defender owners keep the completed round (催生乳牙 tests).
-    let entered_round = priority == 0 && attacker_owners;
+    // Our side's rules read the entered round at priority 1 too: 13-20 厄险's 32821010
+    // (45104#2#2, 「每2回合开始时」噩梦) lands as round 2 begins (official 2030).
+    let entered_round =
+        (priority == 0 && attacker_owners) || (priority == 1 && attacker_rules_only);
     if stage == SetupStage::RoundTransitionStart && !entered_round {
         context.current_round = context.current_round.saturating_sub(1).max(0);
     }

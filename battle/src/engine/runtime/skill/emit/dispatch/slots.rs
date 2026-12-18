@@ -274,6 +274,10 @@ pub(super) fn emit(
             crate::engine::skill::condition::recipient_buff_count::applies(
                 &slot.condition_target,
                 &conditions,
+            ) || crate::engine::skill::condition::recipient_buff_count::counts_hit_target_status_types(
+                &slot.condition_target,
+                &slot.target,
+                &conditions,
             );
         let fire_count = if per_target_conditions || repeats_per_behavior_target {
             1
@@ -448,14 +452,26 @@ pub(super) fn emit(
         // 1024/1040, 10-22's 统筹仪式 gives each of its 2 targets 2 random statuses (20022 on 204
         // after condition 208) and 1 more each under 颂祷 (after 19208); 愚信 110160144, a passive
         // answering a minion's 2-target attack, gives each of them one (1040 000221).
-        let reaches_attacked_targets = slot.target.code == ATTACKED_TARGETS_CODE
+        let reaches_attacked_targets = (slot.target.code == ATTACKED_TARGETS_CODE
             && match (trigger, selected_event) {
                 (SkillOpTrigger::Active, _) => invocation.phase == Some(SkillPhase::AfterDamage),
                 (_, Some(BattleEvent::SkillAction(action))) => {
                     action.phase == SkillPhase::AfterDamage
                 }
                 _ => false,
-            };
+            })
+            // "After attacking, inflicts X on the target" (210 with target 0) reaches every target
+            // of the owner's attack: 9-15H 阿莱夫's 自我命题 426000441 gives 清洗 and 连续行动Ⅰ to
+            // both targets of its 2-target 癔症的余热 (official 0145 R1–R3).
+            || (slot.target.code == 0
+                && slot.target.raw.is_empty()
+                && matches!(
+                    selected_event,
+                    Some(BattleEvent::SkillAction(action))
+                        if action.phase == SkillPhase::AfterHit
+                            && action.source_uid == invocation.plan.source_uid
+                            && action.attacked_target_uids.len() > 1
+                ));
         let uses_committed_hits = active_phase.is_some()
             && has_row_damage
             && (reaches_attacked_targets
@@ -465,8 +481,12 @@ pub(super) fn emit(
                             && slot.target.code == ALL_ENEMIES_TARGET_CODE
                             && slot.target.raw.is_empty()
                             && managers.fight_version() == FightVersion::V7)));
+        // "Other allies" (102) stays the caster's side: 10-9 愚人与女祭司 长姐的关怀 110080142
+        // (208, `1#90001#1` on 102) gives 【倾力】 to 莫莉德尔's two guards after each of her
+        // spells, never to the heroes she hit (official 1320 R1/R2/R4/R5).
         let event_targets = if (condition_uses_hit_targets || reaches_attacked_targets)
             && slot.target.code != SOURCE_TARGET_CODE
+            && slot.target.code != OTHER_ALLIES_TARGET_CODE
         {
             selected_event.and_then(active_skill_hit_targets)
         } else if condition_uses_active_skill_targets && uses_action_targets {
@@ -535,6 +555,15 @@ pub(super) fn emit(
         let settles_each_target =
             definition.target_emission_mode == behavior::registry::TargetEmissionMode::EachSettled;
         if uses_living_hits && !settles_each_target {
+            targets.retain(|target_uid| managers.hp.current(*target_uid) > 0);
+        }
+        // After-damage grants on the skill's own targets skip the ones it just killed: 1-4 厄险
+        // 兔毛手袋's 30470161 (662208 → 205) adds no 抗暴率降低 to the enemy its hit finished
+        // (official 1757 R9).
+        if invocation.phase == Some(SkillPhase::AfterDamage)
+            && matches!(slot.target.code, 204 | 205)
+            && slot.behavior.spec.kind == crate::engine::skill::behavior::classify::BehaviorKind::AddBuff
+        {
             targets.retain(|target_uid| managers.hp.current(*target_uid) > 0);
         }
         if let Some(target_order) = behavior_target_order {

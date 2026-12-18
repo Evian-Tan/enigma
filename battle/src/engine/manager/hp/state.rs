@@ -12,6 +12,7 @@ impl HpManager {
         self.skill_damage_taken.clear();
         self.total_damage_dealt.clear();
         self.total_damage_taken.clear();
+        self.round_damage_baseline.clear();
         self.total_healing_done.clear();
         self.order.clear();
         for entity in entities(fight).chain(
@@ -292,8 +293,22 @@ impl HpManager {
             .collect()
     }
 
+    pub fn order_uids(&self) -> impl Iterator<Item = i64> + '_ {
+        self.order.iter().copied()
+    }
+
+    /// Drains the damage taken by the entities `keep` selects.
+    pub fn take_damage_taken_where(&mut self, keep: impl Fn(i64) -> bool) -> Vec<(i64, i32)> {
+        self.order
+            .iter()
+            .filter(|uid| keep(**uid))
+            .filter_map(|uid| self.damage_taken.remove(uid).map(|amount| (*uid, amount)))
+            .collect()
+    }
+
     pub fn begin_round(&mut self) {
         self.skill_damage_taken.clear();
+        self.round_damage_baseline = self.total_damage_taken.clone();
     }
 
     pub fn skill_damage_from_sources(&self, target_uid: i64, source_uids: &[i64]) -> i32 {
@@ -320,6 +335,16 @@ impl HpManager {
             .get(&uid)
             .copied()
             .unwrap_or_default()
+    }
+
+    /// Damage (shields included) taken since the round began.
+    pub fn damage_taken_this_round(&self, uid: i64) -> i64 {
+        self.total_damage_taken(uid)
+            - self
+                .round_damage_baseline
+                .get(&uid)
+                .copied()
+                .unwrap_or_default()
     }
 
     pub fn total_healing_done(&self, uid: i64) -> i64 {

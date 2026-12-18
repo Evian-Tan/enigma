@@ -119,6 +119,7 @@ pub(super) fn apply_event_context(
         context.active_skill_assassinate = action.assassinate;
         context.active_skill_mode = action.mode;
         context.action_damage_amount = action.damage_amount;
+        context.action_hp_damage_amount = action.damage_amount;
         context.action_dealt_damage = action.damage_amount > 0;
         context.action_kill_count = action.kill_count;
         context.action_crit_count = action.crit_count;
@@ -207,6 +208,7 @@ pub(super) fn apply_event_context(
             context.hit_target_uid = hit.target_uid;
             context.hit_resolved_damage = hit.resolved_damage;
             context.hit_career_restraint = Some(hit.career_restraint);
+            context.hit_is_crit = Some(hit.is_crit);
             context.hit_damage_from = Some(hit.damage_from);
             context.damage_shared_uid = if hit.received_share_count > 0 {
                 hit.target_uid

@@ -27,6 +27,59 @@ pub(super) fn above_ratio(
     })
 }
 
+/// 4 LifeLessThanTarget: the caster's HP ratio is below the target's. 12-16 厄险 rule 1069
+/// 「以弱胜强」 65007 (`4201` on the target, +20% damage): 卡卡尼亚 at 90% hitting a full-HP
+/// enemy dealt 812 where 634 was the plain hit, and her full-HP hits on wounded enemies stayed
+/// plain (official 1346).
+pub fn life_less_than_target(_: i32, _: &str, args: &[String]) -> Option<ParsedConditionKind> {
+    args.iter()
+        .all(|arg| arg.trim().is_empty())
+        .then_some(ParsedConditionKind::LifeLessThanTarget)
+}
+
+pub(super) fn ratio_below_target(
+    source_uid: i64,
+    condition_targets: &[i64],
+    managers: Option<&BattleManagers>,
+) -> bool {
+    managers.is_some_and(|managers| {
+        let source_max = i64::from(managers.hp.max(source_uid));
+        let source_current = i64::from(managers.hp.current(source_uid));
+        source_max > 0
+            && condition_targets.iter().any(|&uid| {
+                let max = i64::from(managers.hp.max(uid));
+                let current = i64::from(managers.hp.current(uid));
+                max > 0 && source_current * max < current * source_max
+            })
+    })
+}
+
+/// 3 LifeMoreThanTarget: some other living condition target has a lower HP ratio than the
+/// caster. 7-12 英勇鸣啼 (1194005, `3302` on 102): the rooster taunts and evens the team's HP
+/// only once its teammate 黑豆之王 falls below it (official 1715 R3; both full in R1–R2: none).
+pub fn life_more_than_target(_: i32, _: &str, args: &[String]) -> Option<ParsedConditionKind> {
+    args.iter()
+        .all(|arg| arg.trim().is_empty())
+        .then_some(ParsedConditionKind::LifeMoreThanTarget)
+}
+
+pub(super) fn ratio_above_other_target(
+    source_uid: i64,
+    condition_targets: &[i64],
+    managers: Option<&BattleManagers>,
+) -> bool {
+    managers.is_some_and(|managers| {
+        let source_max = i64::from(managers.hp.max(source_uid));
+        let source_current = i64::from(managers.hp.current(source_uid));
+        source_max > 0
+            && condition_targets.iter().any(|&uid| {
+                let max = i64::from(managers.hp.max(uid));
+                let current = i64::from(managers.hp.current(uid));
+                uid != source_uid && max > 0 && current > 0 && source_current * max > current * source_max
+            })
+    })
+}
+
 pub fn per_hp(_: i32, _: &str, args: &[String]) -> Option<ParsedConditionKind> {
     Some(ParsedConditionKind::PerHp {
         interval_permille: first_i32(args)?,

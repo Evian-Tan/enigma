@@ -212,7 +212,7 @@ pub(super) fn finish(
             consequence: ConsequencePolicy::Default,
             frame_owner: damage_buff_act_frame_owner.clone(),
         }));
-        if execution.modifiers.force_critical {
+        if execution.modifiers.force_critical || execution.passive_forced_critical {
             outputs.extend(authored_critical_markers(&damage.damage));
         }
         if !damage.damage.is_empty() {

@@ -24,10 +24,17 @@ condition_definitions! {
     [45100 as ROUND_INTERVAL_KEY] "HeroRoundInterval" => lifecycle::period_then_start, setup_route(SetupStage::RoundStart, -1, &[]);
     [45101] "HeroRoundInterval" => lifecycle::round_start_interval, setup_route(SetupStage::RoundStartCondition, 101, &[]);
     [727100] "RoundAfter" => lifecycle::after_round, opening_owner_both_sides(setup_route(SetupStage::RoundStartCondition, 100, &[]));
-    [45102 as ROUND_TRANSITION_INTERVAL_KEY] "HeroRoundInterval" => lifecycle::round_interval, setup_route(SetupStage::RoundTransitionStart, 0, &[]);
+    // `period#start` like 45104: 30030145 `45102#2#1` is 「奇数回合开始时」, 1289001 `45102#1#6`
+    // 「5回合后，每回合开始」, 12-21 厄险 104332141 `45102#2#3` 「第3回合开始时」 (official 2106);
+    // a bare `45102#1` (817000202 「回合开始时」) is every round.
+    [45102 as ROUND_TRANSITION_INTERVAL_KEY] "HeroRoundInterval" => lifecycle::period_then_optional_start, setup_route(SetupStage::RoundTransitionStart, 0, &[]);
     [45104] "HeroRoundInterval" => lifecycle::period_then_start, setup_route(SetupStage::RoundTransitionStart, 1, &[]);
+    [48001, 48002, 48003, 48004, 48005] "None" => lifecycle::sonnet_rule_round, setup_route(SetupStage::RoundTransitionStart, 0, &[]);
     [45105] "HeroRoundInterval" => lifecycle::period_then_start, setup_route(SetupStage::AfterRoundStart, 0, &[]);
     [45106] "HeroRoundInterval" => lifecycle::period_then_start, setup_route(SetupStage::CardSetup, 0, &[]);
+    // 45301 is the SmallRoundEnd sibling of 45302 (301 = small round end): 3-15's machines cast
+    // 2233/2234 (`45301#3#1`) before SMALLROUNDEND, every 3 rounds of their own (official 1003, 1124).
+    [45301] "HeroRoundInterval" => lifecycle::owner_period_then_start, event_trigger(EventKind::SmallRoundEnd, None);
     [45302] "HeroRoundInterval" => lifecycle::period_then_start, event_trigger(EventKind::RoundEnd, None);
     [45303] "HeroRoundInterval" => lifecycle::period_then_start, reaction_targets_owner(event_trigger(EventKind::RoundEndEntitySettlement, None));
     // 1-16 2312 "45304#2#2": official 2226 petrifies at the ends of rounds 2/4/6, in the owner's
@@ -128,6 +135,9 @@ condition_definitions! {
     [513101] "SelfTeamHasBuffTypeLayerMoreThan" => buff::team_buff_type_layer_at_least, setup_route(SetupStage::RoundStartCondition, 101, &[]);
     [513102] "SelfTeamHasBuffTypeLayerMoreThan" => buff::team_buff_type_layer_at_least, setup_route(SetupStage::RoundStartCondition, 102, &[]);
     [513012] "SelfTeamHasBuffTypeLayerMoreThan" => buff::death_team_buff_type_layer, predicate(&[EventKind::EntityDied]);
+    // 10-4 巨兽 110030143 `513#2#110030107`: its second ultimate's 【虚脱标记】 layer puts
+    // 【虚脱】 110030101 on at once (official 2148 R12).
+    [513] "SelfTeamHasBuffTypeLayerMoreThan" => buff::team_buff_type_layer_at_least, reaction_targets_owner(predicate(&[EventKind::BuffAdded, EventKind::BuffChanged]));
     [57201] "NoBuffId" => buff::single_buff_absent, requires_behavior(strict_arguments(predicate(&[])), crate::engine::skill::behavior::registry::SKILL_RATE_UP_KEY);
     [57208] "NoBuffId" => buff::buff_absent, filters_behavior_targets(event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage)));
     [57209] "NoBuffId" => buff::buff_absent, attacked_skills(filters_behavior_targets(predicate(&[EventKind::TargetAttacked])));
@@ -146,6 +156,9 @@ condition_definitions! {
     [57213] "NoBuffId" => buff::buff_absent, filters_behavior_targets(event_trigger(EventKind::SkillAction, Some(SkillPhase::HitPassives)));
     [57301] "NoBuffId" => buff::buff_absent, filters_behavior_targets(event_trigger(EventKind::SmallRoundEnd, None));
     [57302] "NoBuffId" => buff::positive_buff_absent, filters_behavior_targets(event_trigger(EventKind::RoundEnd, None));
+    // 12-5 甲壳生物 (104331541): 54304&57304#6240522 — no damage this round and no 甲壳质 yet
+    // grants one at round end (official 1711 R2; R1 took 734 and R3 already had it: none).
+    [54304] "ZeroHurt" => resource::zero_hurt, reaction_targets_owner(event_trigger(EventKind::RoundEndAfterSettlement, None));
     [57304] "NoBuffId" => buff::buff_absent, filters_behavior_targets(event_trigger(EventKind::RoundEndAfterSettlement, None));
     [57307] "NoBuffId" => buff::buff_absent, reaction_targets_owner(filters_behavior_targets(event_trigger(EventKind::RoundEndFinalSettlement, None)));
     [539203] "PerSelfTeamTypeType2BuffTypeIdNum" => buff::per_team_status_type_count, predicate(&[EventKind::BuffChanged]);
@@ -173,6 +186,11 @@ condition_definitions! {
     [535214] "TypeIdBuffCountMoreThan" => buff::buff_type_at_least, after_shared_hit(event_trigger(EventKind::TargetAttacked, None));
     [535215] "TypeIdBuffCountMoreThan" => buff::buff_type_at_least, event_trigger(EventKind::AllyAction, None);
     [535303] "TypeIdBuffCountMoreThan" => buff::buff_type_at_least, event_trigger(EventKind::RoundEndEntitySettlement, None);
+    // 10-13 九重城 110120141: `535#110120104#3` — the hit that brings 施法干扰 to 3 stuns the
+    // caster in the same passive step; `535307` clears the 3 layers at round end (official 1119).
+    // In 10-9's `49#110080101&535#110080102#N` it only gates the BuffIdDel trigger.
+    [535] "TypeIdBuffCountMoreThan" => buff::buff_type_at_least, reaction_targets_owner(predicate(&[EventKind::BuffAdded, EventKind::BuffChanged]));
+    [535307] "TypeIdBuffCountMoreThan" => buff::buff_type_at_least, reaction_targets_owner(event_trigger(EventKind::RoundEndFinalSettlement, None));
     [535304] "TypeIdBuffCountMoreThan" => buff::buff_type_pair_at_least, predicate(&[]);
     [537103] "HasTypeIdBuffTotalCountMoreThan" => buff::positive_buff_type_at_least, setup_route(SetupStage::RoundStart, 1, &[]);
     [537104] "HasTypeIdBuffTotalCountMoreThan" => buff::positive_buff_type_at_least, setup_route(SetupStage::RoundStartLate, 0, &[]);
@@ -197,9 +215,15 @@ condition_definitions! {
     // capture 2234 R1 cleanses each enemy holding at least 3 debuffs of types 2/4/6 at its side's
     // round start (5, 3 and 4 removed); one debuff (R2/R3) does not.
     [42102] "HasTypeBuffMoreThan" => buff::visible_stacked_status_types_at_least, setup_route(SetupStage::RoundStartCondition, 102, &[]);
+    [3302] "LifeMoreThanTarget" => hp::life_more_than_target, event_trigger(EventKind::RoundEnd, None);
+    [4201] "LifeLessThanTarget" => hp::life_less_than_target, attack_only(event_trigger(EventKind::SkillEffectStarted, Some(SkillPhase::Immediate)));
     [42201] "HasTypeBuffMoreThan" => buff::visible_status_threshold, attack_only(event_trigger(EventKind::SkillEffectStarted, Some(SkillPhase::Immediate)));
     [42203] "HasTypeBuffMoreThan" => buff::visible_stacked_status_types_at_least, reaction_targets_causing_frame(skip_energy_cards(event_trigger(EventKind::SkillEffectsPrepared, Some(SkillPhase::Immediate))));
     [42209] "HasTypeBuffMoreThan" => buff::visible_stacked_status_types_at_least, after_shared_hit(predicate(&[EventKind::TargetAttacked]));
+    // 叉子与蛋糕 (10603) 1171001: each 【状态异常】 (category 6) type on the holder adds 20% damage taken.
+    [42204] "HasTypeBuffMoreThan" => buff::visible_stacked_status_types_at_least, incoming_attack_modifier(predicate(&[]));
+    // 纪实摄影 (10213) 301712: the 【脆弱】 half of "at least 2 【属性提升】【状态增益】" (42208 gives 【石化】).
+    [42210] "HasTypeBuffMoreThan" => buff::visible_stacked_status_types_at_least, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit));
     [43203] "HasTypeBuffLessThan" => buff::visible_stacked_status_below, predicate(&[]);
     // Counted like 42201/42304 (same condition type): kinds or layers of the buff types whose
     // own status is listed.
@@ -226,7 +250,7 @@ condition_definitions! {
     [61208] "PerBuffIdCount" => buff::per_buff_id_count, uses_active_skill_targets(matching_buff_act_owns_behavior(event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage))));
     [61210 as AFTER_HIT_BUFF_ID_COUNT_KEY] "PerBuffIdCount" => buff::per_buff_id_count, uses_active_skill_targets(event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit)));
     [85201] "PerBuffTypeCountGroupByTypeId" => buff::status_category_type_count, requires_behavior(strict_arguments(predicate(&[])), crate::engine::skill::behavior::registry::ATTR_FIX_KEY);
-    [85203] "PerBuffTypeCountGroupByTypeId" => buff::per_distinct_status_type_count, predicate(&[EventKind::BuffChanged]);
+    [85203 as PER_STATUS_TYPE_COUNT_KEY] "PerBuffTypeCountGroupByTypeId" => buff::per_distinct_status_type_count, predicate(&[EventKind::BuffChanged]);
     // "目标每处于1个【中毒】": counted on the target being hit, also in a mass attack. Official
     // 2026-12-13 1915 001556: 八灵震慴·影 with 6 中毒 on each of three targets dealt +60% on
     // each hit; summing the whole group gave +180% (all three hits 46% too high).
@@ -487,9 +511,14 @@ condition_definitions! {
     [180104] "PowerCompare" => resource::power_compare, setup_route(SetupStage::RoundStart, 1, &[]);
     [180106] "PowerCompare" => resource::power_compare, setup_route(SetupStage::CardSetup, 0, &[]);
     [89210] "ExpointMoreThan" => resource::ex_point_at_least, predicate(&[EventKind::ExPointChanged]);
+    // 激情与谵妄 (10907) 426000141/426000241: the holder attacked at 5 moxie casts its speech once
+    // (official 1143 R2); its own speech hitting our team is no trigger.
+    [89209] "ExpointMoreThan" => resource::ex_point_at_least, after_shared_hit(event_target_observes(predicate(&[EventKind::TargetAttacked])));
     [89304] "ExpointMoreThan" => resource::ex_point_at_least, reaction_targets_owner(event_trigger(EventKind::RoundEndAfterSettlement, None));
     [1008101] "Synchronization" => resource::synchronization, setup_route(SetupStage::RoundStartCondition, 101, &[]);
     [526203, 526210] "ExpointLessThan" => resource::ex_point_at_most, predicate(&[EventKind::ExPointChanged]);
+    // 岁月遗忘之地 (10903) 526000131: +10% damage for each of #4..#0 the main target's moxie is at most.
+    [526201] "ExpointLessThan" => resource::ex_point_at_most, attack_only(event_trigger(EventKind::SkillEffectStarted, Some(SkillPhase::Immediate)));
     [544005] "NotInMagicCircleId" => magic_circle::absent, setup_route(SetupStage::EnterFight, 0, &[]);
     [544100] "NotInMagicCircleId" => magic_circle::absent, qualifies_driver(setup_route(SetupStage::RoundStartCondition, 100, &[EventKind::FieldChanged]), ROUND_INTERVAL_KEY);
     [544203] "NotInMagicCircleId" => magic_circle::absent, event_trigger(EventKind::SkillAction, Some(SkillPhase::Immediate));
@@ -555,11 +584,16 @@ condition_definitions! {
     // from their own ultimate's hits (1143003 / 1143004, +1 per hero hit) where official
     // 1109 R13 and 0523 R8 show none.
     [20209] "HurtReal" => parse::reality_damage, after_shared_hit(event_target_observes(predicate(&[EventKind::TargetAttacked])));
-    [21204] "HurtMagic" => parse::mental_damage, incoming_attack_modifier(predicate(&[]));
+    // 7-12 黑豆壳 (1194004): −30% and one 豆类过敏 on the mental attacker (official 1715 R3).
+    [21204] "HurtMagic" => parse::incoming_mental_damage, behavior_trigger(incoming_attack_modifier(attack_target_observes(predicate(&[]))), DefinitionKey::new(1, "AddBuff"), EventKind::SkillAction, SkillPhase::Immediate);
+    // 一路平安 (11006) 3180490: the mental half of 20202 (crit defense -15% against mental hits).
+    [21202] "HurtMagic" => parse::mental_damage, behavior_trigger(incoming_attack_modifier(attack_target_observes(predicate(&[]))), DefinitionKey::new(1, "AddBuff"), EventKind::SkillAction, SkillPhase::Immediate);
     [21209] "HurtMagic" => parse::mental_damage, after_shared_hit(event_target_observes(predicate(&[EventKind::TargetAttacked])));
     [538203] "EntityHurtMagic" => parse::mental_damage, predicate(&[]);
     [540203] "EntityHurtReal" => parse::reality_damage, predicate(&[]);
     [58201] "PerExPoint" => resource::per_ex_point, reads_action_start(predicate(&[]));
+    // 9-1 再生Ⅰ (2355): one 3173114 layer per moxie at round start (official 1705: 2 moxie → layer 2).
+    [58101] "PerExPoint" => resource::per_ex_point, setup_route(SetupStage::RoundStartCondition, 101, &[]);
     [765203] "PerAura" => resource::per_eureka, event_trigger(EventKind::SkillAction, Some(SkillPhase::Immediate));
     [1] "LifeLess" => parse::hp_less, reaction_targets_owner(predicate(&[EventKind::HpLost]));
     [1201] "LifeLess" => parse::hp_less, predicate(&[]);
@@ -602,6 +636,9 @@ condition_definitions! {
     [12204] "LostLifePer" => hp::per_lost_hp, incoming_attack_modifier(predicate(&[EventKind::HpLost]));
     [623203] "HpLostRatio" => hp::per_lost_hp, predicate(&[EventKind::HpLost]);
     [623204] "HpLostRatio" => hp::per_lost_hp, incoming_attack_modifier(predicate(&[EventKind::HpLost]));
+    // 10-6 冰原掩蔽 (3180490): every non-critical hit on the dog, reality or mental, gives the
+    // attacker one 覆雪 3180001; critical hits give none (official 1703 / 1728).
+    [29209] "NoCrit" => parse::no_crit, after_shared_hit(event_target_observes(predicate(&[EventKind::TargetAttacked])));
     [30208] "AttackCrit" => parse::attack_crit, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage));
     [30402] "AttackCrit" => parse::attack_crit, initial_critical_follow_up(event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage)));
     [30210] "AttackCrit" => parse::attack_crit, phased_predicate(&[EventKind::SkillAction], SkillPhase::AfterHit);

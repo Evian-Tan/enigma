@@ -62,6 +62,7 @@ fn one_obscurity_cast_settles_the_attacked_deductions() {
             resolved_damage: 10,
             shield_absorbed: 0,
             career_restraint: true,
+            is_crit: false,
             damage_from: HurtDamageFromType::Skill,
             typed_attack: None,
             share_count: 0,

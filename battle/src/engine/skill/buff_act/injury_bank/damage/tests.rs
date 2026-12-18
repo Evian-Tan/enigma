@@ -248,3 +248,61 @@ fn a_raw_hp_commit_cannot_discard_the_injury_bank_result() {
     assert_eq!(managers.hp.current(11), 100);
     assert_eq!(super::super::state(&managers, 11).unwrap().current, 25);
 }
+
+fn shielded_bank_fight(shield: i32) -> Fight {
+    let mut fight = bank_fight(1_000, 25);
+    let holder = fight
+        .attacker
+        .as_mut()
+        .and_then(|team| team.entitys.iter_mut().find(|entity| entity.uid == Some(11)))
+        .unwrap();
+    holder.shield_value = Some(shield);
+    fight
+}
+
+#[test]
+fn bank_stores_damage_absorbed_by_the_holders_shield() {
+    // Official 0034 / 1128: a hit fully taken by 卡卡尼亚's shield still adds 10% to 移情.
+    let mut managers = BattleManagers::seeded(&shielded_bank_fight(500));
+    let mut events = EventBus::default();
+    let outcome = execute_test_rule_op(
+        &mut managers,
+        &mut events,
+        RuleOp::Command(BattleCommand::Hp(hit(11, 300))),
+    )
+    .unwrap();
+    let RuleOutcome::Hp(hit) = outcome else {
+        panic!("expected one hit without a redirect");
+    };
+    assert_eq!(hit.injury_bank.len(), 1);
+    assert_eq!(managers.hp.current(11), 1_000);
+    assert_eq!(managers.hp.shield(11), 200);
+    assert_eq!(super::super::state(&managers, 11).unwrap().current, 55);
+}
+
+#[test]
+fn self_loss_cost_goes_through_the_shield_and_stores_the_full_amount() {
+    // Official 1128: 联想法 requests 1259, the shield takes 1216 and HP drops by 43; 移情 +125.
+    let mut managers = BattleManagers::seeded(&shielded_bank_fight(150));
+    let mut events = EventBus::default();
+    let HpCommand::Damage(damage) = hit(11, 200) else {
+        unreachable!()
+    };
+    let cost = HpCommand::PayCost(crate::engine::manager::hp::HpLoss {
+        origin: damage.origin,
+        source_uid: 11,
+        target_uid: 11,
+        amount: 200,
+        config_effect: 60039,
+        hurt: Some(damage.hurt),
+    });
+    execute_test_rule_op(
+        &mut managers,
+        &mut events,
+        RuleOp::Command(BattleCommand::Hp(cost)),
+    )
+    .unwrap();
+    assert_eq!(managers.hp.shield(11), 0);
+    assert_eq!(managers.hp.current(11), 950);
+    assert_eq!(super::super::state(&managers, 11).unwrap().current, 45);
+}

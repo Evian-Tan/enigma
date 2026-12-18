@@ -284,6 +284,10 @@ pub(super) fn dispel_commands(
         return None;
     }
     let origin = super::command_origin(behavior)?;
+    // 30009 also takes the buffs typed under the id: 9-15H 阿莱夫's 多重人格分裂 `30009#926000051`
+    // removes 926000051/52/53 (type 926000051), and 12-21H 104332141 `30009#104331122` removes
+    // 104331124 (type 104331122) (official 0145, 2106).
+    let by_type = origin.key == crate::engine::skill::behavior::registry::DIRECT_DISPEL_KEY;
     let commands = status_args
         .iter()
         .copied()
@@ -292,7 +296,11 @@ pub(super) fn dispel_commands(
             BuffCommand::Remove(BuffRemove {
                 origin,
                 target_uid,
-                selector: BuffRemoveSelector::ExactId(buff_id),
+                selector: if by_type {
+                    BuffRemoveSelector::IdOrType(buff_id)
+                } else {
+                    BuffRemoveSelector::ExactId(buff_id)
+                },
             })
         })
         .collect::<Vec<_>>();

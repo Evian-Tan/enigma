@@ -211,6 +211,28 @@ impl ConnectionContext {
         Ok(())
     }
 
+    /// Replies to a command id that `CmdId` does not list.
+    pub async fn send_unregistered_reply(
+        &mut self,
+        cmd_id: i16,
+        body: Vec<u8>,
+        result_code: i16,
+        up_tag: u8,
+    ) -> Result<(), AppError> {
+        let down_tag = self.state.reserve_down_tag().await;
+
+        let packet = CommandPacket::RawReply {
+            cmd_id,
+            body,
+            result_code,
+            up_tag,
+            down_tag,
+        };
+
+        self.send_packet(packet).await?;
+        Ok(())
+    }
+
     pub async fn send_empty_reply(
         &mut self,
         cmd_id: CmdId,

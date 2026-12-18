@@ -447,6 +447,7 @@ impl ExPointChanges {
                 resolved_damage: damage.amount,
                 shield_absorbed: 0,
                 career_restraint: damage.hurt.career_restraint,
+                is_crit: false,
                 // Synchronization is projected as skill-effect damage, but it is the QTE skill's
                 // primary hit and therefore publishes the normal attacked-skill reactions.
                 damage_from: crate::engine::manager::hp::HurtDamageFromType::Skill,

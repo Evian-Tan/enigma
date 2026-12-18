@@ -593,6 +593,19 @@ fn replay_rounds(
     };
     let mut resynced = false;
     if resync {
+        // The opening hand is the CardInfoPush after the start reply: 9-15's story fight deals
+        // 虚构集's side card (uid 0, 31140151) there, not in teamACards1 (official 0243, 9 cards
+        // against 8), and the precision region's 10006 enchants show only there (1100).
+        let mut captured_start_round = captured_start_round.clone();
+        if let Some(push) = battle_preview::opening_card_push_path(&battle.start)?
+            .map(|path| -> anyhow::Result<sonettobuf::CardInfoPush> {
+                Ok(serde_json::from_str(&fs::read_to_string(path)?)?)
+            })
+            .transpose()?
+            && !push.card_group.is_empty()
+        {
+            captured_start_round.team_a_cards1 = push.card_group;
+        }
         match resync_round(&mut runtime, 0, &captured_start_round) {
             Ok(changed) => resynced |= changed,
             Err(error) => {

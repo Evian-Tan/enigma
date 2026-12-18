@@ -244,6 +244,7 @@ async fn completed_charge_skips_act236_updates_when_no_charge_event_is_scheduled
         .iter()
         .map(|packet| match packet {
             CommandPacket::Reply { cmd_id, .. } | CommandPacket::Push { cmd_id, .. } => *cmd_id,
+            CommandPacket::RawReply { cmd_id, .. } => panic!("unexpected raw reply {cmd_id}"),
         })
         .collect::<Vec<_>>();
     assert_eq!(cmd_ids[0], CmdId::NewOrderCmd);

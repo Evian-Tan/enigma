@@ -36,6 +36,29 @@ fn ran_type_choices(
         return Vec::new();
     }
     let mut choices = Vec::new();
+    // 60043 AddBuffByWeight: one pick per slot (10-19 圣像的庇佑, official 1312).
+    for slot in effect.slots.iter() {
+        let rule = &slot.behavior;
+        let Some(definition) = behavior::registry::find(rule)
+            .filter(|definition| definition.key.opcode == 60043)
+        else {
+            continue;
+        };
+        let Some(pool) = behavior::weighted_buff_pool(rule) else {
+            continue;
+        };
+        if let Some(id) = ids.iter().copied().find(|id| pool.contains(id)) {
+            choices.push(RandomBuffChoice {
+                rule: ConfiguredRuleKey::new(rule.effect_id, rule.slot, definition.key),
+                source_uid,
+                target_uid,
+                buff_ids: vec![id],
+            });
+        }
+    }
+    if !choices.is_empty() {
+        return choices;
+    }
     let mut cursor = 0;
     for slot in slots {
         let rule = &slot.behavior;
@@ -166,6 +189,35 @@ pub(super) fn choices(catalog: &SkillEffectCatalog, round: &FightRound) -> Vec<R
                     && candidates.next().is_none()
                 {
                     choices.push(choice);
+                }
+            }
+        }
+        // A round-start passive grants with no act on the step: 10-19 圣像的庇佑 1194008's
+        // 60043 pick shows as an act-0 BuffAdd whose fromUid is the holder (official 1312).
+        if step.act_id.unwrap_or_default() == 0 {
+            let rules = catalog.weighted_buff_rules();
+            for record in &step.act_effect {
+                if record.effect_type != Some(EffectType::Buffadd as i32) {
+                    continue;
+                }
+                let Some((target_uid, buff)) = record.target_id.zip(record.buff.as_ref()) else {
+                    continue;
+                };
+                let (Some(buff_id), Some(source_uid)) =
+                    (buff.buff_id, buff.from_uid.filter(|uid| *uid != 0))
+                else {
+                    continue;
+                };
+                let mut matching = rules.iter().filter(|(_, _, _, pool)| pool.contains(&buff_id));
+                if let Some((effect_id, slot, key, _)) = matching.next()
+                    && matching.next().is_none()
+                {
+                    choices.push(RandomBuffChoice {
+                        rule: ConfiguredRuleKey::new(*effect_id, *slot, *key),
+                        source_uid,
+                        target_uid,
+                        buff_ids: vec![buff_id],
+                    });
                 }
             }
         }

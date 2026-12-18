@@ -117,6 +117,9 @@ pub fn opening_determinism(
             normal_draws,
             reserved_ultimate_slots,
         );
+    } else {
+        // A merged opening hand (8-18 0742: 6 cards for 3 heroes) still seeds the enemy plan.
+        determinism.enqueue_next_ai_card_snapshot(round.ai_use_cards.clone());
     }
     Ok(determinism)
 }
@@ -546,6 +549,9 @@ fn skill_target_choices(
     }
     choices.extend(random_grant_target::choices(catalog, round));
     choices.extend(random_grant_target::single_and_random_choices(catalog, round));
+    // Rule casts at the next round's start are projected into every reply, not only the first:
+    // 13-20 厄险's 32821010 picks 小叶尼塞 for 噩梦 again as round 4 begins (official 2030 R3).
+    choices.extend(random_grant_target::opening_choices(catalog, round));
     choices
 }
 
@@ -685,6 +691,12 @@ fn crit_choices(
 fn random_skill_choices(catalog: &SkillEffectCatalog, round: &FightRound) -> Vec<i32> {
     fn visit(catalog: &SkillEffectCatalog, step: &FightStep, choices: &mut Vec<i32>) {
         let references = catalog.random_skill_choice_references(step.act_id.unwrap_or_default());
+        // 60007 WeightSkillGroup shows its roll as SKILLWEIGHTSELECT (9-11's die, official 0140).
+        choices.extend(step.act_effect.iter().filter_map(|effect| {
+            (effect.effect_type == Some(sonettobuf::effect_type_enum::EffectType::Skillweightselect as i32))
+                .then_some(effect.effect_num?)
+                .filter(|skill_id| *skill_id > 0)
+        }));
         for child in step
             .act_effect
             .iter()

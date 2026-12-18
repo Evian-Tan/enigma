@@ -22,15 +22,17 @@ pub(super) fn settle(
             apply_heal(&mut hp, heal);
         }
         let mut shares = Vec::new();
+        let mut stored = Vec::new();
         for &command in plan.share.iter().flat_map(|share| &share.shares) {
             let changes = hp.commit_validated_command(command, hp::DamageSettlement::default());
             hp.validate_segment_loss(&changes)?;
             shares.extend(hp_loss(&changes));
+            stored.extend(bank_loss(&changes));
         }
         let changes = plan.commit_damage(&mut hp);
         hp.validate_segment_loss(&changes)?;
         let mut next = Vec::new();
-        for (uid, amount) in shares.iter().copied().chain(hp_loss(&changes)) {
+        for (uid, amount) in stored.into_iter().chain(bank_loss(&changes)) {
             next.extend(damage::plan(managers, uid, amount)?);
         }
         // A threshold heal can expose more HP to the hit that triggered it.
@@ -57,6 +59,20 @@ pub(super) fn settle(
             .ok_or(hp::HpCommandError::InjuryBankDidNotConverge)?;
         gains = next;
     }
+}
+
+/// What 移情 stores from: the HP lost plus what the holder's shields absorbed. Official stores a
+/// fully shielded hit too (0034, 1128: 联想法's 1259 self-loss into a 1216 shield still adds 125).
+fn bank_loss(changes: &hp::HpChanges) -> Option<(i64, i32)> {
+    if changes.kill.is_some() {
+        return None;
+    }
+    let shielded = changes
+        .shield_absorbed
+        .filter(|shield| shield.target_uid == changes.target_uid)
+        .map_or(0, |shield| shield.absorbed);
+    let lost = hp_loss(changes).map_or(0, |(_, amount)| amount);
+    (lost + shielded > 0).then_some((changes.target_uid, lost + shielded))
 }
 
 pub(super) struct Plan {

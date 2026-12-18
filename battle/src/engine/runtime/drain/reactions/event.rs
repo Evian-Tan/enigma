@@ -625,6 +625,7 @@ mod wave_tests {
             resolved_damage: 1,
             shield_absorbed: 0,
             career_restraint: false,
+            is_crit: false,
             damage_from: from,
             typed_attack: None,
             share_count: 0,

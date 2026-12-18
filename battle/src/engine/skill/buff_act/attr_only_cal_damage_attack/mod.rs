@@ -25,6 +25,13 @@ pub fn supports_be_attacked_type(args: &[i32]) -> bool {
     )
 }
 
+pub fn supports_attr_real(args: &[i32]) -> bool {
+    matches!(args, [raw_attr, value]
+        if matches!(AttrId::from_raw(*raw_attr),
+            Some(AttrId::CriticalResistRate | AttrId::DmgTakenReduction))
+            && *value != 0)
+}
+
 pub fn supports_be_attacked(args: &[i32]) -> bool {
     matches!(
         args,
@@ -79,6 +86,8 @@ pub fn applies_to_incoming_damage(
             matches!(feature.values.as_slice(), [_, raw_damage_type, ..]
                 if EntityDamageType::from_wire(*raw_damage_type) == damage_type)
         }
+        Some(super::registry::BuffActKind::AttrReal) => damage_type == EntityDamageType::Reality,
+        Some(super::registry::BuffActKind::AttrMagic) => damage_type == EntityDamageType::Mental,
         _ => false,
     }
 }
@@ -93,7 +102,11 @@ pub fn applies_to_any_incoming_damage(
             !is_big_skill && !damage_types.is_empty()
         }
         Some(super::registry::BuffActKind::AttrOnlyCalDamageBeAttacked) => true,
-        Some(super::registry::BuffActKind::AttrOnlyCalDamageBeAttackedType) => damage_types
+        Some(
+            super::registry::BuffActKind::AttrOnlyCalDamageBeAttackedType
+            | super::registry::BuffActKind::AttrReal
+            | super::registry::BuffActKind::AttrMagic,
+        ) => damage_types
             .iter()
             .any(|damage_type| applies_to_incoming_damage(feature, *damage_type)),
         _ => false,
@@ -111,9 +124,10 @@ pub fn incoming_attribute_delta(
     match super::feature_kind(feature) {
         Some(super::registry::BuffActKind::AttrOnlyCalDamageBeAttackedType) => {
             match feature.values.as_slice() {
-                [_, _, raw_attr, value, _] if AttrId::from_raw(*raw_attr) == Some(attr_id) => {
-                    value.saturating_mul(feature.amount)
-                }
+                // The count is how many hits it still guards, not a stack: 3-5H 癫疯患者's
+                // 3061 `114#2#206#300#1` with 6 left takes 30% off one mental hit (561, official
+                // 0617 R10), not 180%.
+                [_, _, raw_attr, value, _] if AttrId::from_raw(*raw_attr) == Some(attr_id) => *value,
                 _ => 0,
             }
         }
@@ -123,6 +137,14 @@ pub fn incoming_attribute_delta(
                 _ => 0,
             }
         }
+        Some(
+            super::registry::BuffActKind::AttrReal | super::registry::BuffActKind::AttrMagic,
+        ) => match feature.values.as_slice() {
+            [_, raw_attr, value] if AttrId::from_raw(*raw_attr) == Some(attr_id) => {
+                value.saturating_mul(feature.amount.max(1))
+            }
+            _ => 0,
+        },
         _ => 0,
     }
 }

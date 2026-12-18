@@ -73,6 +73,8 @@ pub struct Extraction {
 const MAX_PACKET: usize = 32 << 20;
 /// How far into a stretch of data to look for the first packet boundary.
 const SCAN_LIMIT: usize = 1 << 20;
+/// How many packets to look ahead, past one whose command our protocol lacks, for known ones.
+const LOOKAHEAD: usize = 16;
 
 pub fn extract(connections: &[Connection]) -> Extraction {
     let mut frames = Vec::new();
@@ -184,6 +186,33 @@ fn chains(data: &[u8], mut pos: usize, side: Side, need: usize) -> bool {
     true
 }
 
+/// Whether the packets from `pos` line up: whole packets with plausible headers, back to back,
+/// until two of them carry known commands or the data ends. Commands missing from our protocol
+/// come in runs and between single known packets (the 4.0 client sent five of them with a
+/// GetServerTime after every one or three), so they do not break the walk.
+fn lines_up(data: &[u8], mut pos: usize, side: Side) -> bool {
+    let mut known_seen = 0;
+    for _ in 0..LOOKAHEAD {
+        if pos == data.len() {
+            return true;
+        }
+        let Some((total, command)) = header(data, pos, side) else {
+            return false;
+        };
+        if pos + total > data.len() {
+            return false;
+        }
+        if known(command) {
+            known_seen += 1;
+            if known_seen == 2 {
+                return true;
+            }
+        }
+        pos += total;
+    }
+    false
+}
+
 /// Stricter than splitting, because a capture holds hundreds of other connections: a stream
 /// whose start is in the capture must begin with a game packet, and anything else needs three
 /// whole packets in a row. (A DNS-over-TCP reply once passed the looser test.)
@@ -243,9 +272,9 @@ fn split(connection: usize, run: &Run, side: Side, frames: &mut Vec<Frame>, stat
                 }
                 return;
             }
-            // A command missing from our protocol still counts when the next packet lines up.
+            // A command missing from our protocol still counts when the packets after it line up.
             let next = pos + total;
-            if known(command) || next == data.len() || chains(data, next, side, 2) {
+            if known(command) || lines_up(data, next, side) {
                 if !known(command) {
                     stats.unknown_commands += 1;
                 }

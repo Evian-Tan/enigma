@@ -122,6 +122,8 @@ pub struct HitEvent {
     pub resolved_damage: i32,
     pub shield_absorbed: i32,
     pub career_restraint: bool,
+    /// The hit was a critical hit (29209 NoCrit reads it).
+    pub is_crit: bool,
     pub damage_from: crate::engine::manager::hp::HurtDamageFromType,
     pub typed_attack: Option<crate::engine::damage::DamageKind>,
     pub share_count: i32,

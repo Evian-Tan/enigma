@@ -26,6 +26,7 @@ fn active_hit_deferral_carries_its_primary_skill_hp_transaction() {
             resolved_damage: 100,
             shield_absorbed: 0,
             career_restraint: false,
+            is_crit: false,
             damage_from,
             typed_attack: None,
             share_count: 0,

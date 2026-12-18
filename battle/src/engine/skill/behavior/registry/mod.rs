@@ -869,6 +869,9 @@ behavior_definitions! {
     [50038] "DirectUseSkillNoAct2" => super::use_skill::Handler, DirectUseSkillNoAct2, Immediate, destination, super::use_skill::supports_nested_skill;
     [60223] "DirectUseSkillNotExtra" => super::use_skill::Handler, DirectUseSkillNotExtra, Immediate, parent_destination, super::use_skill::supports_not_extra_skill;
     [60225] "RandomUseSkill" => super::use_skill::Handler, RandomUseSkill, Immediate, destination, super::use_skill::supports_random_skill;
+    // 9-11 骰子游戏 426000941 `60007#100,a,b,c,d,e,f#...`: the roll (SKILLWEIGHTSELECT 87) at the
+    // round start, its skill cast after the side's power clear (official 0140, 14 rounds).
+    [60007] "WeightSkillGroup" => super::use_skill::Handler, WeightSkillGroup, Immediate, once_destination, super::use_skill::supports_weight_skill_group;
     [60172] "Drive" => super::use_skill::Handler, Drive, Immediate, destination, super::use_skill::supports_drive;
     [60175] "DirectUseBigSkill" => super::use_skill::delegated_ultimate::Handler, DirectUseBigSkill, Immediate, parent_destination, arguments::none;
     [60196 as FREE_ULTIMATE_KEY] "DirectUseExSkillNoConsumeExPoint" => super::use_skill::Handler, FreeUltimate, Immediate, destination, arguments::none;
@@ -891,6 +894,9 @@ behavior_definitions! {
     // "【永久增益集合】中的2种" gave 幸运 90011 + 洞察 90041 (official 1225); 3103's counters
     // draw 【老兵弹组】 bullets through the same arsenal pool.
     [20023] "AddBuffRanTypeGroup" => super::buff::Handler, AddBuffRanTypeGroup, AfterDamage, destination, super::buff::supports_random_pool;
+    // One pick from `buffId,stacks,weight` entries: 10-19 旧路新程 圣像的庇佑 1194008 gives
+    // 【现实庇佑】 or 【精神庇佑】 (500 / 500) each round start (official 1312).
+    [60043] "AddBuffByWeight" => super::buff::Handler, AddBuffByWeight, AfterDamage, destination, super::buff::supports_weighted;
     [100006] "AddBuffByHeroId" => super::buff::Handler, AddBuffByHeroId, AfterDamage, destination, super::buff::supports_add_buff_by_hero_id;
     [60028] "ConsumePowerSkillRateUp" => super::power_skill_rate::Handler, ConsumePowerSkillRateUp, Immediate, destination, super::power_skill_rate::supports;
     [60029] "RemoveBuffToAddBuff" => super::buff::Handler, RemoveBuffToAddBuff, AfterDamage, destination, arguments::exactly_two;

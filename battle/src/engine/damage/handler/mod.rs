@@ -283,15 +283,19 @@ impl BehaviorHandler for Handler {
                 let [rate] = behavior.args.as_slice() else {
                     return None;
                 };
-                return Some(heal(
-                    leech_amount(
-                        context.managers,
-                        source_uid,
-                        context.target.action_damage_amount,
-                        *rate,
-                    ),
-                    HpHealKind::Bloodlust,
-                ));
+                // Only what came off HP feeds it: official 40110131 hits that broke a shield
+                // leeched 40% of the HP part (2979 → 1191), and fully shielded 3-15 ultimates
+                // (1003, 1124) leeched nothing and showed no BLOODLUST.
+                let amount = leech_amount(
+                    context.managers,
+                    source_uid,
+                    context.target.action_hp_damage_amount,
+                    *rate,
+                );
+                if amount <= 0 {
+                    return Some(Vec::new());
+                }
+                return Some(heal(amount, HpHealKind::Bloodlust));
             }
             (30014, BehaviorKind::OriginDamage) | (30015, BehaviorKind::OriginDamageCanCrit) => {
                 let is_crit = behavior.spec.kind == BehaviorKind::OriginDamageCanCrit

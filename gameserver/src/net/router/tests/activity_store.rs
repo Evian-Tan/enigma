@@ -139,6 +139,7 @@ async fn act107_purchase_replies_with_the_new_buy_count() {
         .iter()
         .map(|packet| match packet {
             CommandPacket::Reply { cmd_id, .. } | CommandPacket::Push { cmd_id, .. } => *cmd_id,
+            CommandPacket::RawReply { cmd_id, .. } => panic!("unexpected raw reply {cmd_id}"),
         })
         .collect::<Vec<_>>();
     assert_eq!(

@@ -14,8 +14,11 @@ use super::SkillEffectSlot;
 pub(super) fn bind_origin_followups(slots: &mut [SkillEffectSlot]) {
     for slot in slots.iter_mut().filter(|slot| {
         slot.behavior.spec.kind == BehaviorKind::OriginDamage
-            && matches!(slot.behavior.args.as_slice(), [0, attr, _]
-                if AttrId::from_raw(*attr) == Some(AttrId::RealityDef))
+            // Any attribute and owner: official captures settle every "2081 → 30014" share after
+            // the hit (20 skills, 110 casts: 5300 `0#103`, 1191/1192 `1#102`, `1#100`, `1#99`;
+            // 7-7H 0255's 119100131 takes the missing HP the hit left, 3976).
+            && matches!(slot.behavior.args.as_slice(), [0 | 1, attr, _]
+                if AttrId::from_raw(*attr).is_some())
             && matches!(slot.conditions.as_slice(), [condition]
                 if condition.kind == ParsedConditionKind::None(NoneMode::SkillCast))
             && slot.condition_target.code == SOURCE_TARGET_CODE

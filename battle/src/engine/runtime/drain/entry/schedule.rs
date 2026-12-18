@@ -255,6 +255,7 @@ pub fn run_opening_sync_setup_in_owner_order(
         BattleAccess::new(managers, pool, catalog, determinism, context),
         owner_uids,
         &[],
+        &[],
         &[(SetupStage::BuffSync, 0), (SetupStage::RoundStartLate, 0)],
         if exclude_parent_late {
             SetupSkillFilter::ExcludeParent
@@ -279,6 +280,7 @@ pub fn run_opening_parent_late_setup(
         BattleAccess::new(managers, pool, catalog, determinism, context),
         owner_uids,
         &[],
+        &[],
         &[(SetupStage::RoundStartLate, 0)],
         SetupSkillFilter::ParentOnly,
         false,
@@ -299,10 +301,18 @@ pub fn run_round_sync_setup_in_owner_order(
     // round start instead (official 0042, 11-5 坐标回传).
     let defender_side = (managers.fight_version() == crate::engine::fight::versions::FightVersion::V7)
         .then_some(crate::engine::fight::rules::DEFENDER_SIDE_UID);
+    // ...and so do the enemy units: 6-21H's stage props cast 术式凭依 (19104) after the enemy's
+    // power clear, not at the player's round start (official 0415 R2).
+    let defender_units = if defender_side.is_some() {
+        managers.entity.alive_combatants(2, &managers.hp)
+    } else {
+        Vec::new()
+    };
     run_sync_setup_in_owner_order(
         BattleAccess::new(managers, pool, catalog, determinism, context),
         owner_uids,
         defender_side.as_slice(),
+        &defender_units,
         &[(SetupStage::BuffSync, 0), (SetupStage::RoundStartLate, 0)],
         SetupSkillFilter::SideRoundStart(1),
         true,
@@ -315,6 +325,7 @@ fn run_sync_setup_in_owner_order(
     battle: BattleAccess<'_>,
     owner_uids: &[i64],
     also_excluded: &[i64],
+    buff_sync_deferred: &[i64],
     schedule: &[(SetupStage, i32)],
     late_skill_filter: SetupSkillFilter<'_>,
     include_late_buff_acts: bool,
@@ -331,8 +342,14 @@ fn run_sync_setup_in_owner_order(
     let mut result = DrainResult::default();
     for owner_uid in owner_uids {
         for &(stage, priority) in schedule {
+            let deferred = |subscriber: &crate::engine::skill::subscriber::SetupSubscriber,
+                            slot: &crate::engine::skill::effect::slot::SkillEffectSlot| {
+                !(buff_sync_deferred.contains(&subscriber.owner_uid) && defers_to_enemy_round(slot))
+            };
             let skill_filter = if stage == SetupStage::RoundStartLate {
                 late_skill_filter
+            } else if stage == SetupStage::BuffSync && !buff_sync_deferred.is_empty() {
+                SetupSkillFilter::Select(&deferred)
             } else {
                 SetupSkillFilter::All
             };
@@ -362,8 +379,15 @@ fn run_sync_setup_in_owner_order(
         .copied()
         .collect::<Vec<_>>();
     for &(stage, priority) in schedule {
+        let excluded = &excluded;
+        let deferred = |subscriber: &crate::engine::skill::subscriber::SetupSubscriber,
+                        slot: &crate::engine::skill::effect::slot::SkillEffectSlot| {
+            !(buff_sync_deferred.contains(&subscriber.owner_uid) && defers_to_enemy_round(slot))
+        };
         let skill_filter = if stage == SetupStage::RoundStartLate {
             late_skill_filter
+        } else if stage == SetupStage::BuffSync && !buff_sync_deferred.is_empty() {
+            SetupSkillFilter::Select(&deferred)
         } else {
             SetupSkillFilter::All
         };
@@ -373,7 +397,7 @@ fn run_sync_setup_in_owner_order(
                 stage,
                 priority,
                 owner_uids: (stage == SetupStage::RoundStartLate).then_some([].as_slice()),
-                excluded_owner_uids: &excluded,
+                excluded_owner_uids: excluded,
             },
             stage == SetupStage::RoundStartLate,
             skill_filter,
@@ -601,4 +625,12 @@ fn run_buff_act_setup_schedule(
         result.frames.extend(stage_result.frames);
     }
     Ok(result)
+}
+
+/// Version 7 enemy units answer a round-start "holds the buff" check (19104) at their own round
+/// start, after the power clear: 6-21H's props cast 术式凭依 there (official 0415).
+pub(crate) fn defers_to_enemy_round(slot: &crate::engine::skill::effect::slot::SkillEffectSlot) -> bool {
+    slot.conditions
+        .iter()
+        .any(|condition| condition.opcode == 19104 && condition.type_name == "HasBuffId")
 }

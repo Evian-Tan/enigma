@@ -305,6 +305,31 @@ impl BuffManager {
         )
     }
 
+    /// The poison's damage split by stack, in grant order: one entry per stack.
+    pub fn dot_stack_damages(
+        &self,
+        owner_uid: i64,
+        act_id: i32,
+        triggering_buff_uid: i64,
+    ) -> Option<Vec<i32>> {
+        self.buffs.iter().find(|active| {
+            active.owner_uid == owner_uid && active.buff.uid == Some(triggering_buff_uid)
+        })?;
+        let state = self.act_states.get(&(triggering_buff_uid, act_id))?;
+        Some(
+            state
+                .contributions
+                .iter()
+                .flat_map(|contribution| {
+                    std::iter::repeat_n(
+                        contribution.damage_per_stack,
+                        contribution.stacks.max(0) as usize,
+                    )
+                })
+                .collect(),
+        )
+    }
+
     pub fn dot_remaining_damage_for_owner(
         &self,
         owner_uid: i64,

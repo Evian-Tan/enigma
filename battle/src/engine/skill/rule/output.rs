@@ -82,6 +82,7 @@ pub enum BattleCommand {
         crate::engine::manager::battle_rule::ImmediateReservePromotionCommand,
     ),
     MaxRound(crate::engine::manager::battle_rule::MaxRoundCommand),
+    WeightSkillSelect(crate::engine::manager::battle_rule::WeightSkillSelectCommand),
     Indicator(IndicatorCommand),
     IndicatorClear(IndicatorClearCommand),
     Injury(InjuryCommand),

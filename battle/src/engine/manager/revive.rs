@@ -18,6 +18,9 @@ pub struct ReviveCommand {
     pub amount: i32,
     pub buff_uid: i64,
     pub dispel_statuses: Vec<BuffStatus>,
+    /// 512 Cure shows a plain heal behind its CURE marker (official 1711, 12-5 甲壳质: effect 4
+    /// with configEffect 0); 1043 Revive and the dying heals show the CURE effect itself.
+    pub plain_heal: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -45,8 +48,16 @@ pub fn execute(
             source_uid: command.source_uid,
             target_uid: command.target_uid,
             amount: command.amount,
-            config_effect: command.origin.key.opcode,
-            kind: HpHealKind::Revive,
+            config_effect: if command.plain_heal {
+                0
+            } else {
+                command.origin.key.opcode
+            },
+            kind: if command.plain_heal {
+                HpHealKind::Normal
+            } else {
+                HpHealKind::Revive
+            },
         }))
         .map_err(ReviveError::Hp)?;
     if hp.hp.is_none_or(|change| change.delta <= 0) {

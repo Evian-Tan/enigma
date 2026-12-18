@@ -71,4 +71,5 @@ mod rouge;
 mod social;
 mod story;
 mod teaching;
+mod unregistered;
 mod weekwalk;

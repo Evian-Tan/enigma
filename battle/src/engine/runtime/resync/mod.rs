@@ -119,6 +119,62 @@ impl BattleRuntime {
                 changed_buffs.insert((target_uid, buff_uid));
             }
         }
+        // A copy we added this round under a uid the capture never mentions, where the capture
+        // adds the same buff to the same target, is the same grant numbered one off: keep only the
+        // captured copy (8-10H 0222 R5: our 1277 beside the captured 1281 of 【灼热伤口】 ticked
+        // twice in R6).
+        if let Some(generated) = self.round.as_ref() {
+            let captured_effects = captured_buff_effects(captured);
+            let mentioned = captured_effects
+                .iter()
+                .filter_map(|effect| Some((effect.target_id?, effect.buff.as_ref()?.uid?)))
+                .collect::<BTreeSet<_>>();
+            let mut captured_adds = std::collections::BTreeMap::<(i64, i32), Vec<i64>>::new();
+            for effect in captured_effects
+                .iter()
+                .filter(|effect| effect.effect_type == Some(EffectType::Buffadd as i32))
+            {
+                if let (Some(target_uid), Some(buff)) = (effect.target_id, effect.buff.as_ref())
+                    && let (Some(buff_id), Some(uid)) = (buff.buff_id, buff.uid)
+                {
+                    captured_adds.entry((target_uid, buff_id)).or_default().push(uid);
+                }
+            }
+            let generated_uids = captured_buff_effects(generated)
+                .into_iter()
+                .filter_map(|effect| Some((effect.target_id?, effect.buff.as_ref()?.uid?)))
+                .collect::<BTreeSet<_>>();
+            let stale = captured_buff_effects(generated)
+                .into_iter()
+                .filter(|effect| effect.effect_type == Some(EffectType::Buffadd as i32))
+                .filter_map(|effect| {
+                    let buff = effect.buff.as_ref()?;
+                    Some((effect.target_id?, buff.uid?, buff.buff_id?, buff.from_uid))
+                })
+                .filter(|(target_uid, uid, buff_id, from_uid)| {
+                    !mentioned.contains(&(*target_uid, *uid))
+                        && crate::engine::manager::buff::resync_renumbers_copies(*buff_id)
+                        && captured_adds.contains_key(&(*target_uid, *buff_id))
+                        && from_uid.is_some_and(|source| {
+                            (opponent_uids.contains(target_uid) && source == *target_uid)
+                                || (player_uids.contains(target_uid)
+                                    && opponent_uids.contains(&source))
+                        })
+                })
+                .collect::<Vec<_>>();
+            for (target_uid, uid, buff_id, _) in stale {
+                // Pair it with a captured copy of the same buff that we did not number alike.
+                let kept_uid = captured_adds.get_mut(&(target_uid, buff_id)).and_then(|uids| {
+                    let index = uids
+                        .iter()
+                        .position(|kept| !generated_uids.contains(&(target_uid, *kept)))?;
+                    Some(uids.remove(index))
+                });
+                if self.managers.buff.resync_replace_copy(target_uid, uid, kept_uid) {
+                    changed_buffs.insert((target_uid, uid));
+                }
+            }
+        }
         self.managers.buff.finish_observed_resync();
         changes.extend(
             changed_buffs
@@ -215,7 +271,16 @@ fn same_cards(left: &[CardInfo], right: &[CardInfo]) -> bool {
         && left
             .iter()
             .zip(right)
-            .all(|(left, right)| left.uid == right.uid && left.skill_id == right.skill_id)
+            // Enchants too: the precision region's 【精准】 10006 lands on random cards (8-21 0237).
+            .all(|(left, right)| {
+                left.uid == right.uid
+                    && left.skill_id == right.skill_id
+                    && enchant_ids(left) == enchant_ids(right)
+            })
+}
+
+fn enchant_ids(card: &CardInfo) -> Vec<i32> {
+    card.enchants.iter().filter_map(|enchant| enchant.enchant_id).collect()
 }
 
 fn skill_ids(cards: &[CardInfo]) -> Vec<i32> {

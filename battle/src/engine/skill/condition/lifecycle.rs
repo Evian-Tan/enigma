@@ -12,13 +12,6 @@ pub fn battle_start(_: i32, _: &str, _: &[String]) -> Option<ParsedConditionKind
     Some(ParsedConditionKind::Lifecycle(LifecycleMode::BattleStart))
 }
 
-pub fn round_interval(_: i32, _: &str, args: &[String]) -> Option<ParsedConditionKind> {
-    Some(ParsedConditionKind::RoundInterval {
-        start_round: first_i32(args)?,
-        period: args.get(1).and_then(|arg| parse_i32(arg)).unwrap_or(0),
-    })
-}
-
 pub fn after_round(_: i32, _: &str, args: &[String]) -> Option<ParsedConditionKind> {
     (args.len() == 1).then_some(())?;
     Some(ParsedConditionKind::RoundInterval {
@@ -71,6 +64,36 @@ pub fn period_then_optional_start(
         _ => return None,
     };
     Some(ParsedConditionKind::RoundInterval {
+        period,
+        start_round,
+    })
+}
+
+/// 3-15's field rule 1048 十四行诗的帮助 (skill 70045, effect 61049: 「周期性缴械随机敌人」) gives
+/// 4051 缴械 under each of the arg-less conditions 48001..48005 (type None in the client tables).
+/// It counts each wave's full rounds: official 1003 disarmed at the end of rounds 1 and 4 of wave 1
+/// and rounds 7, 10, 13 after wave 2 came in during round 6 (not round 16); 1124 at round 1, then
+/// 3, 6, 9 after wave 2 came in during round 2 (not 12). Two firings for wave 1 and three for
+/// wave 2 use the five conditions once each.
+pub fn sonnet_rule_round(opcode: i32, _: &str, args: &[String]) -> Option<ParsedConditionKind> {
+    args.is_empty().then_some(())?;
+    let (wave, wave_round) = match opcode {
+        48001 => (1, 1),
+        48002 => (1, 4),
+        48003 => (2, 1),
+        48004 => (2, 4),
+        48005 => (2, 7),
+        _ => return None,
+    };
+    Some(ParsedConditionKind::WaveRound { wave, wave_round })
+}
+
+/// 45301: 3-15's machines (-3/-4, wave 2) cast 2233/2234 (`45301#3#1`) at the end of rounds 7, 10,
+/// 13, 16 after coming in during round 6 (official 1003) and of rounds 3, 6, 9, 12 after coming in
+/// during round 2 (1124): every 3 rounds from their own first full round.
+pub fn owner_period_then_start(_: i32, _: &str, args: &[String]) -> Option<ParsedConditionKind> {
+    let [period, start_round] = parse_fixed(args)?;
+    Some(ParsedConditionKind::OwnerRoundInterval {
         period,
         start_round,
     })

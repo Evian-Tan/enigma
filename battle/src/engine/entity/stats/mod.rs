@@ -311,10 +311,14 @@ pub(crate) fn monster_instance_ex_stats(
     };
     let curve = game.monster_level.get(level)?;
     let scaled = |initial: i32, equip: i32, resonance: i32| {
-        // The game truncates after combining normalized floating-point terms.
+        // The game truncates after combining normalized floating-point terms, the curve's
+        // factor normalized on its own first. That keeps 119384111's crit damage at 1242 (#867)
+        // and gives 13-21's boss 117371210 its 85‰ 受创减免 and 12-16 厄险's 104332071 330‰
+        // (the other grouping truncates them to 84 / 329: every hit on them came out ×1.001,
+        // official 2036, 1346).
         ((f64::from(initial) / 10_000.0
-            + f64::from(equip) / 10_000.0 * f64::from(curve.equip_super) / 10_000.0
-            + f64::from(resonance) / 10_000.0 * f64::from(curve.base_super) / 10_000.0)
+            + f64::from(equip) / 10_000.0 * (f64::from(curve.equip_super) / 10_000.0)
+            + f64::from(resonance) / 10_000.0 * (f64::from(curve.base_super) / 10_000.0))
             * 1_000.0) as i32
     };
     Some(Stats {

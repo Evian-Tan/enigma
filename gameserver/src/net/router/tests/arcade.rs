@@ -321,6 +321,7 @@ async fn arcade_inside_commands_resume_and_settle_persistent_run() {
         .iter()
         .map(|packet| match packet {
             CommandPacket::Push { cmd_id, .. } | CommandPacket::Reply { cmd_id, .. } => *cmd_id,
+            CommandPacket::RawReply { cmd_id, .. } => panic!("unexpected raw reply {cmd_id}"),
         })
         .collect::<Vec<_>>();
     let expected_task_types = vec![79, 62];

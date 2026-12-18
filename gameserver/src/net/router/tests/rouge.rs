@@ -428,6 +428,7 @@ async fn reward_command_emits_captured_equip_and_hero_pushes() {
             .iter()
             .map(|packet| match packet {
                 CommandPacket::Push { cmd_id, .. } | CommandPacket::Reply { cmd_id, .. } => *cmd_id,
+                CommandPacket::RawReply { cmd_id, .. } => panic!("unexpected raw reply {cmd_id}"),
             })
             .collect::<Vec<_>>(),
         expected

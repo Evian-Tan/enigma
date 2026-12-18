@@ -14,6 +14,7 @@ fn command() -> ReviveCommand {
         amount: 300,
         buff_uid: 20,
         dispel_statuses: Vec::new(),
+        plain_heal: false,
     }
 }
 

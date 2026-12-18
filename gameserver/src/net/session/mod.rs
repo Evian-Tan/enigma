@@ -1,6 +1,6 @@
 use crate::net::context::ConnectionContext;
 use crate::net::{app::AppState, outbound::CommandPacket, router};
-use crate::util::common::send_raw_server_message;
+use crate::util::common::{send_raw_server_message, send_server_frame};
 use byteorder::{BE, ByteOrder};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -107,6 +107,15 @@ async fn write_loop(
             } => {
                 send_raw_server_message(&mut writer, cmd_id, body, result_code, up_tag, down_tag)
                     .await?;
+            }
+            CommandPacket::RawReply {
+                cmd_id,
+                body,
+                result_code,
+                up_tag,
+                down_tag,
+            } => {
+                send_server_frame(&mut writer, cmd_id, body, result_code, up_tag, down_tag).await?;
             }
         }
     }

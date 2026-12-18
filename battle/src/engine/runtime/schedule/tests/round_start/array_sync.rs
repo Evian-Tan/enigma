@@ -148,7 +148,10 @@ fn defender_array_sync_runs_before_actions_once() {
             }).count()
         };
         assert_eq!(boss_grants(&early), early_count);
-        for uid in [10, -2, -3, -4] {
+        // Version 7 enemy units answer their 19104 check at the enemy round start (6-21H 0415,
+        // 11-5 0042, 6-12 1201): -2's 116330010 has fired by now.
+        assert_eq!(managers.buff.has_buff_id(-2, 116330011), version == 7);
+        for uid in [10, -3, -4] {
             assert!(!managers.buff.has_buff_id(uid, 116330011));
         }
 

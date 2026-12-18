@@ -51,7 +51,7 @@ buff_act_definitions! {
         runtime: |context| Some(buff_act::damage_over_time::round_end_dot_rule_ops(context.managers, context.pool, context.determinism, context.subscriber)),
         supports: buff_act::damage_over_time::supports_round_end_dot, wire: (buff_act::wire::BuffActWireDefinition::add_refresh(DefinitionKey::new(202, "Dot"), &[EffectType::Dot as i32]));
     (203, "Dot") => Dot, stat_read: ByArguments,
-        runtime: |context| Some(buff_act::damage_over_time::damage_rule_ops(context.managers, context.pool, context.determinism, context.subscriber)),
+        runtime: |context| Some(buff_act::damage_over_time::shielded_dot_rule_ops(context.managers, context.pool, context.determinism, context.subscriber)),
         supports: buff_act::damage_over_time::supports_dot, wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(203, "Dot"), &[EffectType::Dot as i32]));
     (925, "BuffAddActAndHurt") => BuffAddActAndHurt, source: Applier, stat_read: ByArguments,
         runtime: |context| Some(buff_act::damage_over_time::action_hurt_rule_ops(context.managers, context.pool, context.determinism, context.subscriber, context.event?)),
@@ -59,7 +59,10 @@ buff_act_definitions! {
     (213, "Dot") => Dot, stat_read: ByArguments,
         runtime: |context| Some(buff_act::damage_over_time::layered_damage_rule_ops(context.managers, context.pool, context.determinism, context.subscriber)),
         supports: buff_act::damage_over_time::supports_dot, wire: (buff_act::wire::BuffActWireDefinition::new(DefinitionKey::new(213, "Dot"), &[], &[EffectType::Dot as i32], &[]));
+    // 12-5 甲壳质 6240522 `512#1#99#150`: official 1711 R7 writes a CURE marker (the buff id) and a
+    // plain 3745 heal, both under buffActId 512, inside the killing hit's step.
     (512, "Cure") => Cure,
+        runtime_marker: BeforeChanges(Owner),
         runtime: |context| buff_act::revive::rule_ops(context.managers, context.subscriber, context.event?),
         supports: buff_act::revive::supports, wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(512, "Cure"), &[EffectType::Cure as i32]));
     // 7-7 纯真气球 11940012 `718#1#99#300` ("被攻击后回复30%已损失生命"): official 2310 R2 heals
@@ -89,6 +92,18 @@ buff_act_definitions! {
     (740, "AttrOnlyCalDamageInExtra") => AttrOnlyCalDamageInExtra,
         effect_time_subscription: false,
         supports: buff_act::attr_only_cal_damage_attack::supports_extra_action, state_consumer: true, wire: (buff_act::wire::BuffActWireDefinition::add_refresh(DefinitionKey::new(740, "AttrOnlyCalDamageInExtra"), &[EffectType::None as i32]));
+    // 10-6 狂吠's 伤口暴露 110050101 `104#206#-200`: −20% 受创减免 against reality hits only
+    // (official 1703: 狂吠 1080 on 纸信圈儿 with it; 疾驰 1301 vs a mental-only 1106 without it).
+    (104, "AttrReal") => AttrReal,
+        effect_time_subscription: false,
+        supports: buff_act::attr_only_cal_damage_attack::supports_attr_real,
+        wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(104, "AttrReal"), &[EffectType::Attr as i32]));
+    // 3-15's machines: 3113 绝对现实防御 `104#206#1000` and 3123 绝对精神防御 `105#206#1000` on the
+    // boss; every official add of a 104/105 buff (21 in 0034 and 1003) is followed by ATTR.
+    (105, "AttrMagic") => AttrMagic,
+        effect_time_subscription: false,
+        supports: buff_act::attr_only_cal_damage_attack::supports_attr_real,
+        wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(105, "AttrMagic"), &[EffectType::Attr as i32]));
     (106, "AttrSkillSingle") => AttrSkillSingle, effect_time_subscription: false,
         supports: buff_act::attr_by_skill_target_count::supports, state_consumer: true,
         wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(106, "AttrSkillSingle"), &[EffectType::None as i32]));

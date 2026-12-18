@@ -174,10 +174,22 @@ fn visit_opening(
 }
 
 fn grant(catalog: &SkillEffectCatalog, step: &FightStep) -> Option<(CastKey, i32)> {
-    let [slot] = catalog.get(step.act_id?)?.slots.as_slice() else {
+    // The one random-enemy slot of the skill; other slots may do something else (7-12 豆谷盛宴
+    // 1194003 also has a 30005 self-loss slot: official 1715 picks 小叶尼塞, 兔毛手袋, 北方哨歌).
+    // Any other slot may only act on the caster itself (110160145's 50008 casts on 307 keep
+    // their own Lua roll).
+    let slots = &catalog.get(step.act_id?)?.slots;
+    let mut random = slots
+        .iter()
+        .filter(|slot| is_random_enemy_by_rng(slot.target.code));
+    let slot = random.next()?;
+    if random.next().is_some()
+        || slots
+            .iter()
+            .any(|other| !std::ptr::eq(other, slot) && other.target.code != 103)
+    {
         return None;
-    };
-    is_random_enemy_by_rng(slot.target.code).then_some(())?;
+    }
     let source_uid = step.from_id.filter(|uid| *uid != 0)?;
     checked_grant(catalog, step, slot, source_uid)
 }
@@ -188,9 +200,26 @@ fn opening_cast(
     step: &FightStep,
 ) -> Option<(CastKey, Option<Vec<i64>>)> {
     let skill_id = step.act_id?;
-    let slots = &catalog.get(skill_id)?.slots;
+    // Slots that only fire on entering the fight never cast inside a round: 13-20 厄险's
+    // 32821010 also puts 噩梦 on a random hero at `5`, its `45104#2#2` slot is the round one.
+    let entry_only = |slot: &&SkillEffectSlot| {
+        slot.compiled_route.as_ref().is_ok_and(|route| {
+            !route.branches.is_empty()
+                && route.branches.iter().all(|branch| {
+                    matches!(branch.driver, Some(ConditionDriver::Setup(setup))
+                        if matches!(setup.stage, SetupStage::EnterFight | SetupStage::BattleStart))
+                })
+        })
+    };
+    let slots = catalog
+        .get(skill_id)?
+        .slots
+        .iter()
+        .filter(|slot| !entry_only(slot))
+        .collect::<Vec<_>>();
     let random = slots
         .iter()
+        .copied()
         .filter(|slot| is_random_ally_by_rng(slot.target.code))
         .collect::<Vec<_>>();
     let first = *random.first()?;
@@ -204,7 +233,8 @@ fn opening_cast(
         let [branch] = slot.compiled_route.as_ref().ok()?.branches.as_slice() else {
             return None;
         };
-        if !matches!(branch.driver, Some(ConditionDriver::Setup(setup)) if setup.stage == SetupStage::RoundStart)
+        if !matches!(branch.driver, Some(ConditionDriver::Setup(setup))
+            if matches!(setup.stage, SetupStage::RoundStart | SetupStage::RoundTransitionStart))
         {
             return None;
         }
@@ -215,7 +245,7 @@ fn opening_cast(
         buff_ids.push(buff_id);
     }
     if slots.iter().any(|other| {
-        !random.iter().any(|slot| std::ptr::eq(*slot, other))
+        !random.iter().any(|slot| std::ptr::eq(*slot, *other))
             && (other.condition_target.code == target_code
                 || other.target_from_condition
                 || grant_id(other).is_some_and(|id| buff_ids.contains(&id)))
@@ -244,7 +274,8 @@ fn checked_grant(
     (slot
         .compiled_route
         .as_ref()
-        .is_ok_and(|route| route.branches.len() == 1)
+        // One cast per trigger, whichever branch fires (7-12 豆谷盛宴 1194003 is `5|304`).
+        .is_ok_and(|route| !route.branches.is_empty())
         && !slot.target_from_condition
         && slot.condition_target.code != target.code
         && catalog.issues(skill_id).is_empty()
@@ -265,7 +296,7 @@ fn grant_id(slot: &SkillEffectSlot) -> Option<i32> {
 }
 
 fn direct_target(step: &FightStep, source_uid: i64, buff_id: i32) -> Option<i64> {
-    let mut mutations = step.act_effect.iter().filter_map(|effect| {
+    let mutations = step.act_effect.iter().filter_map(|effect| {
         let kind = EffectType::try_from(effect.effect_type?).ok()?;
         (matches!(
             kind,
@@ -275,6 +306,11 @@ fn direct_target(step: &FightStep, source_uid: i64, buff_id: i32) -> Option<i64>
                 | EffectType::Buffdelnoeffect
         ) && effect.buff.as_ref()?.buff_id == Some(buff_id))
         .then_some((kind, effect))
+    });
+    // A single-holder mark leaves its previous holder first (6-8 1179001: BuffDel on the old
+    // 卡卡尼亚, then the BuffAdd on the new one, official 0345).
+    let mut mutations = mutations.skip_while(|(kind, _)| {
+        matches!(kind, EffectType::Buffdel | EffectType::Buffdelnoeffect)
     });
     let (kind, change) = mutations.next()?;
     if mutations.next().is_some()

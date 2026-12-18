@@ -64,6 +64,7 @@ async fn placing_a_building_pushes_its_room_task_before_the_reply() {
                 }
             }
             CommandPacket::Push { .. } => {}
+            CommandPacket::RawReply { cmd_id, .. } => panic!("unexpected raw reply {cmd_id}"),
             CommandPacket::Reply {
                 cmd_id,
                 result_code,

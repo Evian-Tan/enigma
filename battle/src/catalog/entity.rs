@@ -276,11 +276,15 @@ impl BattleCatalog {
         let Some(monster) = self.game_data.monster.get(model_id) else {
             return EntityExAttributes::default();
         };
-        if let Some(stats) = crate::engine::entity::stats::monster_instance_ex_stats(
-            self.game_data,
-            model_id,
-            level.unwrap_or_default(),
-        ) {
+        // The wire shows the displayed `level`, but the hidden ex attributes follow the
+        // stat level `level_true` (复乐园 monsters: shown 120, stats at 110).
+        let stat_level = match level {
+            Some(shown) if shown == monster.level && monster.level_true > 0 => monster.level_true,
+            other => other.unwrap_or_default(),
+        };
+        if let Some(stats) =
+            crate::engine::entity::stats::monster_instance_ex_stats(self.game_data, model_id, stat_level)
+        {
             return EntityExAttributes {
                 crit_rate: stats.cri,
                 crit_resist: stats.recri,

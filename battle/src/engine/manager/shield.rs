@@ -231,6 +231,23 @@ fn plan(
         }
     };
 
+    // A replacing shield smaller than what is left of the family's current one does nothing:
+    // 兔毛手袋's passive 炼金容器 30470151 (1465) leaves a card-cast 30470152 with 2147 / 1910 /
+    // 2198 left untouched, no effects at all (official 1757, 1-4 厄险 R7); 121 or an equal
+    // 1216 left is replaced (1119).
+    if command.scope == ShieldScope::Entity
+        && command.carrier_duration == ShieldCarrierDuration::Replace
+        && carrier_uid.is_some()
+        && managers.hp.shield(command.target_uid) > amount
+    {
+        return Ok(ShieldPlan {
+            command,
+            retired: None,
+            buff: None,
+            hp: None,
+            team_shared: None,
+        });
+    }
     match command.scope {
         ShieldScope::Entity => {
             let replace = command.carrier_duration == ShieldCarrierDuration::Replace

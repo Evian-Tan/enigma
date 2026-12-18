@@ -115,6 +115,10 @@ pub struct TargetContext {
     pub active_skill_effect_tag: i32,
     pub active_skill_assassinate: bool,
     pub active_skill_mode: SkillExecutionMode,
+    pub active_skill_trigger: crate::engine::skill::action::SkillTrigger,
+    /// Whether the cast was its caster's ultimate when it started; a transformation inside the
+    /// cast keeps it one (9-15H 阿莱夫's 多重人格分裂 changes model before its 25210 slots).
+    pub active_skill_was_ultimate: Option<bool>,
     pub target_observed_extra_action: bool,
     pub extra_skill_kind: i32,
     // A played card that its own data turned into an extra action at action start (梁月's
@@ -143,6 +147,7 @@ pub struct TargetContext {
     pub hit_target_uid: i64,
     pub hit_resolved_damage: i32,
     pub hit_career_restraint: Option<bool>,
+    pub hit_is_crit: Option<bool>,
     pub hit_damage_from: Option<crate::engine::manager::hp::HurtDamageFromType>,
     pub damage_shared_uid: i64,
     pub damage_shared_count: i32,
@@ -172,6 +177,8 @@ pub struct TargetContext {
     pub direct_skill_body: bool,
     pub action_dealt_damage: bool,
     pub action_damage_amount: i32,
+    // The part of action_damage_amount that came off HP (not off shields).
+    pub action_hp_damage_amount: i32,
     pub action_hit_target_count: Option<i32>,
     pub action_crit_count: i32,
     pub(crate) action_direct_criticals: DirectCriticals,

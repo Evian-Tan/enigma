@@ -41,6 +41,31 @@ pub fn run_action_phase_start(
     drain::run_command_group(managers, pool, catalog, determinism, context, ops)
 }
 
+/// 60007 WeightSkillGroup: the round-start roll casts after the side's power clear, as a step of
+/// its own (official 0140: 87 → 小叶尼塞's round-start passive and DEVICEPOWERCLEAR → the rolled
+/// 426000954 → the card deal).
+pub fn run_rolled_weight_skills(
+    managers: &mut BattleManagers,
+    pool: &TargetPool,
+    catalog: &SkillEffectCatalog,
+    determinism: &mut RoundDeterminism,
+    context: TargetContext,
+    team: i32,
+) -> Result<DrainResult, DrainError> {
+    let mut result = DrainResult::default();
+    for rolled in managers.battle_rule.take_weight_skills(team) {
+        append(
+            &mut result,
+            drain::run_rolled_skill_late_round_start(
+                BattleAccess::new(managers, pool, catalog, determinism, context),
+                rolled.source_uid,
+                rolled.skill_id,
+            )?,
+        );
+    }
+    Ok(result)
+}
+
 pub fn run_action_phase_end(
     managers: &mut BattleManagers,
     pool: &TargetPool,

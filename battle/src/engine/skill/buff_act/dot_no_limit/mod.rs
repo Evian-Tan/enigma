@@ -74,10 +74,23 @@ pub fn rule_ops(
         ),
     ))
     .amount;
+    // One tick per layer: 10-6's 流脓伤口 110050102 (`721#1#102#100`, 「最多叠加5层」) ticked 79
+    // once at layer 1 and twice per hit at layer 2 (official 1106 R9-R11).
+    // Separate copies already tick once each: 8-7 厄险's 2220003 (`721#1#102#200|601#100`, layer
+    // 0) ticked once per copy (official 0210 R4: two copies, two ticks).
+    let layers = crate::engine::manager::buff::configured_buff_layer_limit(subscriber.buff_id)
+        .and_then(|limit| {
+            managers
+                .buff
+                .snapshot(subscriber.owner_uid, subscriber.buff_uid)
+                .and_then(|buff| buff.layer)
+                .map(|layer| layer.clamp(1, limit))
+        })
+        .unwrap_or(1) as usize;
     if amount <= 0 {
-        return Some(vec![marker]);
+        return Some(std::iter::repeat_n(marker, layers).collect());
     }
-    Some(vec![
+    let tick = vec![
         marker,
         super::BuffActRuleOp::subscriber_from_applier(RuleOp::Command(BattleCommand::Hp(
             HpCommand::Damage(HpDamage {
@@ -106,7 +119,8 @@ pub fn rule_ops(
                 leech: None,
             }),
         ))),
-    ])
+    ];
+    Some(std::iter::repeat_n(tick, layers).flatten().collect())
 }
 
 #[cfg(test)]

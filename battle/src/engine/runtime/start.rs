@@ -134,6 +134,15 @@ impl BattleRuntime {
                     draws,
                 )
             })
+            .or_else(|| {
+                // Replay: the enemy plan alone when the opening hand could not seed the player's.
+                self.determinism.take_next_ai_card_snapshot().map(|ai| {
+                    (
+                        Some(crate::engine::manager::card::start::CapturedDeckSeed::NextAi(ai)),
+                        Vec::new(),
+                    )
+                })
+            })
             .unwrap_or_default();
         let decks = crate::engine::manager::card::start::configured_start_decks(
             &self.fight,

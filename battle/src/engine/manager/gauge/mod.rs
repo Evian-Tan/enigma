@@ -487,7 +487,12 @@ impl GaugeManager {
                     (existing.is_some(), true),
                 ))
             }
-            GaugeOperation::ChangeValue { delta } => self.change_value(command, delta, false),
+            // A raw-only change is valid: 余辉 halving from 834 raw (0 shown) takes 417 off the
+            // raw value while the shown value stays 0 (official 1335 6-7 R5, 洛伦兹蝴蝶's team).
+            GaugeOperation::ChangeValue { delta } => {
+                let raw_only = command.raw_delta.is_some_and(|raw| raw != 0);
+                self.change_value(command, delta, raw_only)
+            }
             GaugeOperation::AccumulateRawValue { amount, stream }
             | GaugeOperation::AccumulateRawValueAndProgress { amount, stream } => {
                 if amount <= 0 || stream <= 0 {

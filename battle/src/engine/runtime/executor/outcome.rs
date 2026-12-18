@@ -162,6 +162,20 @@ impl RuleOutcome {
         }
     }
 
+    pub(crate) fn applied_hp_damage(&self) -> i32 {
+        match self {
+            Self::Hp(execution) => execution
+                .parts()
+                .map(|hit| hit.changes.applied_hp_damage())
+                .sum(),
+            Self::HpBatch(changes) => changes
+                .iter()
+                .map(|execution| execution.changes.applied_hp_damage())
+                .sum(),
+            _ => 0,
+        }
+    }
+
     pub(crate) fn death_count(&self) -> i32 {
         let deaths = |changes: &HpChanges| {
             changes

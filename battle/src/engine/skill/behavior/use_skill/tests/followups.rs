@@ -749,6 +749,33 @@ fn parses_weighted_random_skills() {
 }
 
 #[test]
+fn weight_skill_group_parses_dice_and_takes_the_official_roll() {
+    // 9-11 骰子游戏 426000941: weight groups of six faces (official 0140).
+    let behavior = ParsedBehavior::from_spec(
+        BehaviorSpec::new(60007, "WeightSkillGroup"),
+        Vec::new(),
+        vec![
+            "100,426000955,426000956,426000953".to_owned(),
+            "100,426000954,426000951,426000952".to_owned(),
+        ],
+    );
+    assert!(supports_weight_skill_group(&behavior));
+    assert_eq!(
+        references(&behavior).skills,
+        vec![426000955, 426000956, 426000953, 426000954, 426000951, 426000952]
+    );
+    let mut determinism = RoundDeterminism::default();
+    determinism.enqueue_random_skills([426000951]);
+    assert_eq!(choose_weight_group_skill(&mut determinism, &behavior), Some(426000951));
+    let bad = ParsedBehavior::from_spec(
+        BehaviorSpec::new(60007, "WeightSkillGroup"),
+        Vec::new(),
+        vec!["0,426000955".to_owned()],
+    );
+    assert!(!supports_weight_skill_group(&bad));
+}
+
+#[test]
 fn descriptor_reports_configured_child_skills() {
     let behavior = ParsedBehavior::from_spec(
         BehaviorSpec::new(60225, "RandomUseSkill"),

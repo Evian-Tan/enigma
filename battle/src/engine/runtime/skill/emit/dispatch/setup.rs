@@ -138,6 +138,18 @@ pub(super) fn prepare<'a>(
             | crate::engine::skill::action::SkillExecutionMode::DeviceCard
     ) {
         execution.context.active_skill_mode = invocation.mode;
+        execution.context.active_skill_trigger = invocation.trigger;
+        if matches!(trigger, SkillOpTrigger::Active) {
+            execution.context.active_skill_was_ultimate.get_or_insert_with(|| {
+                pool.entity(invocation.plan.source_uid).is_some_and(|caster| {
+                    crate::engine::mechanic::card::CardMechanic.is_ultimate_skill(
+                        managers,
+                        invocation.plan.skill_id,
+                        caster,
+                    )
+                })
+            });
+        }
         execution.context.active_skill_is_attack = catalog.is_attack(effect_skill_id);
         if invocation.mode == crate::engine::skill::action::SkillExecutionMode::Direct
             || (matches!(trigger, SkillOpTrigger::Active) && invocation.card_index > 0)

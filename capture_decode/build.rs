@@ -144,7 +144,10 @@ fn resolve<'a>(
                 .iter()
                 .filter(|name| name.as_str() != core)
                 .find_map(|name| structs.get(name.as_str()).copied());
-            let reply = structs.get(format!("{core}Reply").as_str()).copied();
+            // RecordDialogInfoCmd's reply is misspelt too: RecordDialogInfoReplay.
+            let reply = [format!("{core}Reply"), format!("{core}Replay")]
+                .iter()
+                .find_map(|name| structs.get(name.as_str()).copied());
             (request.is_some() || reply.is_some()).then_some((request, reply))
         };
         if let Some((up, down)) = found {

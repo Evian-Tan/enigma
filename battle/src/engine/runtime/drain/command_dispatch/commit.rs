@@ -145,6 +145,7 @@ pub(super) fn apply(
     }
     let followups = outcome.followups();
     let damage_amount = outcome.applied_damage();
+    let hp_damage_amount = outcome.applied_hp_damage();
     let death_count = outcome.death_count();
     let guard_break_count = outcome.guard_break_count();
     let injured_targets = outcome.injured_targets();
@@ -162,7 +163,7 @@ pub(super) fn apply(
         })
         && let Some(execution) = queued.skill_execution.as_mut()
     {
-        execution.record_damage(damage_amount);
+        execution.record_damage(damage_amount, hp_damage_amount);
         execution.record_guard_breaks(guard_break_count);
     }
 

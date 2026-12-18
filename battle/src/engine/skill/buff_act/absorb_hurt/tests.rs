@@ -83,7 +83,7 @@ fn redirects_the_configured_share_before_the_ally_damage() {
     assert!(matches!(
         (routed, command),
         (
-            Some(HpCommand::Lose(HpLoss {
+            Some(HpCommand::PayCost(HpLoss {
                 target_uid: 11,
                 amount: 200,
                 hurt: Some(HurtInfoData {
@@ -176,7 +176,7 @@ fn enemy_behavior_loss_is_shared_but_an_allys_is_not() {
     assert!(matches!(
         (routed, enemy),
         (
-            Some(HpCommand::Lose(HpLoss { target_uid: 11, amount: 564, config_effect: 30005, .. })),
+            Some(HpCommand::PayCost(HpLoss { target_uid: 11, amount: 564, config_effect: 30005, .. })),
             HpCommand::Lose(HpLoss { target_uid: 10, amount: 565, .. })
         )
     ));

@@ -517,8 +517,27 @@ pub(crate) fn configured_timed_stacks(game: &config::GameDB, buff_id: i32) -> Op
     BuffDefinition::configured(game, buff_id).map(|definition| definition.trims_timed_stack_cap())
 }
 
+/// Replay resync only: a copy can be renumbered to the captured uid without losing its state
+/// (8-10H 【灼热伤口】, 7-3H 4061), except poison (803), whose family state breaks (3-7 1210),
+/// and shields (501), whose remaining amount lives in the shield manager (7-20H 119200331).
+pub(crate) fn resync_renumbers_copies(buff_id: i32) -> bool {
+    BuffDefinition::get(buff_id).is_some_and(|definition| {
+        !definition.features().iter().any(|feature| {
+            matches!(
+                feature.kind,
+                Some(
+                    crate::engine::skill::buff_act::registry::BuffActKind::Poison
+                        | crate::engine::skill::buff_act::registry::BuffActKind::Shield
+                )
+            )
+        })
+    })
+}
+
 pub(crate) fn grants_stacks_as_copies(buff_id: i32) -> bool {
-    BuffDefinition::get(buff_id).is_some_and(|definition| definition.stacks_as_copies())
+    BuffDefinition::get(buff_id).is_some_and(|definition| {
+        definition.stacks_as_copies() || definition.grants_counts_as_separate_copies()
+    })
 }
 
 #[cfg(test)]

@@ -63,6 +63,9 @@ pub(in crate::engine::runtime) struct SkillExecution {
     pub(super) healing_modifiers_collected: bool,
     // Extra-action opening effects settle once after SkillEffectStarted subscribers.
     pub(super) opening_effects_emitted: bool,
+    // A source passive's MustCrit (collected per hit, after the action's crits were planned)
+    // forced at least one hit of this action critical.
+    pub(in crate::engine::runtime) passive_forced_critical: bool,
     // An exact immediate-settlement rule defeated this action's source.
     immediate_source_death: bool,
 }
@@ -158,6 +161,7 @@ impl SkillExecution {
             effect_started: false,
             healing_modifiers_collected: false,
             opening_effects_emitted: false,
+            passive_forced_critical: false,
             immediate_source_death: false,
         }
     }
@@ -203,6 +207,7 @@ impl SkillExecution {
             effect_started: false,
             healing_modifiers_collected: false,
             opening_effects_emitted: false,
+            passive_forced_critical: false,
             immediate_source_death: false,
         }
     }
@@ -312,8 +317,9 @@ impl SkillExecution {
         self.context.action_guard_break_count += count.max(0);
     }
 
-    pub(in crate::engine::runtime) fn record_damage(&mut self, amount: i32) {
+    pub(in crate::engine::runtime) fn record_damage(&mut self, amount: i32, hp_amount: i32) {
         self.context.action_damage_amount += amount.max(0);
+        self.context.action_hp_damage_amount += hp_amount.max(0);
         self.context.action_dealt_damage = self.context.action_damage_amount > 0;
     }
 

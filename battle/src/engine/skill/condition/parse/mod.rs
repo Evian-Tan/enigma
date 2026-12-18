@@ -47,6 +47,17 @@ pub enum ParsedConditionKind {
         start_round: i32,
         period: i32,
     },
+    /// `period#start` counted from the owner's first full round: a defender counts from its
+    /// wave's first full round, our side from round 1.
+    OwnerRoundInterval {
+        start_round: i32,
+        period: i32,
+    },
+    /// The given full round of the given wave (3-15 十四行诗的帮助, 48001..48005).
+    WaveRound {
+        wave: i32,
+        wave_round: i32,
+    },
     RoundStartInterval {
         start_round: i32,
         period: i32,
@@ -182,6 +193,8 @@ pub enum ParsedConditionKind {
     HpRatioAbove {
         threshold_permille: i32,
     },
+    LifeLessThanTarget,
+    LifeMoreThanTarget,
     PerHp {
         interval_permille: i32,
     },
@@ -217,6 +230,8 @@ pub enum ParsedConditionKind {
         threshold: i32,
     },
     ExPointFull,
+    /// ZeroHurt: the condition target took no damage this round.
+    ZeroHurt,
     ExSkillLevel(i32),
     ExSkillLevels(Vec<i32>),
     Synchronization {
@@ -418,6 +433,9 @@ pub enum ParsedConditionKind {
     SourceDamageType(crate::engine::skill::target::EntityDamageType),
     AttackerDamageType(crate::engine::skill::target::EntityDamageType),
     IncomingRealityAttack,
+    IncomingMentalAttack,
+    /// NoCrit: the hit just taken was not a critical hit.
+    HitNotCrit,
     AttackCrit,
     PerTeamEntityCritical,
     BeforeCrit,
@@ -781,12 +799,26 @@ pub(super) fn incoming_reality_damage(
         .then_some(ParsedConditionKind::IncomingRealityAttack)
 }
 
+pub(super) fn incoming_mental_damage(
+    _: i32,
+    _: &str,
+    raw_args: &[String],
+) -> Option<ParsedConditionKind> {
+    raw_args
+        .is_empty()
+        .then_some(ParsedConditionKind::IncomingMentalAttack)
+}
+
 pub(super) fn mental_damage(_: i32, _: &str, raw_args: &[String]) -> Option<ParsedConditionKind> {
     raw_args
         .is_empty()
         .then_some(ParsedConditionKind::AttackerDamageType(
             crate::engine::skill::target::EntityDamageType::Mental,
         ))
+}
+
+pub(super) fn no_crit(_: i32, _: &str, raw_args: &[String]) -> Option<ParsedConditionKind> {
+    raw_args.is_empty().then_some(ParsedConditionKind::HitNotCrit)
 }
 
 pub(super) fn attack_crit(_: i32, _: &str, raw_args: &[String]) -> Option<ParsedConditionKind> {

@@ -39,10 +39,12 @@ pub(super) enum TargetRule {
     HighestAttackEnemy,
     HighestHpEnemy,
     HighestExPointEnemy,
+    LowestExPointEnemy,
     SecondaryEnemies,
     EnemyMostShell,
     EnemyMostQueuedAttacks,
     EnemyPosition(i32),
+    SelectedAndAdjacentEnemies,
     BurnPriorityEnemy,
     RandomEnemy,
     EnemyWithSourceModelLabel,
@@ -154,10 +156,12 @@ pub fn targets_enemy(code: i32) -> Option<bool> {
         | TargetRule::HighestAttackEnemy
         | TargetRule::HighestHpEnemy
         | TargetRule::HighestExPointEnemy
+        | TargetRule::LowestExPointEnemy
         | TargetRule::SecondaryEnemies
         | TargetRule::EnemyMostShell
         | TargetRule::EnemyMostQueuedAttacks
         | TargetRule::EnemyPosition(_)
+        | TargetRule::SelectedAndAdjacentEnemies
         | TargetRule::BurnPriorityEnemy
         | TargetRule::RandomEnemy
         | TargetRule::EnemyWithSourceModelLabel
@@ -254,12 +258,16 @@ pub(super) fn target_rule(code: i32) -> Option<TargetRule> {
         208 => TargetRule::HighestHpEnemy,
         // "激情最高的敌方" (7-19 新式教义 119100521 seals it; 2423 / 804830111 / 1252013 / 724131-3).
         211 => TargetRule::HighestExPointEnemy,
+        // "激情最低的1名敌方" (9-16 虚构的界限 他们的结局Ⅰ 526000411, on death: +1 moxie).
+        212 => TargetRule::LowestExPointEnemy,
         216 | 252 => TargetRule::SecondaryEnemies,
         235 => TargetRule::EnemyMostShell,
         244 => TargetRule::EnemyMostQueuedAttacks,
         222..=225 => TargetRule::EnemyPosition(code - 221),
         231 => TargetRule::BurnPriorityEnemy,
-        232 => TargetRule::EnemyPosition(7),
+        // "The target and the enemies in adjacent positions": 8-15H 芝诺炮兵's 压制炮击 222001131
+        // hits 小叶尼塞, then 兔毛手袋 and 北方哨歌 beside it (official 0233 R2).
+        232 => TargetRule::SelectedAndAdjacentEnemies,
         226..=229 => TargetRule::EnemyPosition(code - 225),
         230 => TargetRule::PriorityEnemyWithMonsterLabel(3097),
         234 => TargetRule::AssistBoss,

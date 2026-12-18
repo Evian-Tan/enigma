@@ -256,7 +256,8 @@ impl Defender {
             user_id: Some(0),
             ex_point: Some(monster.initial_unique_skill_point),
             ex_point_max: Some(skill_template.unique_skill_point),
-            level: Some(level),
+            // Official shows the configured `level` (复乐园: 120) while the stats use `level_true`.
+            level: Some(if monster.level != 0 { monster.level } else { level }),
             current_hp: attr.hp,
             attr: Some(attr),
             base_attr: Some(attr),

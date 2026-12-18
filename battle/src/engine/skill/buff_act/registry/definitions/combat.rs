@@ -141,7 +141,10 @@ buff_act_definitions! {
         reserve_promotion: buff_act::effect_time::BuffActEvent::CycleSubstitution => buff_act::cycle_to_sub::plan,
         wire: (buff_act::wire::BuffActWireDefinition::add(DefinitionKey::new(931, "CycleToSub"), &[EffectType::None as i32])
             .with_untagged_grant_marker());
+    // Once per attack on the holder: 11-9 厄险 530000311 hits 小叶尼塞 for 0 plus a 30014
+    // genesis 800, and her 【创口】 530000412 bursts once (official 2137 R2), not per hit.
     (721, "DotNoLimit") => DotNoLimit,
+        multiplicity: OncePerActionTarget,
         defeating_hit_receipt: EventKind::BeAttacked => buff_act::dot_no_limit::accepts_defeating_hit,
         scoped_runtime: |context| buff_act::dot_no_limit::rule_ops(context.managers, context.subscriber, context.event?),
         supports: |_| true, wire: (buff_act::wire::BuffActWireDefinition::all(DefinitionKey::new(721, "DotNoLimit"), &[EffectType::Dot as i32]));

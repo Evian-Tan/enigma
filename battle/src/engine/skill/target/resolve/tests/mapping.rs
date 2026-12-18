@@ -41,7 +41,7 @@ fn overlapping_enemy_codes_keep_their_exact_rules() {
     assert_eq!(target_rule(221), Some(TargetRule::PriorityBossEnemy));
     assert_eq!(target_rule(231), Some(TargetRule::BurnPriorityEnemy));
     assert_eq!(target_rule(233), Some(TargetRule::Runtime));
-    assert_eq!(target_rule(232), Some(TargetRule::EnemyPosition(7)));
+    assert_eq!(target_rule(232), Some(TargetRule::SelectedAndAdjacentEnemies));
     assert_eq!(target_rule(234), Some(TargetRule::AssistBoss));
 }
 
@@ -216,6 +216,46 @@ fn lowest_hp_percentage_enemy_uses_current_hp_ratio() {
             Default::default()
         ),
         vec![-3]
+    );
+}
+
+#[test]
+fn target_212_selects_the_living_enemy_with_least_moxie() {
+    // 9-16 虚构的界限: 他们的结局Ⅰ (526000411) gives "激情最低的1名敌方" +1 moxie when its
+    // carrier dies. From the monster's side the enemies are our heroes; ties go by position.
+    init_config();
+    let fight = Fight {
+        attacker: Some(FightTeam {
+            entitys: vec![
+                entity_stats(10, 1, 100, 100, 3),
+                entity_stats(11, 2, 100, 100, 1),
+                entity_stats(12, 3, 100, 100, 1),
+                entity_stats(13, 4, 0, 100, 0),
+            ],
+            ..Default::default()
+        }),
+        defender: Some(FightTeam {
+            entitys: vec![entity_stats(-2, 1, 0, 100, 0)],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let pool = TargetPool::from_fight(&fight);
+
+    assert_eq!(
+        TargetResolver::resolve(
+            &TargetRequest {
+                code: 212,
+                raw: Vec::new(),
+            },
+            526000411,
+            -2,
+            &pool,
+            &mut RoundDeterminism::default(),
+            None,
+            Default::default()
+        ),
+        vec![11]
     );
 }
 

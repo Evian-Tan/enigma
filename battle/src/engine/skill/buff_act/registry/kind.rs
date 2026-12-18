@@ -47,6 +47,8 @@ pub enum BuffActKind {
     AttrOnlyCalDamageAttackBigSkill,
     AttrOnlyCalDamageBeAttacked,
     AttrOnlyCalDamageBeAttackedType,
+    AttrReal,
+    AttrMagic,
     AttrOnlyCalDamageInExtra,
     UltimateAttribute,
     AttrOnlyCalDamageHpReplaceAttackCalSkillDamage,

@@ -31,6 +31,10 @@ pub(super) fn start_action_phase(
         run_action_phase_start(managers, pool, catalog, determinism, context, 1)?,
     );
     append(&mut opening, settlement);
+    append(
+        &mut opening,
+        run_rolled_weight_skills(managers, pool, catalog, determinism, context, 1)?,
+    );
     Ok(opening)
 }
 

@@ -251,6 +251,7 @@ impl ActionEvent {
             self.played_card_extra,
         );
         context.action_damage_amount = self.damage_amount;
+        context.action_hp_damage_amount = self.damage_amount;
         context.action_dealt_damage = self.damage_amount > 0;
         context.action_kill_count = self.kill_count;
         context.action_crit_count = self.crit_count;
@@ -282,6 +283,8 @@ pub enum SkillTrigger {
     RoundEndHeal,
     /// A cast made by 除厄 (act 899); it never sets off 除厄 again.
     ProtectTarget,
+    /// A skill's extra cast of itself (`50008` naming its own id); it does not repeat again.
+    SelfRepeat,
     Explicit(i32),
 }
 

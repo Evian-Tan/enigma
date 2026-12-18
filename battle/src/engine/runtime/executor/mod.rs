@@ -247,6 +247,9 @@ pub(crate) fn execute_rule_op(
             .add_max_round(command)
             .map(RuleOutcome::EffectMarker)
             .map_or(Ok(RuleOutcome::StateChanged), Ok),
+        RuleOp::Command(BattleCommand::WeightSkillSelect(command)) => Ok(RuleOutcome::EffectMarker(
+            managers.battle_rule.select_weight_skill(command),
+        )),
         RuleOp::Command(BattleCommand::Indicator(command)) => managers
             .execute_indicator(command)
             .map(RuleOutcome::EffectMarker)

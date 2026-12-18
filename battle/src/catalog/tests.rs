@@ -766,6 +766,32 @@ fn normalizes_entity_ex_attributes() {
 }
 
 #[test]
+fn monster_ex_attributes_follow_the_true_level() {
+    crate::test_support::init_config();
+    let catalog = BattleCatalog::new(crate::test_support::game_data());
+    // 复乐园 monsters show level 120 but scale their hidden attributes at level_true 110.
+    let at_true_level = EntityExAttributes {
+        crit_rate: catalog.entity_ex_attributes(20101201, Some(110), Some(2)).crit_rate,
+        crit_resist: catalog.entity_ex_attributes(20101201, Some(110), Some(2)).crit_resist,
+        crit_dmg: 1261,
+        crit_def: catalog.entity_ex_attributes(20101201, Some(110), Some(2)).crit_def,
+        add_dmg: 297,
+        drop_dmg: 67,
+    };
+    assert_eq!(catalog.entity_ex_attributes(20101201, Some(110), Some(2)), at_true_level);
+    assert_eq!(catalog.entity_ex_attributes(20101201, Some(120), Some(2)), at_true_level);
+}
+
+#[test]
+fn whole_monster_ex_attributes_survive_floating_point_truncation() {
+    crate::test_support::init_config();
+    let catalog = BattleCatalog::new(crate::test_support::game_data());
+    // 13-21 boss 117371210: 85‰ 受创减免 (f64 84.999…), 12-16 厄险 104332071: 330‰ (329.999…).
+    assert_eq!(catalog.entity_ex_attributes(117371210, Some(150), Some(2)).drop_dmg, 85);
+    assert_eq!(catalog.entity_ex_attributes(104332071, Some(180), Some(2)).drop_dmg, 330);
+}
+
+#[test]
 fn normalizes_card_enchant_compatibility() {
     crate::test_support::init_config();
     let catalog = BattleCatalog::new(crate::test_support::game_data());

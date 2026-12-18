@@ -85,6 +85,7 @@ pub fn rule_ops(
             amount,
             buff_uid: subscriber.buff_uid,
             dispel_statuses,
+            plain_heal: super::subscriber_is_kind(subscriber, super::registry::BuffActKind::Cure),
         }))]
     } else {
         Vec::new()

@@ -1035,6 +1035,47 @@ fn per_ex_point_reads_the_action_start_resource() {
 }
 
 #[test]
+fn round_start_per_ex_point_is_a_101_setup_condition() {
+    // 9-1 再生Ⅰ (2355): 58101#1 grants one 3173114 layer per moxie at round start.
+    assert_eq!(
+        find_key(58101, "PerExPoint").unwrap().role,
+        ConditionRole::Setup {
+            stage: SetupStage::RoundStartCondition,
+            priority: 101,
+        }
+    );
+    assert_eq!(
+        parse(58101, "PerExPoint", &["1".into()]),
+        Some(ParsedConditionKind::PerExPoint { threshold: 1 })
+    );
+}
+
+#[test]
+fn exhaustion_mark_layers_react_to_buff_changes() {
+    // 10-4 巨兽 110030143: `513#2#110030107` puts 【虚脱】 on with the second mark layer.
+    assert_eq!(
+        find_key(513, "SelfTeamHasBuffTypeLayerMoreThan").unwrap().role,
+        ConditionRole::Predicate
+    );
+}
+
+#[test]
+fn chant_interrupt_buff_count_reacts_to_buff_changes_and_clears_at_round_end() {
+    // 10-13 九重城 110120141: `535#110120104#3` stuns on the third 施法干扰, `535307` clears it.
+    assert_eq!(
+        find_key(535, "TypeIdBuffCountMoreThan").unwrap().role,
+        ConditionRole::Predicate
+    );
+    assert_eq!(
+        find_key(535307, "TypeIdBuffCountMoreThan").unwrap().role,
+        ConditionRole::Trigger {
+            event: EventKind::RoundEndFinalSettlement,
+            phase: None,
+        }
+    );
+}
+
+#[test]
 fn genesis_critical_branch_uses_exact_static_buff_predicates() {
     for (opcode, type_name) in [(192081, "HasBuffId"), (572081, "NoBuffId")] {
         let definition = find_key(opcode, type_name).unwrap();
@@ -1220,7 +1261,7 @@ fn unregistered_family_parsers_do_not_bypass_exact_lookup() {
         parse(45102, "HeroRoundInterval", &["1".into()]),
         Some(ParsedConditionKind::RoundInterval {
             start_round: 1,
-            period: 0,
+            period: 1,
         })
     );
 }

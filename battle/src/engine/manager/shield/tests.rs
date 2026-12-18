@@ -1009,3 +1009,55 @@ fn failed_shield_planning_does_not_attach_a_carrier_or_advance_its_uid_lane() {
     let valid = execute(&mut managers, command()).unwrap();
     assert_eq!(valid.buff.unwrap().change.added.unwrap().buff.uid, Some(2));
 }
+
+#[test]
+fn a_smaller_replacing_shield_leaves_the_larger_family_carrier() {
+    crate::test_support::init_config();
+    let fight = Fight {
+        attacker: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(1),
+                current_hp: Some(10_000),
+                attr: Some(HeroAttribute {
+                    hp: Some(10_000),
+                    attack: Some(1_000),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let mut managers = BattleManagers::seeded(&fight);
+    // 兔毛手袋 炼金容器: the card's 30470152 (144% attack) and the passive's 30470151 (96%).
+    let replacing = |buff_id, rate| ShieldCommand {
+        buff_id,
+        amount_rate: rate,
+        multiplier_bonus: None,
+        cap: ShieldCap::Attribute {
+            attr: crate::engine::entity::attr::AttrId::Attack,
+            rate,
+        },
+        carrier_duration: ShieldCarrierDuration::Replace,
+        ..command()
+    };
+    execute(&mut managers, replacing(30470152, 1_440)).unwrap();
+    assert_eq!(managers.hp.shield(1), 1_440);
+
+    let smaller = execute(&mut managers, replacing(30470151, 960)).unwrap();
+    assert!(smaller.buff.is_none() && smaller.hp.is_none());
+    assert_eq!(managers.hp.shield(1), 1_440);
+    assert_eq!(
+        managers.buff.active_for(1).filter_map(|buff| buff.buff_id).collect::<Vec<_>>(),
+        vec![30470152]
+    );
+
+    managers.hp.absorb_shield(1, 600);
+    execute(&mut managers, replacing(30470151, 960)).unwrap();
+    assert_eq!(managers.hp.shield(1), 960);
+    assert_eq!(
+        managers.buff.active_for(1).filter_map(|buff| buff.buff_id).collect::<Vec<_>>(),
+        vec![30470151]
+    );
+}

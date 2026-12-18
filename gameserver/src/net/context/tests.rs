@@ -94,7 +94,9 @@ async fn replacement_login_waits_for_active_battle_handoff_before_reconnect() {
             assert_eq!(cmd_id, CmdId::ReconnectFightCmd);
             ReconnectFightReply::decode(body.as_slice()).unwrap()
         }
-        CommandPacket::Push { .. } => panic!("expected reconnect reply"),
+        CommandPacket::Push { .. } | CommandPacket::RawReply { .. } => {
+            panic!("expected reconnect reply")
+        }
     };
     assert_eq!(actual, expected);
 }

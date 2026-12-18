@@ -191,3 +191,59 @@ fn hp_branch_grant_uses_manager_owned_replacement() {
         Some(6240515)
     );
 }
+
+#[test]
+fn lost_hp_branch_reads_the_casters_missing_hp_as_each_heal_lands() {
+    // 兔毛手袋 30470171 `60179#500#0#99#250`: herself first, then the next target from what is
+    // still missing after her own heal (official 2030, 13-20 厄险: 2485 then 1102 / 1102).
+    let entity = |uid, current_hp| FightEntityInfo {
+        uid: Some(uid),
+        current_hp: Some(current_hp),
+        attr: Some(HeroAttribute {
+            hp: Some(1_000),
+            attack: Some(1_000),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let fight = Fight {
+        attacker: Some(FightTeam {
+            entitys: vec![entity(10, 400), entity(11, 300)],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let mut managers = BattleManagers::seeded(&fight);
+    let pool = TargetPool::from_fight(&fight);
+    let behavior = ParsedBehavior::new(60179, "HealOrAddBuffByHp", vec![500, 0, 99, 250, 6240515]);
+    let heal_for = |managers: &BattleManagers, target_uid| {
+        let mut determinism = RoundDeterminism::default();
+        let ops = rule_ops(
+            BehaviorOpContext {
+                source_uid: 10,
+                source_team: 1,
+                target_uid,
+                active_skill_id: 100,
+                transfer_count: 1,
+                event: None,
+                managers,
+                pool: &pool,
+                determinism: &mut determinism,
+                modifiers: &mut SkillModifiers::default(),
+                target: &mut TargetContext::default(),
+            },
+            &behavior,
+        )
+        .unwrap();
+        let [RuleOp::Command(BattleCommand::MissingHpHeal(heal))] = ops.as_slice() else {
+            panic!("expected a missing-HP heal, got {ops:?}");
+        };
+        *heal
+    };
+    let first = heal_for(&managers, 10);
+    let second = heal_for(&managers, 11);
+    first.settle(&mut managers).unwrap();
+    assert_eq!(managers.hp.current(10), 550);
+    second.settle(&mut managers).unwrap();
+    assert_eq!(managers.hp.current(11), 412);
+}

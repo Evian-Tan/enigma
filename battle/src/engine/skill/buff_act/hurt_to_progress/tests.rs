@@ -40,6 +40,7 @@ fn hit(resolved_damage: i32, damage_from: HurtDamageFromType) -> BattleEvent {
         resolved_damage,
         shield_absorbed: 0,
         career_restraint: false,
+        is_crit: false,
         damage_from,
         typed_attack: None,
         share_count: 0,

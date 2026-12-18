@@ -114,18 +114,26 @@ fn run_before_ai_round_start_inner(
         action_phase_team,
         &[],
     )?;
+    let granted_timers = conditions.granted_timers;
     append(&mut result, conditions.result);
+    if action_phase_team.is_some() && managers.fight_version() == FightVersion::V7 {
+        let ops = crate::engine::damage::heal_settlement::take_team_settlement_rule_ops(managers, 2);
+        append(
+            &mut result,
+            drain::run(managers, pool, catalog, determinism, context, ops)?,
+        );
+    }
     debug_assert!(pending_settlement.capacity_groups.is_empty());
     debug_assert!(split_losses.frames.is_empty());
     if let Some(team) = action_phase_team {
-        let duration = run_round_start_durations(
+        let timers = settlement_timers(
             managers,
-            pool,
-            catalog,
-            determinism,
-            context,
+            &owner_uids,
             &round_start_duration_snapshot,
-        )?;
+            &granted_timers,
+        );
+        let duration =
+            run_round_start_durations(managers, pool, catalog, determinism, context, &timers)?;
         let split = Side::Defender.is(team) && managers.fight_version() == FightVersion::V7;
         // The enemy side's own round start answers RoundStartCard buff acts too: 7-7's 数感
         // 11940011 (508#5) adds its moxie here, after the player's small round end and before the
@@ -157,6 +165,10 @@ fn run_before_ai_round_start_inner(
             run_action_phase_start(managers, pool, catalog, determinism, context, team)?,
         );
         append(&mut result, action_phase);
+        append(
+            &mut result,
+            run_rolled_weight_skills(managers, pool, catalog, determinism, context, team)?,
+        );
         if split {
             append(
                 &mut result,
@@ -165,6 +177,17 @@ fn run_before_ai_round_start_inner(
                     team,
                     &setup_owner_uids,
                     Some(drain::DefenderRoundStartPart::AfterPowerClear),
+                )?,
+            );
+        }
+        if Side::Defender.is(team) && managers.fight_version() == FightVersion::V7 {
+            // The enemy units' buff check (19104 …) runs here too, after the power clear: 6-21H's
+            // props cast 术式凭依 right after it (official 0415).
+            append(
+                &mut result,
+                drain::run_deferred_enemy_buff_sync(
+                    BattleAccess::new(managers, pool, catalog, determinism, context),
+                    &setup_owner_uids,
                 )?,
             );
         }
@@ -410,11 +433,14 @@ pub(crate) fn settle_round_start(
             )?,
         );
     }
+    let mut rolled_skills = DrainResult::default();
     let after_reaction_duration = if fight_version == FightVersion::V7 {
         append_round_phase(
             &mut settlement,
             run_action_phase_start(managers, pool, catalog, determinism, context, 1)?,
         );
+        rolled_skills =
+            run_rolled_weight_skills(managers, pool, catalog, determinism, context, 1)?;
         drain::run(
             managers,
             pool,
@@ -514,6 +540,7 @@ pub(crate) fn settle_round_start(
     if fight_version == FightVersion::V7 {
         append_round_phase(&mut sync_phase, late_setup);
         append(&mut fight_steps, settlement);
+        append(&mut fight_steps, rolled_skills);
         append(&mut fight_steps, after_reaction_duration);
         append(&mut fight_steps, sync_phase);
         append(&mut fight_steps, deferred_settlement_setup);

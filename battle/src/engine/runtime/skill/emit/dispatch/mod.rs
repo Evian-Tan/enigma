@@ -24,7 +24,7 @@ use crate::engine::{
             output::{BattleCommand, RuleOp},
             route::ConditionDriver,
         },
-        target::{TargetPool, TargetRequest, TargetResolver, request::SOURCE_TARGET_CODE},
+        target::{TargetPool, TargetRequest, TargetResolver, request::{OTHER_ALLIES_TARGET_CODE, SOURCE_TARGET_CODE}},
     },
 };
 

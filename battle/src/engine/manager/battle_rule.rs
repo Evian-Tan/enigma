@@ -16,11 +16,20 @@ pub struct ImmediateReservePromotionCommand {
     pub team_type: i32,
 }
 
+/// A 60007 WeightSkillGroup roll: shown at once, cast after the side's power clear.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WeightSkillSelectCommand {
+    pub source_uid: i64,
+    pub team: i32,
+    pub skill_id: i32,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct BattleRuleManager {
     owned_skills: Vec<(i64, i32)>,
     max_round: Option<i32>,
     immediate_reserve_promotion_teams: HashSet<i32>,
+    pending_weight_skills: Vec<WeightSkillSelectCommand>,
 }
 
 impl BattleRuleManager {
@@ -45,6 +54,7 @@ impl BattleRuleManager {
             owned_skills,
             max_round: catalog.battle_max_round(fight.battle_id.unwrap_or_default()),
             immediate_reserve_promotion_teams: HashSet::new(),
+            pending_weight_skills: Vec::new(),
         }
     }
 
@@ -63,6 +73,35 @@ impl BattleRuleManager {
                 self.owned_skills.push(owned);
             }
         }
+    }
+
+    pub fn select_weight_skill(
+        &mut self,
+        command: WeightSkillSelectCommand,
+    ) -> crate::engine::skill::rule::output::EffectMarker {
+        self.pending_weight_skills.push(command);
+        crate::engine::skill::rule::output::EffectMarker {
+            target_uid: 0,
+            effect_type: sonettobuf::effect_type_enum::EffectType::Skillweightselect as i32,
+            effect_num: command.skill_id,
+            effect_num1: None,
+            config_effect: 0,
+            reserve_id: None,
+            reserve_str: None,
+        }
+    }
+
+    /// The rolled skills waiting for this side's power clear, in roll order.
+    pub fn take_weight_skills(&mut self, team: i32) -> Vec<WeightSkillSelectCommand> {
+        let (taken, kept) = std::mem::take(&mut self.pending_weight_skills)
+            .into_iter()
+            .partition(|command| command.team == team);
+        self.pending_weight_skills = kept;
+        taken
+    }
+
+    pub fn remove_owned_skill(&mut self, owner_uid: i64, skill_id: i32) {
+        self.owned_skills.retain(|owned| *owned != (owner_uid, skill_id));
     }
 
     pub fn max_round(&self) -> Option<i32> {

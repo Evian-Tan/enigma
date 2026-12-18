@@ -287,6 +287,8 @@ pub enum HpCommand {
     SettleAccumulatedDamage(HpDamage),
     Lose(HpLoss),
     OriginDamage(HpLoss),
+    /// A life loss that the target's own shields absorb first: 卡卡尼亚's 60039 self-loss and
+    /// the share she takes for an ally (AbsorbHurt).
     PayCost(HpLoss),
     Kill(HpKill),
     Heal(HpHeal),
@@ -458,6 +460,17 @@ impl HpChanges {
                 .unwrap_or_default()
     }
 
+    /// Damage that came off HP, without what shields took.
+    pub fn applied_hp_damage(&self) -> i32 {
+        if self.kill.is_some() {
+            return 0;
+        }
+        self.hp
+            .filter(HpChange::is_loss)
+            .map(|change| change.delta.saturating_abs())
+            .unwrap_or_default()
+    }
+
     pub fn events(&self) -> Vec<BattleEvent> {
         let mut events = Vec::with_capacity(3);
         let share_count = self
@@ -561,6 +574,7 @@ impl HpChanges {
                             .unwrap_or_default(),
                     ),
                 career_restraint: damage.hurt.career_restraint,
+                is_crit: damage.effect_kind == DamageEffectKind::Critical,
                 damage_from: damage.hurt.damage_from,
                 typed_attack: damage.typed_attack,
                 share_count,
@@ -641,6 +655,7 @@ pub struct HpManager {
     skill_damage_taken: HashMap<(i64, i64), i32>,
     total_damage_dealt: HashMap<i64, i64>,
     total_damage_taken: HashMap<i64, i64>,
+    round_damage_baseline: HashMap<i64, i64>,
     total_healing_done: HashMap<i64, i64>,
     order: Vec<i64>,
 }

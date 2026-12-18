@@ -79,9 +79,13 @@ impl TargetResolver {
                 .first()
                 .map(|entity| entity.uid)
         } else {
-            current
-                .field_enemies(source_uid)
-                .first()
+            // A main monster before the stage's special units: 4-13's cards on a fallen -7 go on
+            // to -8, not the 物资补给 crate -11 (official 0607 R6).
+            let enemies = current.field_enemies(source_uid);
+            enemies
+                .iter()
+                .find(|entity| !managers.entity.is_stage_special(entity.uid))
+                .or_else(|| enemies.first())
                 .map(|entity| entity.uid)
         }
     }
@@ -198,6 +202,7 @@ impl TargetResolver {
                 | TargetRule::RandomEnemyByRng
                 | TargetRule::RandomEnemy
                 | TargetRule::BurnPriorityEnemy
+                | TargetRule::SelectedAndAdjacentEnemies
         ) && (action || rule != TargetRule::BurnPriorityEnemy)
             && let Some(targets) =
                 determinism.take_skill_targets(skill_id, source_uid, request.code)
@@ -391,6 +396,7 @@ impl TargetResolver {
                     .into_iter()
                     .collect()
             }
+            TargetRule::LowestExPointEnemy => lowest_ex_point(&pool.field_enemies(source_uid)),
             TargetRule::SecondaryEnemies => {
                 secondary_targets(&pool.field_enemies(source_uid), context)
             }
@@ -423,6 +429,18 @@ impl TargetResolver {
                 at_position(&pool.field_enemies(source_uid), position)
             }
             TargetRule::RandomEnemy => random_enemy(&pool.field_enemies(source_uid), context),
+            TargetRule::SelectedAndAdjacentEnemies => {
+                let enemies = pool.field_enemies(source_uid);
+                let mut targets = selected_target(pool, source_uid, context);
+                targets.truncate(1);
+                if targets.is_empty() {
+                    targets.extend(enemies.first().map(|enemy| enemy.uid));
+                }
+                if let Some(&center) = targets.first() {
+                    targets.extend(adjacent_allies(&enemies, center));
+                }
+                targets
+            }
             TargetRule::EnemyWithSourceModelLabel => enemy_with_source_model_label(
                 &pool.field_enemies(source_uid),
                 pool.entity(source_uid),

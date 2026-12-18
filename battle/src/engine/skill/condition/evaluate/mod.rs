@@ -281,7 +281,9 @@ pub(super) fn counts_as_ultimate(
         managers,
         context.active_skill_id,
         caster,
-    ) || (context.active_skill_mode == crate::engine::skill::action::SkillExecutionMode::Active
+    ) || (context.active_skill_was_ultimate == Some(true)
+        && caster.uid == context.active_skill_source_uid)
+        || (context.active_skill_mode == crate::engine::skill::action::SkillExecutionMode::Active
         && managers
             .catalog()
             .skill_is_unowned_ultimate_of_model(context.active_skill_id, caster.model_id))

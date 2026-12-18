@@ -331,6 +331,89 @@ fn reads_a_connection_opened_before_the_capture_the_right_way_round() {
 }
 
 #[test]
+fn keeps_runs_of_commands_missing_from_the_protocol() {
+    // The 4.0 client's order on 12-17 (official-20261217-1046-4.0-login): two new commands back
+    // to back at login, five 13387s with a GetServerTime after every one or three, and 12115 and
+    // two -327s around single GetServerTimes, whose replies run to 1 KB. No packet may be lost.
+    let time = CmdId::GetServerTimeCmd as i16;
+    let reply = sonettobuf::GetServerTimeReply {
+        server_time: Some(1_797_522_457_668),
+        offset_time: Some(-18_000_000),
+    }
+    .encode_to_vec();
+    let act = [0x08, 0xc5, 0x6d, 0x10, 0x01];
+    let ids = [0x08, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01];
+    let up_order: &[(i16, &[u8])] = &[
+        (time, &[]),
+        (time, &[]),
+        (time, &[]),
+        (22890, &[]),
+        (15010, &[]),
+        (time, &[]),
+        (13387, &act),
+        (time, &[]),
+        (13387, &act),
+        (13387, &act),
+        (13387, &act),
+        (time, &[]),
+        (13387, &act),
+        (time, &[]),
+        (time, &[]),
+        (12115, &[]),
+        (time, &[]),
+        (-327, &ids),
+        (-327, &ids),
+        (time, &[]),
+        (time, &[]),
+    ];
+    let (big, bigger, biggest) = (vec![0x5a; 528], vec![0x5b; 1022], vec![0x5c; 1284]);
+    let down_order: &[(i16, &[u8])] = &[
+        (time, &reply),
+        (time, &reply),
+        (time, &reply),
+        (22890, &[]),
+        (15010, &[0x0a, 0x00]),
+        (time, &reply),
+        (12115, &big),
+        (time, &reply),
+        (-327, &bigger),
+        (-327, &biggest),
+        (time, &reply),
+        (time, &reply),
+    ];
+    // A stream has to open with three known packets to be taken for a game connection.
+    let mut up = Vec::new();
+    for (n, (command, body)) in up_order.iter().enumerate() {
+        up.extend(client_packet(n as i32, *command, n as u8, body));
+    }
+    let mut down = Vec::new();
+    for (n, (command, body)) in down_order.iter().enumerate() {
+        down.extend(server_packet(*command, 0, n as u8, n as u8, body));
+    }
+    let mut file = Pcapng::new();
+    file.tcp(true, 50, SYN, &[]);
+    file.tcp(false, 70, SYN | ACK, &[]);
+    file.tcp(true, 51, ACK | PSH, &up);
+    file.tcp(false, 71, ACK | PSH, &down);
+
+    let (dir, out, summary) = decode("unknown_runs", &file.bytes);
+    let common = names(&out.join("decoded/common"));
+    let count = |suffix: &str| common.iter().filter(|name| name.ends_with(suffix)).count();
+    assert_eq!(count("_GetServerTimeRequest.json"), 11, "{summary}");
+    assert_eq!(count("_GetServerTimeReply.json"), 7, "{summary}");
+    assert!(summary.contains("unknown commands:     15"), "{summary}");
+    assert!(
+        summary.contains("client -> server: 21 packets, 10 with unknown commands, 0 bytes skipped in 0 resyncs"),
+        "{summary}"
+    );
+    assert!(
+        summary.contains("server -> client: 12 packets, 5 with unknown commands, 0 bytes skipped in 0 resyncs"),
+        "{summary}"
+    );
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
 fn starts_in_the_middle_of_a_stream_and_resyncs() {
     let cards = CardInfoPush {
         act_point: Some(1),
@@ -537,6 +620,10 @@ fn maps_commands_to_message_types() {
     assert_eq!(
         message_names("GetBlockPackageInfoRequsetCmd"),
         (Some("GetBlockPackageInfoRequset"), Some("GetBlockPackageInfoReply"))
+    );
+    assert_eq!(
+        message_names("RecordDialogInfoCmd"),
+        (Some("RecordDialogInfoRequest"), Some("RecordDialogInfoReplay"))
     );
     let (exact, by_suffix, unmapped) = MAPPING_STATS;
     eprintln!("mapping: {exact} exact, {by_suffix} by suffix, {unmapped} unmapped");

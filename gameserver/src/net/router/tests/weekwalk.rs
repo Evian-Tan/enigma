@@ -428,6 +428,7 @@ async fn fight_end_victory_advances_weekwalk() {
     let packet = packets.recv().await.unwrap();
     let actual = match &packet {
         CommandPacket::Reply { cmd_id, .. } | CommandPacket::Push { cmd_id, .. } => *cmd_id,
+        CommandPacket::RawReply { cmd_id, .. } => panic!("unexpected raw reply {cmd_id}"),
     };
     let CommandPacket::Push {
         cmd_id: CmdId::WeekwalkInfoUpdatePushCmd,
@@ -678,6 +679,7 @@ async fn dungeon_end_victory_advances_weekwalk_without_dungeon_settlement() {
     let packet = packets.recv().await.unwrap();
     let actual = match &packet {
         CommandPacket::Reply { cmd_id, .. } | CommandPacket::Push { cmd_id, .. } => *cmd_id,
+        CommandPacket::RawReply { cmd_id, .. } => panic!("unexpected raw reply {cmd_id}"),
     };
     let CommandPacket::Push {
         cmd_id: CmdId::WeekwalkInfoUpdatePushCmd,

@@ -1012,6 +1012,7 @@ fn target_attacked_passive_and_be_attacked_buff_act_share_one_hit_payload() {
         resolved_damage: 50,
         shield_absorbed: 0,
         career_restraint: false,
+        is_crit: false,
         damage_from: crate::engine::manager::hp::HurtDamageFromType::Skill,
         typed_attack: None,
         share_count: 0,

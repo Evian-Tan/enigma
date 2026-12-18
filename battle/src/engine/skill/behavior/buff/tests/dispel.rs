@@ -146,27 +146,27 @@ fn purify_all_uses_every_argument_as_a_removable_status() {
 }
 
 #[test]
-fn disperse_unknown_status_arguments_are_exact_buff_ids() {
-    let behavior = ParsedBehavior::from_spec(
-        crate::engine::skill::behavior::classify::BehaviorSpec::new(30009, "Disperse2"),
-        vec![9290109],
-        vec!["9290109".into()],
-    );
+fn disperse_unknown_status_arguments_are_buff_ids() {
+    // 30004 removes the exact buff; 30009 also the buffs typed under the id (9-15H 阿莱夫's
+    // `30009#926000051` takes 926000051/52/53, official 0145).
+    for (opcode, selector) in [
+        (30004, BuffRemoveSelector::ExactId(9290109)),
+        (30009, BuffRemoveSelector::IdOrType(9290109)),
+    ] {
+        let behavior = ParsedBehavior::from_spec(
+            crate::engine::skill::behavior::classify::BehaviorSpec::new(opcode, "Disperse2"),
+            vec![9290109],
+            vec!["9290109".into()],
+        );
 
-    let commands = dispel_commands(11, &behavior).unwrap();
+        let commands = dispel_commands(11, &behavior).unwrap();
 
-    assert!(matches!(
-        commands.as_slice(),
-        [BuffCommand::Remove(BuffRemove {
-            target_uid: 11,
-            selector: BuffRemoveSelector::ExactId(9290109),
-            ..
-        })]
-    ));
-    let BuffCommand::Remove(command) = &commands[0] else {
-        unreachable!();
-    };
-    assert!(command.origin.key.matches(30009, "Disperse2"));
+        let [BuffCommand::Remove(command)] = commands.as_slice() else {
+            panic!("expected one remove for {opcode}");
+        };
+        assert_eq!((command.target_uid, command.selector), (11, selector));
+        assert!(command.origin.key.matches(opcode, "Disperse2"));
+    }
 }
 
 #[test]

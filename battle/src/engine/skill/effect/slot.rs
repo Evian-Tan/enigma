@@ -280,15 +280,27 @@ impl SkillEffectSlot {
         let [condition] = self.conditions.as_slice() else {
             return None;
         };
-        (key.matches(condition.opcode, &condition.type_name)
+        // Its after-hit twin 57210 "target lacks the buff" waits for the hit too: 9-8H 囚犯的黑影's
+        // 为秩序 426000221 gains 激昂 after its damage, so the shield takes the whole hit
+        // (official 0135 R1/R6).
+        let present = key.matches(condition.opcode, &condition.type_name)
             && matches!(
                 condition.kind,
                 ParsedConditionKind::BuffId {
                     mode: BuffConditionMode::Present,
                     ..
                 }
-            ))
-        .then_some(phase)
+            );
+        let absent = condition.opcode == 57210
+            && condition.type_name == "NoBuffId"
+            && matches!(
+                condition.kind,
+                ParsedConditionKind::BuffId {
+                    mode: BuffConditionMode::Absent,
+                    ..
+                }
+            );
+        (present || absent).then_some(phase)
     }
 
     pub(crate) fn completion(&self) -> Result<Option<SubscriptionKey>, RouteError> {

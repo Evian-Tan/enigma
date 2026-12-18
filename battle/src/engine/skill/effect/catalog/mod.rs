@@ -255,6 +255,27 @@ impl SkillEffectCatalog {
         RuleLimitOwner::from_slot(owner)
     }
 
+    /// Every 60043 AddBuffByWeight slot: (effect id, slot, key, buff ids it can pick).
+    pub fn weighted_buff_rules(
+        &self,
+    ) -> Vec<(i32, u8, crate::engine::skill::rule::DefinitionKey, Vec<i32>)> {
+        let mut rules = self
+            .effects
+            .values()
+            .flat_map(|entry| entry.parsed.slots.iter())
+            .filter_map(|slot| {
+                let definition = crate::engine::skill::behavior::registry::find(&slot.behavior)?;
+                if definition.kind != BehaviorKind::AddBuffByWeight {
+                    return None;
+                }
+                let pool = crate::engine::skill::behavior::buff::weighted_buff_pool(&slot.behavior)?;
+                Some((slot.behavior.effect_id, slot.behavior.slot, definition.key, pool))
+            })
+            .collect::<Vec<_>>();
+        rules.sort_by_key(|(effect_id, slot, _, _)| (*effect_id, *slot));
+        rules
+    }
+
     pub fn random_self_conduit_ex_point_skills(&self) -> Vec<(i32, i32)> {
         let mut skills = self
             .effects

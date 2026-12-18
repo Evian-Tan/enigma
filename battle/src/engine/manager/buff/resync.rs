@@ -124,8 +124,84 @@ impl BuffManager {
         true
     }
 
+    /// Replay resync: our copy `stale_uid` is the captured `kept_uid` numbered differently; the
+    /// captured copy inherits what ours recorded at grant (DoT snapshots), then ours goes.
+    pub(crate) fn resync_replace_copy(
+        &mut self,
+        target_uid: i64,
+        stale_uid: i64,
+        kept_uid: Option<i64>,
+    ) -> bool {
+        if let Some(kept_uid) = kept_uid.filter(|kept_uid| {
+            self.buffs
+                .iter()
+                .any(|active| active.owner_uid == target_uid && active.buff.uid == Some(*kept_uid))
+        }) {
+            fn rekey<K: std::hash::Hash + Eq + Clone, V>(
+                map: &mut std::collections::HashMap<K, V>,
+                from: impl Fn(&K) -> Option<K>,
+            ) {
+                let moved = map
+                    .keys()
+                    .filter_map(|key| from(key).map(|to| (key.clone(), to)))
+                    .collect::<Vec<_>>();
+                for (old, new) in moved {
+                    if !map.contains_key(&new)
+                        && let Some(value) = map.remove(&old)
+                    {
+                        map.insert(new, value);
+                    }
+                }
+            }
+            rekey(&mut self.act_states, |(uid, act)| (*uid == stale_uid).then_some((kept_uid, *act)));
+            rekey(&mut self.act_values, |(uid, act)| (*uid == stale_uid).then_some((kept_uid, *act)));
+            rekey(&mut self.grant_values, |(uid, act)| {
+                (*uid == stale_uid).then_some((kept_uid, *act))
+            });
+            rekey(&mut self.attr_snapshots, |(uid, owner, attr)| {
+                (*uid == stale_uid).then_some((kept_uid, *owner, *attr))
+            });
+        }
+        self.resync_observed_removed(target_uid, stale_uid)
+    }
+
     pub(crate) fn finish_observed_resync(&mut self) {
         self.reconcile_transition_progress();
+        self.order_owner_copies_by_uid();
+    }
+
+    /// A holder's buffs settle oldest uid first: official 1100 (6-10) R7 ticked 兔毛手袋's 301802
+    /// (uid 1286) before her 圣火 4150001 (uid 1307), and another hero's 圣火 1340 before her
+    /// 301801 1451. A copy the resync renumbered keeps its old slot, so put each holder's copies
+    /// back in uid order within the slots that holder already occupies.
+    fn order_owner_copies_by_uid(&mut self) {
+        let mut owners = Vec::new();
+        for active in &self.buffs {
+            if !owners.contains(&active.owner_uid) {
+                owners.push(active.owner_uid);
+            }
+        }
+        for owner_uid in owners {
+            let slots = self
+                .buffs
+                .iter()
+                .enumerate()
+                .filter(|(_, active)| active.owner_uid == owner_uid)
+                .map(|(index, _)| index)
+                .collect::<Vec<_>>();
+            let mut ordered = slots.clone();
+            ordered.sort_by_key(|index| self.buffs[*index].buff.uid.unwrap_or(i64::MAX));
+            if ordered == slots {
+                continue;
+            }
+            let moved = ordered
+                .iter()
+                .map(|index| self.buffs[*index].clone())
+                .collect::<Vec<_>>();
+            for (slot, active) in slots.into_iter().zip(moved) {
+                self.buffs[slot] = active;
+            }
+        }
     }
 }
 

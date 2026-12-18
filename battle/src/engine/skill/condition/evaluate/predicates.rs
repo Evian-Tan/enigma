@@ -42,6 +42,25 @@ pub(super) fn condition_kind_matches(
         } => {
             super::super::lifecycle::interval_matches(context.current_round, *start_round, *period)
         }
+        ParsedConditionKind::OwnerRoundInterval {
+            start_round,
+            period,
+        } => {
+            let first_round = match (managers, pool.team_type(source_uid)) {
+                (Some(managers), Some(2)) => managers.wave.first_full_round(),
+                _ => 1,
+            };
+            super::super::lifecycle::interval_matches(
+                context.current_round - first_round + 1,
+                *start_round,
+                *period,
+            )
+        }
+        // Read at RoundTransitionStart with the entered round, so the completed round is one less.
+        ParsedConditionKind::WaveRound { wave, wave_round } => managers.is_some_and(|managers| {
+            managers.wave.current_wave() == *wave
+                && context.current_round - 1 - managers.wave.first_full_round() + 1 == *wave_round
+        }),
         ParsedConditionKind::RoundStartInterval {
             start_round,
             period,
@@ -253,6 +272,20 @@ pub(super) fn condition_kind_matches(
                 managers,
             )
         }
+        ParsedConditionKind::LifeMoreThanTarget => {
+            crate::engine::skill::condition::hp::ratio_above_other_target(
+                source_uid,
+                condition_targets,
+                managers,
+            )
+        }
+        ParsedConditionKind::LifeLessThanTarget => {
+            crate::engine::skill::condition::hp::ratio_below_target(
+                source_uid,
+                condition_targets,
+                managers,
+            )
+        }
         ParsedConditionKind::PerHp { interval_permille } => {
             resources::per_hp(interval_permille, condition_targets, managers)
         }
@@ -296,6 +329,12 @@ pub(super) fn condition_kind_matches(
             resources::ex_point(compare, threshold, condition_targets, managers)
         }
         ParsedConditionKind::ExPointFull => resources::ex_point_full(condition_targets, managers),
+        ParsedConditionKind::ZeroHurt => managers.is_some_and(|managers| {
+            !condition_targets.is_empty()
+                && condition_targets
+                    .iter()
+                    .all(|uid| managers.hp.damage_taken_this_round(*uid) == 0)
+        }),
         ParsedConditionKind::ExSkillLevel(level) => condition_targets.iter().any(|uid| {
             pool.entity(*uid)
                 .is_some_and(|entity| entity.ex_skill_level == *level)
@@ -627,17 +666,22 @@ pub(super) fn condition_kind_matches(
             pool.entity(attacker_uid)
                 .is_some_and(|attacker| attacker.damage_type == *damage_type)
         }
-        ParsedConditionKind::IncomingRealityAttack => {
+        ParsedConditionKind::IncomingRealityAttack | ParsedConditionKind::IncomingMentalAttack => {
+            let wanted = if matches!(kind, ParsedConditionKind::IncomingRealityAttack) {
+                crate::engine::skill::target::EntityDamageType::Reality
+            } else {
+                crate::engine::skill::target::EntityDamageType::Mental
+            };
             let attacker_uid = if context.hit_source_uid == 0 && context.active_skill_is_attack {
                 context.active_skill_source_uid
             } else {
                 context.hit_source_uid
             };
-            pool.entity(attacker_uid).is_some_and(|attacker| {
-                attacker.damage_type == crate::engine::skill::target::EntityDamageType::Reality
-            })
+            pool.entity(attacker_uid)
+                .is_some_and(|attacker| attacker.damage_type == wanted)
         }
         ParsedConditionKind::AttackCrit => context.action_crit_count > 0,
+        ParsedConditionKind::HitNotCrit => context.hit_is_crit == Some(false),
         ParsedConditionKind::PerTeamEntityCritical => context.action_direct_criticals.count() > 0,
         ParsedConditionKind::BeforeCrit => context.action_crit_count > 0,
         ParsedConditionKind::TargetGuardBroken => context.action_guard_break_count > 0,

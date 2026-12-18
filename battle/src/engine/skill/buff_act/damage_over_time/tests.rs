@@ -220,6 +220,93 @@ fn poison_tick_emits_its_registered_marker_before_the_damage() {
 }
 
 #[test]
+fn layered_poison_ticks_once_per_layer() {
+    // Official 1146 (10-21): 【蚀骨】 110200101 is one buff whose layer grows, and each round end
+    // it ticks as many times as it has layers, a marker and a hit each time.
+    crate::test_support::init_config();
+    let fight = Fight {
+        attacker: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(10),
+                attr: Some(sonettobuf::HeroAttribute {
+                    attack: Some(1_000),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        defender: Some(FightTeam {
+            entitys: vec![FightEntityInfo {
+                uid: Some(-1),
+                team_type: Some(2),
+                current_hp: Some(10_000),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let mut managers = BattleManagers::seeded(&fight);
+    let pool = TargetPool::from_fight(&fight);
+    let grant = || {
+        crate::engine::manager::buff::BuffCommand::Grant(crate::engine::manager::buff::BuffGrant {
+            origin: crate::engine::skill::rule::CommandOrigin {
+                domain: crate::engine::skill::rule::RuleDomain::Behavior,
+                key: crate::engine::skill::rule::DefinitionKey::new(1, "AddBuff"),
+            },
+            source_uid: 10,
+            target_uid: -1,
+            buff_id: 110200101,
+            amount: None,
+            occurrences: 1,
+            child_uid_reservations: 0,
+            extra_rounds: 0,
+        })
+    };
+    let buff_uid = managers.execute_buff(grant()).unwrap().change.added.unwrap().buff.uid.unwrap();
+    managers.execute_buff(grant()).unwrap();
+    managers.execute_buff(grant()).unwrap();
+    let stacks = managers.buff.dot_stack_damages(-1, 803, buff_uid).unwrap();
+    assert_eq!(stacks.len(), 3, "{stacks:?}");
+    let subscriber = BuffActSubscriber {
+        owner_uid: -1,
+        source_uid: 10,
+        buff_uid,
+        buff_id: 110200101,
+        team_type: 2,
+        owner_alive: true,
+        amount: 3,
+        key: SubscriptionKey::new(
+            EventKind::RoundEnd,
+            crate::engine::skill::rule::DefinitionKey::new(803, "Poison"),
+        ),
+        act_type: "Poison".to_owned(),
+        effect_time: 302,
+        effect_condition: 0,
+        args: vec![50, 0],
+        raw: "803#50#0".to_owned(),
+    };
+
+    let ops =
+        periodic_tick_rule_ops(&managers, &pool, &mut RoundDeterminism::default(), &subscriber);
+    let markers = ops
+        .iter()
+        .filter(|op| matches!(op, RuleOp::BuffFeatureMarker { buff_act_id: 803, .. }))
+        .count();
+    let hits: Vec<i32> = ops
+        .iter()
+        .filter_map(|op| match op {
+            RuleOp::Command(BattleCommand::Hp(HpCommand::Damage(damage))) => Some(damage.amount),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(markers, 3, "{ops:?}");
+    assert_eq!(hits.len(), 3, "{ops:?}");
+    assert!(hits.iter().all(|amount| *amount == hits[0] && *amount > 0), "{hits:?}");
+}
+
+#[test]
 fn layered_dot_emits_one_current_hp_settlement_per_stack() {
     let fight = Fight {
         defender: Some(FightTeam {

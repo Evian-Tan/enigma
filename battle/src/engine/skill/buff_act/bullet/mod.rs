@@ -62,6 +62,15 @@ fn recipients(
     subscriber: &BuffActSubscriber,
     counted: bool,
 ) -> RecipientScope {
+    // `503#1#X` grants the main target only: every described one says 主目标, e.g. 3-15's
+    // 锋芒初显 25581 (`503#1#4101|702#2#25582`, 「攻击赋予主目标【麻痹】」) paralysed just the
+    // main target of each 振奋激昂·红弩箭 attack (official 1124 R11).
+    if matches!(subscriber.args.as_slice(), [1, _])
+        && !counted
+        && subscriber.key.definition.opcode == 503
+    {
+        return RecipientScope::Primary;
+    }
     if counted
         && matches!(subscriber.args.as_slice(), [1, _])
         && managers

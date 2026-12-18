@@ -66,6 +66,56 @@ pub(super) fn supports_random_skill(behavior: &ParsedBehavior) -> bool {
     )
 }
 
+pub(super) fn supports_weight_skill_group(behavior: &ParsedBehavior) -> bool {
+    weight_skill_groups(behavior).is_some()
+}
+
+/// `weight,skill,skill,...` groups of 60007 WeightSkillGroup (9-11's die: 30 groups of 6 faces).
+fn weight_skill_groups(behavior: &ParsedBehavior) -> Option<Vec<(usize, Vec<i32>)>> {
+    let groups = behavior
+        .raw_args
+        .iter()
+        .map(|raw| {
+            let mut parts = raw.split(',').map(|part| part.trim().parse::<i64>().ok());
+            let weight = usize::try_from(parts.next()??).ok()?;
+            let skills = parts
+                .map(|part| i32::try_from(part?).ok().filter(|skill| *skill > 0))
+                .collect::<Option<Vec<_>>>()?;
+            (!skills.is_empty()).then_some((weight, skills))
+        })
+        .collect::<Option<Vec<_>>>()?;
+    (!groups.is_empty() && groups.iter().any(|(weight, _)| *weight > 0)).then_some(groups)
+}
+
+/// One weighted group, then one of its entries; a replay hands in the official roll.
+fn choose_weight_group_skill(
+    determinism: &mut RoundDeterminism,
+    behavior: &ParsedBehavior,
+) -> Option<i32> {
+    let groups = weight_skill_groups(behavior)?;
+    let mut candidates = Vec::new();
+    for skill_id in groups.iter().flat_map(|(_, group)| group.iter().copied()) {
+        if !candidates.contains(&skill_id) {
+            candidates.push(skill_id);
+        }
+    }
+    if let Some(skill_id) = determinism.take_random_skill(&candidates) {
+        return Some(skill_id);
+    }
+    if determinism.has_scripted_random_skill(&candidates) {
+        return None;
+    }
+    let mut roll =
+        determinism.lua_random_index(groups.iter().map(|(weight, _)| *weight).sum::<usize>())?;
+    let group = groups.iter().find(|(weight, _)| {
+        let hit = roll < *weight;
+        roll = roll.saturating_sub(*weight);
+        hit
+    })?;
+    let index = determinism.lua_random_index(group.1.len())?;
+    group.1.get(index).copied()
+}
+
 pub(super) fn supports_drive(behavior: &ParsedBehavior) -> bool {
     matches!(behavior.args.as_slice(), [1, 1, 0])
 }
@@ -202,9 +252,22 @@ impl BehaviorHandler for Handler {
             {
                 return Some(Vec::new());
             }
+            // A skill that casts itself once more ("额外释放一次") does it once: the repeat does
+            // not repeat again. 9-6 厄险 废稿纸 526000312 under 【解脱】 (`19203#526000341` →
+            // `50008#526000312#1`): official 2221 R2 shows one nested 526000312, we chained 21.
+            let self_repeat = skill_id == context.active_skill_id;
+            if self_repeat
+                && context.target.active_skill_trigger
+                    == crate::engine::skill::action::SkillTrigger::SelfRepeat
+            {
+                return Some(Vec::new());
+            }
             let target = direct::aim(&context, slot, catalog, skill_id);
             let mut cast = defeat_counter::cast(&context, slot, skill_id, target)
                 .unwrap_or_else(|| direct::cast(&context, skill_id, target));
+            if self_repeat && let RuleOp::Skill(invocation) = &mut cast {
+                invocation.trigger = crate::engine::skill::action::SkillTrigger::SelfRepeat;
+            }
             attach_enemy_ultimate_payment(&context, &slot.behavior, skill_id, &mut cast);
             return Some(vec![cast]);
         }
@@ -686,6 +749,20 @@ impl BehaviorHandler for Handler {
                 invocation.mode = crate::engine::skill::action::SkillExecutionMode::Active;
                 Some(vec![RuleOp::Skill(invocation)])
             }
+            BehaviorKind::WeightSkillGroup => {
+                let Some(skill_id) = choose_weight_group_skill(context.determinism, behavior)
+                else {
+                    return Some(Vec::new());
+                };
+                let team = context.pool.team_type(context.source_uid)?;
+                Some(vec![RuleOp::Command(BattleCommand::WeightSkillSelect(
+                    crate::engine::manager::battle_rule::WeightSkillSelectCommand {
+                        source_uid: context.source_uid,
+                        team,
+                        skill_id,
+                    },
+                ))])
+            }
             BehaviorKind::Drive => {
                 let Some(skill_id) =
                     choose_drive_skill(context.pool, context.target_uid, context.determinism)
@@ -796,8 +873,11 @@ impl BehaviorHandler for Handler {
     }
 
     fn output_owner(behavior: &ParsedBehavior, op: &RuleOp, _index: usize) -> Option<OutputOwner> {
-        (behavior.spec.kind == BehaviorKind::ConsumeTargetBuffUseSkill
+        // The die's roll is a step of its own, not the rule skill's (official 0140: act 0).
+        ((behavior.spec.kind == BehaviorKind::ConsumeTargetBuffUseSkill
             && matches!(op, RuleOp::Command(BattleCommand::Buff(_))))
+            || (behavior.spec.kind == BehaviorKind::WeightSkillGroup
+                && matches!(op, RuleOp::Command(BattleCommand::WeightSkillSelect(_)))))
         .then_some(OutputOwner::Parent)
     }
 
@@ -840,6 +920,17 @@ fn references(behavior: &ParsedBehavior) -> RuleReferences {
             .into_iter()
             .map(|(skill_id, _)| skill_id)
             .collect(),
+        BehaviorKind::WeightSkillGroup => {
+            let mut skills = Vec::new();
+            for (_, group) in weight_skill_groups(behavior).unwrap_or_default() {
+                for skill_id in group {
+                    if !skills.contains(&skill_id) {
+                        skills.push(skill_id);
+                    }
+                }
+            }
+            skills
+        }
         BehaviorKind::CrystalReuse => behavior.arg(1).into_iter().collect(),
         _ => Vec::new(),
     };

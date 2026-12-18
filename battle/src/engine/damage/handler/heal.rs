@@ -49,6 +49,7 @@ pub(super) fn noncritical_ops(
             rate: *rate,
             config_effect: behavior.config_effect,
             healing_done: attack_healing_done(&context.modifiers.attack_attributes),
+            critical: None,
         };
         return Some(
             (0..repeats)
@@ -82,7 +83,7 @@ pub(super) fn noncritical_ops(
     )
 }
 
-fn attack_healing_done(attributes: &[(AttrId, i32)]) -> i32 {
+pub(super) fn attack_healing_done(attributes: &[(AttrId, i32)]) -> i32 {
     attributes
         .iter()
         .filter(|(attr, _)| *attr == AttrId::HealingDone)

@@ -105,7 +105,21 @@ pub fn damage_rule_ops(
     determinism: &mut RoundDeterminism,
     subscriber: &BuffActSubscriber,
 ) -> Vec<RuleOp> {
-    let Some(damage) = damage_rule_op(managers, pool, determinism, subscriber, false) else {
+    tick_rule_ops(managers, pool, determinism, subscriber, None)
+}
+
+/// One tick: the act's marker, then its damage. `poison_stack` replaces the poison's summed
+/// damage with one stack's.
+fn tick_rule_ops(
+    managers: &BattleManagers,
+    pool: &TargetPool,
+    determinism: &mut RoundDeterminism,
+    subscriber: &BuffActSubscriber,
+    poison_stack: Option<i32>,
+) -> Vec<RuleOp> {
+    let Some(damage) =
+        damage_rule_op_with(managers, pool, determinism, subscriber, false, poison_stack)
+    else {
         return Vec::new();
     };
     let mut ops = Vec::new();
@@ -171,10 +185,40 @@ pub fn periodic_tick_rule_ops(
     determinism: &mut RoundDeterminism,
     subscriber: &BuffActSubscriber,
 ) -> Vec<RuleOp> {
-    damage_rule_ops(managers, pool, determinism, subscriber)
+    poison_stack_ticks(managers, pool, determinism, subscriber)
+        .unwrap_or_else(|| damage_rule_ops(managers, pool, determinism, subscriber))
         .into_iter()
         .map(shielded_tick)
         .collect()
+}
+
+/// A layered poison ticks once per layer at its stack's damage: official 1146 (10-21) 【蚀骨】
+/// 110200101 (`803#50#0`, one buff whose layer grows) ticks 3, 4 ... 14 times a round, each time
+/// with its own marker (213) and hit (130), as many as the holder's layers. Separate poison copies
+/// (31100143, 21231) already tick once each; a single-stack poison is unchanged.
+fn poison_stack_ticks(
+    managers: &BattleManagers,
+    pool: &TargetPool,
+    determinism: &mut RoundDeterminism,
+    subscriber: &BuffActSubscriber,
+) -> Option<Vec<RuleOp>> {
+    if !matches!(
+        DamageOverTimeKind::from_subscriber(subscriber),
+        Some(DamageOverTimeKind::Poison)
+    ) {
+        return None;
+    }
+    let stacks = managers.buff.dot_stack_damages(
+        subscriber.owner_uid,
+        subscriber.key.definition.opcode,
+        subscriber.buff_uid,
+    )?;
+    (stacks.len() > 1).then(|| {
+        stacks
+            .into_iter()
+            .flat_map(|damage| tick_rule_ops(managers, pool, determinism, subscriber, Some(damage)))
+            .collect()
+    })
 }
 
 /// 925 【清洗】: one tick per holder action. A hidden helper skill (no skill-table icon) is no
@@ -214,8 +258,27 @@ pub fn round_end_dot_rule_ops(
             .map(shielded_tick)
             .collect()
     } else {
+        // Official 1312 (10-19) R5: 90221's 202 tick (`202#1#100#100#0#101#100`) left 0 under
+        // 炼金容器's shield as well.
         damage_rule_ops(managers, pool, determinism, subscriber)
+            .into_iter()
+            .map(shielded_tick)
+            .collect()
     }
+}
+
+/// 203 Dot ticks go into shields too: official 1312 (10-19) R5, 5051 (`203#0#102#1000`) and
+/// 90231 left 0 on shielded heroes and 156 on 维拉 once her shield ran out.
+pub fn shielded_dot_rule_ops(
+    managers: &BattleManagers,
+    pool: &TargetPool,
+    determinism: &mut RoundDeterminism,
+    subscriber: &BuffActSubscriber,
+) -> Vec<RuleOp> {
+    damage_rule_ops(managers, pool, determinism, subscriber)
+        .into_iter()
+        .map(shielded_tick)
+        .collect()
 }
 
 pub fn layered_damage_rule_ops(
@@ -237,6 +300,17 @@ pub(crate) fn damage_rule_op(
     determinism: &mut RoundDeterminism,
     subscriber: &BuffActSubscriber,
     remaining_duration: bool,
+) -> Option<RuleOp> {
+    damage_rule_op_with(managers, pool, determinism, subscriber, remaining_duration, None)
+}
+
+fn damage_rule_op_with(
+    managers: &BattleManagers,
+    pool: &TargetPool,
+    determinism: &mut RoundDeterminism,
+    subscriber: &BuffActSubscriber,
+    remaining_duration: bool,
+    poison_stack: Option<i32>,
 ) -> Option<RuleOp> {
     let kind = DamageOverTimeKind::from_subscriber(subscriber)?;
     if matches!(kind, DamageOverTimeKind::Burn)
@@ -265,11 +339,29 @@ pub(crate) fn damage_rule_op(
                 subscriber.buff_uid,
             )?
         }
+        // The amount recorded at the grant; a Dot restored from the wire (a seeded or resumed
+        // fight) has no record, so it reads its applier's attribute now (official 2205, 10-17:
+        // 【流血】 5052 `203#0#102#1000` ticks 1290 on every 兔毛手袋 cast).
+        (DamageOverTimeKind::Dot, [0, raw_attr, permille]) => managers
+            .buff
+            .dot_damage_for_owner(
+                subscriber.owner_uid,
+                subscriber.key.definition.opcode,
+                subscriber.buff_uid,
+            )
+            .or_else(|| {
+                Some(attribute_scaled_damage(
+                    effective_attribute(managers, source_uid, AttrId::from_raw(*raw_attr)?),
+                    *permille,
+                    subscriber.amount.max(1),
+                ))
+            })?,
         (DamageOverTimeKind::Dot, [0, ..]) => managers.buff.dot_damage_for_owner(
             subscriber.owner_uid,
             subscriber.key.definition.opcode,
             subscriber.buff_uid,
         )?,
+        (DamageOverTimeKind::Poison, _) if poison_stack.is_some() => poison_stack?,
         (DamageOverTimeKind::Poison, _) => managers.buff.dot_damage_for_owner(
             subscriber.owner_uid,
             subscriber.key.definition.opcode,

@@ -200,6 +200,82 @@ pub(super) fn random_pool_grant_commands(
     Some(ops)
 }
 
+/// `buffId,stacks,weight` entries of 60043 AddBuffByWeight.
+fn weighted_entries(behavior: &ParsedBehavior) -> Option<Vec<(i32, u32, u32)>> {
+    let catalog = crate::catalog::BattleCatalog::try_global()?;
+    let entries = behavior
+        .raw_args
+        .iter()
+        .map(|raw| {
+            let mut parts = raw.split(',').map(|part| part.trim().parse::<i64>().ok());
+            let id = i32::try_from(parts.next()??).ok().filter(|id| *id > 0)?;
+            let stacks = u32::try_from(parts.next()??).ok().filter(|stacks| *stacks > 0)?;
+            let weight = u32::try_from(parts.next()??).ok()?;
+            (parts.next().is_none() && catalog.game_data().skill_buff.get(id).is_some())
+                .then_some((id, stacks, weight))
+        })
+        .collect::<Option<Vec<_>>>()?;
+    (!entries.is_empty() && entries.iter().any(|(_, _, weight)| *weight > 0)).then_some(entries)
+}
+
+pub(super) fn supports_weighted(behavior: &ParsedBehavior) -> bool {
+    weighted_entries(behavior).is_some()
+}
+
+/// One weighted pick; a replay hands in the official pick first.
+pub(super) fn weighted_grant_commands(
+    context: &mut BehaviorOpContext<'_>,
+    behavior: &ParsedBehavior,
+) -> Option<Vec<RuleOp>> {
+    let definition = super::registry::find(behavior)?;
+    let entries = weighted_entries(behavior)?;
+    let ids = entries.iter().map(|(id, _, _)| *id).collect::<Vec<_>>();
+    let observed = context
+        .determinism
+        .take_random_buff_pool(
+            crate::engine::skill::rule::ConfiguredRuleKey::new(
+                behavior.effect_id,
+                behavior.slot,
+                definition.key,
+            ),
+            context.source_uid,
+            context.target_uid,
+            1,
+            &ids,
+        )
+        .and_then(|picked| picked.first().copied())
+        .and_then(|id| entries.iter().find(|(entry, _, _)| *entry == id).copied());
+    let (buff_id, stacks, _) = match observed {
+        Some(entry) => entry,
+        None => {
+            let total = entries.iter().map(|(_, _, weight)| *weight as usize).sum::<usize>();
+            let mut roll = context.determinism.lua_random_index(total)?;
+            *entries.iter().find(|(_, _, weight)| {
+                let hit = roll < *weight as usize;
+                roll = roll.saturating_sub(*weight as usize);
+                hit
+            })?
+        }
+    };
+    Some(vec![RuleOp::Command(BattleCommand::Buff(BuffCommand::Grant(BuffGrant {
+        origin: CommandOrigin {
+            domain: RuleDomain::Behavior,
+            key: definition.key,
+        },
+        source_uid: context.source_uid,
+        target_uid: context.target_uid,
+        buff_id,
+        amount: None,
+        occurrences: stacks,
+        child_uid_reservations: 0,
+        extra_rounds: 0,
+    })))])
+}
+
+pub fn weighted_buff_pool(behavior: &ParsedBehavior) -> Option<Vec<i32>> {
+    Some(weighted_entries(behavior)?.into_iter().map(|(id, _, _)| id).collect())
+}
+
 pub(super) fn supports_random_pool(behavior: &ParsedBehavior) -> bool {
     crate::catalog::BattleCatalog::try_global()
         .is_some_and(|catalog| random_pool(catalog, behavior).is_some())

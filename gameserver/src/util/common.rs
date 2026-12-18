@@ -11,8 +11,20 @@ pub async fn send_raw_server_message<W: AsyncWrite + Unpin + Send>(
     up_tag: u8,
     down_tag: u8,
 ) -> Result<(), AppError> {
+    send_server_frame(socket, cmd_id as i16, payload, result_code, up_tag, down_tag).await
+}
+
+/// Writes one server frame for a raw command id, including ids missing from `CmdId`.
+pub async fn send_server_frame<W: AsyncWrite + Unpin + Send>(
+    socket: &mut W,
+    cmd_id: i16,
+    payload: Vec<u8>,
+    result_code: i16,
+    up_tag: u8,
+    down_tag: u8,
+) -> Result<(), AppError> {
     let packet = ServerPacket {
-        cmd_id: cmd_id as i16,
+        cmd_id,
         result_code: result_code as u16,
         up_tag,
         down_tag,

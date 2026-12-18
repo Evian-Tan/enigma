@@ -37,6 +37,10 @@ mod dispel;
 mod distribute;
 mod grant;
 
+pub(super) fn supports_weighted(behavior: &ParsedBehavior) -> bool {
+    grant::supports_weighted(behavior)
+}
+
 pub(super) fn supports_random_pool(behavior: &ParsedBehavior) -> bool {
     grant::supports_random_pool(behavior)
 }
@@ -63,8 +67,9 @@ pub(super) use dispel::{
 use distribute::*;
 use grant::{
     grant_command, random_pool_grant_commands, snapshot_shared_attribute, stacks_as_copies,
+    weighted_grant_commands,
 };
-pub use grant::{random_arsenal_pool, random_buff_pool};
+pub use grant::{random_arsenal_pool, random_buff_pool, weighted_buff_pool};
 pub(super) use layer::supports_team_layer;
 use layer::{
     add_buff_by_layer_ops, add_buff_by_layer_range_ops, add_buff_by_team_layer_ops,
@@ -196,6 +201,7 @@ impl BehaviorHandler for Handler {
             | BehaviorKind::AddBuffRanTypeGroup => {
                 random_pool_grant_commands(&mut context, behavior)
             }
+            BehaviorKind::AddBuffByWeight => weighted_grant_commands(&mut context, behavior),
             BehaviorKind::AddBuffByHeroId => hero_grant_command(&context, behavior)
                 .map(|command| vec![RuleOp::Command(BattleCommand::Buff(command))]),
             BehaviorKind::DisperseForce2 => damage_window_remove_ops(&context, behavior),
@@ -247,7 +253,35 @@ impl BehaviorHandler for Handler {
             BehaviorKind::ConsumeCardAddBuff => {
                 consume_card_grant_ops(&context, context.target_uid, behavior)
             }
-            BehaviorKind::ConsumeBuffByTypeId | BehaviorKind::ConsumeBuffByTypeId2 => {
+            // 50016 counts whole copies, not layers: 8-21 莫莉德尔's 222001741 `50016#90001#1` drops
+            // its 4-layer 【倾力】 1099 outright and the next `1#90001#1` starts a new copy at 1
+            // (official 0237 R6/R7).
+            BehaviorKind::ConsumeBuffByTypeId2 => {
+                let [type_or_buff_id, amount] = behavior.args.as_slice() else {
+                    return None;
+                };
+                let origin = command_origin(behavior)?;
+                let selector = if *amount == 1 {
+                    let Some(uid) = context
+                        .managers
+                        .buff
+                        .buff_id_or_type_uid(context.target_uid, *type_or_buff_id)
+                    else {
+                        return Some(Vec::new());
+                    };
+                    BuffRemoveSelector::Uid(uid)
+                } else {
+                    BuffRemoveSelector::IdOrType(*type_or_buff_id)
+                };
+                Some(vec![RuleOp::Command(BattleCommand::Buff(BuffCommand::Remove(
+                    BuffRemove {
+                        origin,
+                        target_uid: context.target_uid,
+                        selector,
+                    },
+                )))])
+            }
+            BehaviorKind::ConsumeBuffByTypeId => {
                 consume_buff_command(context.target_uid, behavior)
                     .map(|command| vec![RuleOp::Command(BattleCommand::Buff(command))])
             }

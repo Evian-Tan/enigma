@@ -102,18 +102,15 @@ impl Loss {
         } else {
             managers.hp.get(attribute_owner)
         };
-        let basis = if *mode == 1 {
-            hp.current
-        } else {
-            match attr {
-                AttrId::CurrentHp => basis_hp.current,
-                AttrId::Hp => basis_hp.max,
-                AttrId::LostHp => (basis_hp.max - basis_hp.current).max(0),
-                AttrId::Attack | AttrId::RealityDef => {
-                    managers.origin_attribute(attribute_owner, attr)
-                }
-                attr => managers.attribute.get(attribute_owner, attr),
-            }
+        // Mode 1 reads the attribute off the target too: 9-16H 怨念 1171004 `30005#1#102#500`
+        // "lose (the main target's ATK x50%) HP" takes 664/871/763 off 维拉/北方哨歌/兔毛手袋
+        // (official 0149), not half their current HP.
+        let basis = match attr {
+            AttrId::CurrentHp => basis_hp.current,
+            AttrId::Hp => basis_hp.max,
+            AttrId::LostHp => (basis_hp.max - basis_hp.current).max(0),
+            AttrId::Attack | AttrId::RealityDef => managers.origin_attribute(attribute_owner, attr),
+            attr => managers.attribute.get(attribute_owner, attr),
         };
         Some(Self {
             requested: scale_permille(basis, *permille),

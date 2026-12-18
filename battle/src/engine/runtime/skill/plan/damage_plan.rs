@@ -414,6 +414,14 @@ pub(in super::super) fn damage_ops(
                     ),
                 )
             });
+        // 8-18 托勒密's passive 火力加成 (222001441 `77203#5` → 60069 MustCrit, 「携带【子弹】攻击时，
+        // 本次攻击必定暴击」) is a per-hit source modifier: official 1117/0540 crit with MUSTCRIT on
+        // every 精准牵制 / 吟诵攻击 made while it held bullets.
+        let passive_forced = target_modifiers.force_critical && !execution.modifiers.force_critical;
+        if passive_forced {
+            execution.passive_forced_critical = true;
+        }
+        let is_crit = is_crit || passive_forced;
         let main_target = main_target == Some(target_uid);
         let attack_plan = AttackPlan {
             source_uid,

@@ -168,3 +168,17 @@ fn tower_supporter_uses_reserved_normal_uid_space() {
     assert_eq!(setup.attacker_sp_entitys[0].uid, Some(-6));
     assert_eq!(setup.attacker_sp_entitys[0].model_id, Some(900030304));
 }
+
+#[test]
+fn monster_shows_configured_level_but_keeps_true_level_stats() {
+    crate::test_support::init_config();
+    // 复乐园「九重城」: official shows level 120 with the level_true 110 stats (capture 1119).
+    let monster = Defender::test_monster(20101201, -1, 1, 2).unwrap();
+    let attr = monster.attr.unwrap();
+
+    assert_eq!(monster.level, Some(120));
+    assert_eq!(attr.hp, Some(10_666));
+    assert_eq!(attr.attack, Some(1_293));
+    assert_eq!(attr.defense, Some(513));
+    assert_eq!(attr.technic, Some(181));
+}

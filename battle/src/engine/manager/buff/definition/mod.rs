@@ -1037,6 +1037,14 @@ impl BuffDefinition {
         self.has_include_type(BuffIncludeType::Stacked14)
     }
 
+    /// A bare `7` type (no stacking of its own) takes `1#buff#N` as N separate copies: official
+    /// captures add 2220003 【灼热伤口】, 90062, 90152, 117371031 as N BuffAdds with their own uids,
+    /// never one layered copy (8-10H 0222, ch8/ch10–13 caps), and each copy bursts on its own.
+    pub(super) fn grants_counts_as_separate_copies(&self) -> bool {
+        !self.uses_stack_layer()
+            && self.include_entries.as_slice() == [(BuffIncludeType::ReapplyReserve.id(), 0)]
+    }
+
     pub(super) fn capped_separate_copy_limit(&self) -> Option<i32> {
         self.include_entries
             .iter()

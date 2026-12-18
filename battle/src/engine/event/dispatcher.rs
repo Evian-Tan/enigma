@@ -815,9 +815,11 @@ fn skill_subscriber_observes_action(
                 != pool.source_is_attacker(action.source_uid)
         }
         crate::engine::skill::condition::registry::SkillActionObserver::AllyOfAttackedTarget => {
+            // A target the hit killed still counts: official 1011 (13-21 厄险) R1, 初啼 killed
+            // 小叶尼塞 and 兔毛手袋's 30470171 still cast 炼金容器 in that step.
             action.is_attack
                 && action.attacked_target_uids.iter().any(|target_uid| {
-                    pool.entity(*target_uid).is_some()
+                    pool.team_type(*target_uid).is_some()
                         && pool.source_is_attacker(*target_uid)
                             == pool.source_is_attacker(subscriber.owner_uid)
                 })

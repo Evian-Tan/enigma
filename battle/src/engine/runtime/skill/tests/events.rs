@@ -547,6 +547,7 @@ fn hit_context_uses_the_explicit_skill_catalog_rank() {
         resolved_damage: 321,
         shield_absorbed: 0,
         career_restraint: true,
+        is_crit: false,
         damage_from: crate::engine::manager::hp::HurtDamageFromType::Skill,
         typed_attack: None,
         share_count: 0,

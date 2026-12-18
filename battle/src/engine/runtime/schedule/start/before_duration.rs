@@ -98,7 +98,11 @@ pub(super) fn run_round_start_before_duration(
             );
             continue;
         }
-        let before_conditions = (split_settlement
+        // The V7 defender also settles what its own 101 conditions grant: 9-1 再生Ⅰ's 3173114
+        // (1 round) is removed in the same round-start duration step (official 1705).
+        let defender_grants = defender_conditions
+            && managers.fight_version() == crate::engine::fight::versions::FightVersion::V7;
+        let before_conditions = ((split_settlement || defender_grants)
             && (stage, priority)
                 == (
                     SetupStage::RoundStartCondition,

@@ -40,8 +40,8 @@ fn hero_round_interval_keeps_its_exact_round_transition_lane() {
     assert_eq!(
         parse(45102, "HeroRoundInterval", &["4".into(), "1".into()]),
         Some(ParsedConditionKind::RoundInterval {
-            start_round: 4,
-            period: 1,
+            start_round: 1,
+            period: 4,
         })
     );
     assert_eq!(
@@ -1049,9 +1049,7 @@ fn hurt_kind_opcodes_keep_exact_attacker_type_predicates() {
     );
     assert_eq!(
         parse(21204, "HurtMagic", &[]),
-        Some(ParsedConditionKind::AttackerDamageType(
-            crate::engine::skill::target::EntityDamageType::Mental,
-        ))
+        Some(ParsedConditionKind::IncomingMentalAttack)
     );
     assert_eq!(
         find_key(21204, "HurtMagic").and_then(|definition| definition.attack_modifier_side),

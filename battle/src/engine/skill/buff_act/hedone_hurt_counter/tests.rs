@@ -101,6 +101,7 @@ fn hit(source_uid: i64, damage: i32) -> BattleEvent {
         resolved_damage: damage,
         shield_absorbed: 0,
         career_restraint: false,
+        is_crit: false,
         damage_from: HurtDamageFromType::Skill,
         typed_attack: None,
         share_count: 0,

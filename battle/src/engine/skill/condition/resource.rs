@@ -20,6 +20,10 @@ pub fn ex_point_at_most(_: i32, _: &str, args: &[String]) -> Option<ParsedCondit
     ex_point(args, ConditionCompare::LessThanOrEqual)
 }
 
+pub fn zero_hurt(_: i32, _: &str, args: &[String]) -> Option<ParsedConditionKind> {
+    args.is_empty().then_some(ParsedConditionKind::ZeroHurt)
+}
+
 pub fn ex_point_full(_: i32, _: &str, args: &[String]) -> Option<ParsedConditionKind> {
     args.is_empty().then_some(ParsedConditionKind::ExPointFull)
 }

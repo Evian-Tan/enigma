@@ -85,6 +85,7 @@ async fn act229_victory_uses_only_act229_settlement() {
     let commands = std::iter::from_fn(|| packets.try_recv().ok())
         .map(|packet| match packet {
             CommandPacket::Push { cmd_id, .. } | CommandPacket::Reply { cmd_id, .. } => cmd_id,
+            CommandPacket::RawReply { cmd_id, .. } => panic!("unexpected raw reply {cmd_id}"),
         })
         .collect::<Vec<_>>();
     assert_eq!(
