@@ -66,6 +66,14 @@ pub fn activity_schedule() -> &'static [config::ActivitySchedule] {
     &config().activity.schedule
 }
 
+/// The schedule, or nothing when no server config is loaded (unit tests of other crates).
+pub fn try_activity_schedule() -> &'static [config::ActivitySchedule] {
+    CONFIG
+        .get()
+        .map(|config| config.activity.schedule.as_slice())
+        .unwrap_or_default()
+}
+
 pub fn hero_story_schedule() -> &'static [config::HeroStorySchedule] {
     &config().activity.hero_story_schedule
 }

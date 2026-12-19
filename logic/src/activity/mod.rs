@@ -39,6 +39,7 @@ use sonettobuf::{
 use sqlx::SqlitePool;
 use std::collections::{HashMap, HashSet};
 
+pub use act155::{act155_extra_drop, act155_stage_drop};
 mod catalog;
 mod manager;
 mod schedule;
@@ -55,6 +56,7 @@ mod act136;
 mod act146;
 mod act152;
 mod act154;
+mod act155;
 mod act158;
 mod act160;
 mod act165;

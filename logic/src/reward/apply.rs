@@ -259,6 +259,10 @@ pub(crate) async fn apply_dungeon_in_transaction(
 
     let equip_uids =
         equipment::add_equipments_in_transaction(tx, player_id, &rewards.equips).await?;
+    // Event drops such as the Jubilee 苦目软糖 (power item 30) come with a clear.
+    rewards.power_items.retain(|(_, count)| *count > 0);
+    let power_item_ids =
+        items::add_power_items_in_transaction(tx, player_id, &rewards.power_items).await?;
     let mut cloth_updates = Vec::new();
     for (cloth_id, count) in rewards.player_cloths {
         if count > 0 {
@@ -287,6 +291,7 @@ pub(crate) async fn apply_dungeon_in_transaction(
         currency_ids,
         cloth_updates,
         equip_uids,
+        power_item_ids,
         room_buildings,
         block_packages,
         ..Default::default()
@@ -297,7 +302,6 @@ fn ensure_dungeon_rewards_supported(rewards: &RewardSet) -> Result<(), AppError>
     if rewards.heroes.is_empty()
         && rewards.skins.is_empty()
         && rewards.player_cloth_exp.is_empty()
-        && rewards.power_items.is_empty()
         && rewards.special_blocks.is_empty()
         && rewards.antiques.is_empty()
         && rewards.insight_items.is_empty()

@@ -141,6 +141,8 @@ pub const FILTER_TABLES: &[&str] = &[
     "activity233_lv_bonus",
     "activity233_task",
     "activity236_control",
+    "activity155_const",
+    "activity155_drop",
     "activity236",
     "task_daily",
     "task_weekly",

@@ -287,10 +287,10 @@ pub(super) fn highest_hp(
     source_uid: i64,
     pool: &TargetPool,
     managers: Option<&BattleManagers>,
+    count: usize,
 ) -> Vec<i64> {
-    pool.field_enemies(source_uid)
-        .iter()
-        .min_by(|left, right| {
+    let mut enemies = pool.field_enemies(source_uid);
+    enemies.sort_by(|left, right| {
             let left_current = managers
                 .map(|managers| managers.hp.current(left.uid))
                 .unwrap_or(left.current_hp);
@@ -306,9 +306,8 @@ pub(super) fn highest_hp(
             compare_hp_percentage(right_current, right_max, left_current, left_max)
                 .then_with(|| left.position.cmp(&right.position))
                 .then_with(|| left.uid.cmp(&right.uid))
-        })
-        .map(|entity| vec![entity.uid])
-        .unwrap_or_default()
+        });
+    enemies.into_iter().take(count).map(|entity| entity.uid).collect()
 }
 
 /// An "attack-type spell" for 侍奉光明 is a card tagged reality or mental damage. Officially a

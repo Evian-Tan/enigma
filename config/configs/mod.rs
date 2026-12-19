@@ -172,6 +172,8 @@ pub mod activity233_lv_bonus;
 pub mod activity233_task;
 pub mod activity236;
 pub mod activity236_control;
+pub mod activity155_const;
+pub mod activity155_drop;
 pub mod activity239;
 pub mod activity240;
 pub mod activity240_backdate;
@@ -690,6 +692,8 @@ pub struct GameDB {
     pub activity233_task: activity233_task::Activity233TaskTable,
     pub activity236: activity236::Activity236Table,
     pub activity236_control: activity236_control::Activity236ControlTable,
+    pub activity155_const: activity155_const::Activity155ConstTable,
+    pub activity155_drop: activity155_drop::Activity155DropTable,
     pub activity239: activity239::Activity239Table,
     pub activity240: activity240::Activity240Table,
     pub activity240_backdate: activity240_backdate::Activity240BackdateTable,
@@ -1554,6 +1558,12 @@ impl GameDB {
         let activity236_control = activity236_control::Activity236ControlTable::load(
             &format!("{}/activity236_control.json", data_dir)
         ).map_err(|e| anyhow::anyhow!("Failed to load activity236_control.json: {}", e))?;
+        let activity155_const = activity155_const::Activity155ConstTable::load(
+            &format!("{}/activity155_const.json", data_dir)
+        ).map_err(|e| anyhow::anyhow!("Failed to load activity155_const.json: {}", e))?;
+        let activity155_drop = activity155_drop::Activity155DropTable::load(
+            &format!("{}/activity155_drop.json", data_dir)
+        ).map_err(|e| anyhow::anyhow!("Failed to load activity155_drop.json: {}", e))?;
         let activity239 = activity239::Activity239Table::load(
             &format!("{}/activity239.json", data_dir)
         ).map_err(|e| anyhow::anyhow!("Failed to load activity239.json: {}", e))?;
@@ -2756,6 +2766,8 @@ impl GameDB {
             activity233_task,
             activity236,
             activity236_control,
+            activity155_const,
+            activity155_drop,
             activity239,
             activity240,
             activity240_backdate,

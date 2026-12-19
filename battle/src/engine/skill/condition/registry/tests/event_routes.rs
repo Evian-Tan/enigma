@@ -1301,7 +1301,7 @@ fn unregistered_family_parsers_do_not_bypass_exact_lookup() {
         // Bare 19 is registered since 10-22's 110160143 needs it; 19005 still is not.
         (19005, "HasBuffId", vec!["101".into()]),
         (51, "HasTypeIdBuffMoreThan", vec!["101".into(), "1".into()]),
-        (6208, "UseSkillStar", vec!["2".into()]),
+        (6299, "UseSkillStar", vec!["2".into()]),
         (616208, "TeammateAliveNumNoSp", vec!["2".into()]),
     ] {
         assert!(parse(opcode, type_name, &args).is_none());

@@ -788,6 +788,8 @@ mod tests {
         };
         assert_eq!(issue.reason, RuleIssueReason::MalformedBehavior);
         assert!(issue.reason.is_blocking());
+        // The slot is left out; the cast itself goes on (no kick).
+        assert!(!issue.reason.is_fatal_at_cast());
     }
 
     #[test]
@@ -859,6 +861,7 @@ mod tests {
         assert_eq!(issue.opcode, Some(60203));
         assert_eq!(issue.reason, RuleIssueReason::MissingBuff);
         assert!(issue.reason.is_blocking());
+        assert!(!issue.reason.is_fatal_at_cast());
     }
 
     #[test]
@@ -881,5 +884,6 @@ mod tests {
         };
         assert_eq!(issue.reason, RuleIssueReason::MissingSummoned);
         assert!(issue.reason.is_blocking());
+        assert!(issue.reason.is_fatal_at_cast());
     }
 }

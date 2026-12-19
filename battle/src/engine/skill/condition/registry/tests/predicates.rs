@@ -1125,7 +1125,7 @@ fn attack_crit_after_damage_route_is_exact() {
         find_key(30210, "AttackCrit").map(|definition| definition.skill_action_trigger),
         Some(SkillActionTriggerPolicy::Default)
     );
-    assert!(find_key(30209, "AttackCrit").is_none());
+    assert!(find_key(30299, "AttackCrit").is_none());
 }
 
 #[test]

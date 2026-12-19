@@ -166,8 +166,28 @@ async fn settle_completion_in_transaction(
             star,
             multiplier,
         );
+    // Event stage drops (activity type 155, 4.0's 银禧门票): granted with the clear and shown in
+    // EndDungeonPush.dropBonus as type 3, as the official server does.
+    let act_drop = logic::activity::act155_stage_drop(
+        episode,
+        multiplier,
+        common::time::ServerTime::now_ms(),
+    );
+    let act_extra = logic::activity::act155_extra_drop(
+        episode,
+        multiplier,
+        common::time::ServerTime::now_ms(),
+        &mut rand::rng(),
+    );
+    let mut dungeon_rewards = completion_rewards.rewards;
+    if let Some((currency_id, quantity)) = act_drop {
+        dungeon_rewards.currencies.push((currency_id, quantity));
+    }
+    if let Some((item_id, quantity)) = act_extra {
+        dungeon_rewards.power_items.push((item_id, quantity));
+    }
     let rewards = reward::RewardManager::new(player_id)
-        .apply_dungeon_in_transaction(tx, completion_rewards.rewards)
+        .apply_dungeon_in_transaction(tx, dungeon_rewards)
         .await?;
     let open_infos = open_infos::reconcile_progression_in_transaction(tx, player_id).await?;
 
@@ -196,7 +216,27 @@ async fn settle_completion_in_transaction(
             addition_bonus: Vec::new(),
             time_first_bonus: Vec::new(),
             extra_str: Some(String::new()),
-            drop_bonus: Vec::new(),
+            drop_bonus: {
+                // Official order: the power item first, then the currency (2-13, 12-17 19:02).
+                let bonus = act_extra
+                    .map(|(item_id, quantity)| (10, item_id, quantity))
+                    .into_iter()
+                    .chain(act_drop.map(|(currency_id, quantity)| (2, currency_id, quantity)))
+                    .map(|(materil_type, materil_id, quantity)| sonettobuf::MaterialData {
+                        materil_type: Some(materil_type),
+                        materil_id: Some(materil_id as u32),
+                        quantity: Some(quantity),
+                    })
+                    .collect::<Vec<_>>();
+                if bonus.is_empty() {
+                    Vec::new()
+                } else {
+                    vec![sonettobuf::DungeonBonusInfo {
+                        r#type: Some(3),
+                        bonus,
+                    }]
+                }
+            },
             assist_user_id: Some(0),
             assist_nickname: Some(String::new()),
             total_round: Some(total_round),

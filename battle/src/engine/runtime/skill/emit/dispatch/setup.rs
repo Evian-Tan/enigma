@@ -26,6 +26,7 @@ pub(super) fn prepare<'a>(
     let issues = catalog.issues(effect_skill_id);
     for issue in issues.iter().filter(|issue| {
         issue.reason == crate::engine::skill::effect::catalog::RuleIssueReason::UnsupportedBehavior
+            || (issue.reason.is_blocking() && !issue.reason.is_fatal_at_cast())
     }) {
         tracing::warn!(
             target: LOG_TARGET,
@@ -41,7 +42,7 @@ pub(super) fn prepare<'a>(
     // client session. Broken or missing config remains fatal.
     let blocking_issues = issues
         .iter()
-        .filter(|issue| issue.reason.is_blocking())
+        .filter(|issue| issue.reason.is_fatal_at_cast())
         .cloned()
         .collect::<Vec<_>>();
     if !blocking_issues.is_empty() {

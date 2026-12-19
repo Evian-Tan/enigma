@@ -112,11 +112,9 @@ fn parses_opcode_specific_active_skill_conditions() {
     let conditions = parse_conditions(config::configs::get(), "500210#2");
     assert_eq!(conditions[0].kind, ParsedConditionKind::ActiveSkillType(2));
 
+    // 6208 is registered since the tower (迷思海) battles need it.
     let conditions = parse_conditions(config::configs::get(), "6208#2");
-    assert_eq!(
-        conditions[0].kind,
-        ParsedConditionKind::Unsupported("UseSkillStar".into())
-    );
+    assert_eq!(conditions[0].kind, ParsedConditionKind::IncomingSkillRank(vec![2]));
 
     let conditions = parse_conditions(config::configs::get(), "662208#100,200");
     assert_eq!(

@@ -38,6 +38,9 @@ pub(super) enum TargetRule {
     LowestHpPercentageEnemy,
     HighestAttackEnemy,
     HighestHpEnemy,
+    /// 213: the two enemies with the highest HP percentage (every 213 skill text says "生命百分比
+    /// 最高的2名敌方").
+    HighestHpEnemies(usize),
     HighestExPointEnemy,
     LowestExPointEnemy,
     SecondaryEnemies,
@@ -130,6 +133,7 @@ pub(crate) fn prefers_random_ai_target(code: i32) -> bool {
         | TargetRule::LowestHpPercentageEnemy
         | TargetRule::HighestAttackEnemy
         | TargetRule::HighestHpEnemy
+        | TargetRule::HighestHpEnemies(_)
         | TargetRule::EnemyMostShell
         | TargetRule::EnemyMostQueuedAttacks
         | TargetRule::EnemyPosition(_)
@@ -222,6 +226,7 @@ pub fn targets_enemy(code: i32) -> Option<bool> {
         | TargetRule::LowestHpPercentageEnemy
         | TargetRule::HighestAttackEnemy
         | TargetRule::HighestHpEnemy
+        | TargetRule::HighestHpEnemies(_)
         | TargetRule::HighestExPointEnemy
         | TargetRule::LowestExPointEnemy
         | TargetRule::SecondaryEnemies
@@ -311,6 +316,9 @@ pub(super) fn target_rule(code: i32) -> Option<TargetRule> {
         // 20811's summon 281102 gives 222001644 to the label-22 boss 281101 when it dies
         // (official 0056: 222001642 slot 6 granted 10 layers to the boss).
         1022 => TargetRule::AlliesWithMonsterLabel(22),
+        // The rest of the 10xx family follows the same label numbering (tower rules use 1015,
+        // 1021 五色月 and 1042).
+        1011..=1099 => TargetRule::AlliesWithMonsterLabel(code - 1000),
         3101..=3106 => TargetRule::AlliesWithCareer(code - 3100),
         SELECTED_TARGET_CODE => TargetRule::SelectedTarget,
         203 => TargetRule::EventSource,
@@ -323,6 +331,7 @@ pub(super) fn target_rule(code: i32) -> Option<TargetRule> {
         210 => TargetRule::LowestHpPercentageEnemy,
         207 => TargetRule::HighestAttackEnemy,
         208 => TargetRule::HighestHpEnemy,
+        213 => TargetRule::HighestHpEnemies(2),
         // "激情最高的敌方" (7-19 新式教义 119100521 seals it; 2423 / 804830111 / 1252013 / 724131-3).
         211 => TargetRule::HighestExPointEnemy,
         // "激情最低的1名敌方" (9-16 虚构的界限 他们的结局Ⅰ 526000411, on death: +1 moxie).

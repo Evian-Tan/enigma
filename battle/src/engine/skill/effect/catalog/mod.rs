@@ -93,6 +93,18 @@ impl RuleIssueReason {
         !matches!(self, Self::UnsupportedBehavior) && self.unsupported_condition().is_none()
     }
 
+    /// Whether casting a skill with this issue must fail. A slot the parser could not read (a
+    /// variant shape, an unmapped target, a buff the tables lack) is left out of the catalog like
+    /// an unsupported behavior, so the rest of the skill still runs; failing the cast instead ends
+    /// in the client being kicked (tower battles, 12-19). `is_blocking` stays strict for checks.
+    pub const fn is_fatal_at_cast(self) -> bool {
+        self.is_blocking()
+            && !matches!(
+                self,
+                Self::MalformedBehavior | Self::MalformedTarget | Self::MissingBuff
+            )
+    }
+
     pub const fn unsupported_condition(self) -> Option<(DefinitionKey, &'static str)> {
         match self {
             Self::MissingConditionDriver { condition, .. } => {
