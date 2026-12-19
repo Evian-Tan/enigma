@@ -332,9 +332,11 @@ fn reads_a_connection_opened_before_the_capture_the_right_way_round() {
 
 #[test]
 fn keeps_runs_of_commands_missing_from_the_protocol() {
-    // The 4.0 client's order on 12-17 (official-20261217-1046-4.0-login): two new commands back
-    // to back at login, five 13387s with a GetServerTime after every one or three, and 12115 and
-    // two -327s around single GetServerTimes, whose replies run to 1 KB. No packet may be lost.
+    // Shaped on the 4.0 client's order on 12-17 (official-20261217-1046-4.0-login): two new
+    // commands back to back at login, five of one with a GetServerTime after every one or three,
+    // then one and two of another around single GetServerTimes, whose replies run to 1 KB. Those
+    // ids (32001, 15010, 13387, 12115, -327) are in the 4.0 protocol now, so ids it still lacks
+    // stand in for them. No packet may be lost.
     let time = CmdId::GetServerTimeCmd as i16;
     let reply = sonettobuf::GetServerTimeReply {
         server_time: Some(1_797_522_457_668),
@@ -347,22 +349,22 @@ fn keeps_runs_of_commands_missing_from_the_protocol() {
         (time, &[]),
         (time, &[]),
         (time, &[]),
-        (22890, &[]),
-        (15010, &[]),
+        (32001, &[]),
+        (32002, &[]),
         (time, &[]),
-        (13387, &act),
+        (32003, &act),
         (time, &[]),
-        (13387, &act),
-        (13387, &act),
-        (13387, &act),
+        (32003, &act),
+        (32003, &act),
+        (32003, &act),
         (time, &[]),
-        (13387, &act),
+        (32003, &act),
         (time, &[]),
         (time, &[]),
-        (12115, &[]),
+        (32004, &[]),
         (time, &[]),
-        (-327, &ids),
-        (-327, &ids),
+        (-32001, &ids),
+        (-32001, &ids),
         (time, &[]),
         (time, &[]),
     ];
@@ -371,13 +373,13 @@ fn keeps_runs_of_commands_missing_from_the_protocol() {
         (time, &reply),
         (time, &reply),
         (time, &reply),
-        (22890, &[]),
-        (15010, &[0x0a, 0x00]),
+        (32001, &[]),
+        (32002, &[0x0a, 0x00]),
         (time, &reply),
-        (12115, &big),
+        (32004, &big),
         (time, &reply),
-        (-327, &bigger),
-        (-327, &biggest),
+        (-32001, &bigger),
+        (-32001, &biggest),
         (time, &reply),
         (time, &reply),
     ];

@@ -118,6 +118,13 @@ impl BattleRuntime {
             &self.catalog,
             &mut self.determinism,
             context,
+        ) + crate::engine::skill::buff_act::add_action_point::opening_entry_bonus(
+            &self.fight,
+            &self.managers,
+            self.catalog_data
+                .expect("battle runtime was not constructed with a catalog")
+                .game_data(),
+            2,
         );
         let (captured, captured_draws) = self
             .determinism

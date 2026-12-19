@@ -368,7 +368,15 @@ fn breakthrough_repeat_clear_grants_configured_normal_rewards() {
 
     assert_eq!(completion.player_exp, 0);
     assert!(completion.first_bonus.is_empty());
-    assert!(completion.normal_bonus.contains(&(1, 115012, 1)));
+    // The scroll count comes from the episode's rewardList (official 1; our live data pays 2 for
+    // Ⅱ/Ⅳ/Ⅵ since 12-11), so read it rather than pin either value.
+    let scrolls = episode
+        .reward_list
+        .split('#')
+        .nth(2)
+        .and_then(|count| count.parse::<i32>().ok())
+        .unwrap();
+    assert!(completion.normal_bonus.contains(&(1, 115012, scrolls)));
     assert!(completion.normal_bonus.contains(&(2, 3, 240)));
     assert!(completion.normal_bonus.contains(&(3, 0, 240)));
 }

@@ -1,25 +1,13 @@
 use super::*;
 
-/// Requests the official 4.0 client sent for command ids the 3.9 protocol does
-/// not list (capture official-20261217-1046-4.0-login), with the reply each one
-/// must get here.
+/// Command ids the 4.0 protocol does not list, with a request body each. The
+/// nine new 4.0 login commands this test once covered (capture
+/// official-20261217-1046-4.0-login) are listed and handled since the upstream
+/// 4.0 merge; any id still unknown must get an empty reply and keep the client.
 const NEW_CLIENT_COMMANDS: &[(i16, &[u8], &[u8])] = &[
-    (-2079, &[], &[]),
-    (12557, &[], &[0x08, 0x00]),
-    (17304, &[0x08, 0xc5, 0x6d], &[0x08, 0xc5, 0x6d]),
-    (22890, &[], &[]),
-    (15010, &[], &[0x0a, 0x00]),
-    (13387, &[0x08, 0xc5, 0x6d, 0x10, 0x01], &[]),
-    (12115, &[], &[]),
-    (
-        -327,
-        &[
-            0x08, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01, 0x10, 0xfe, 0xff,
-            0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01,
-        ],
-        &[],
-    ),
-    (-9565, b"\x0a\x02{}", &[]),
+    (32001, &[], &[]),
+    (-32001, &[0x08, 0xc5, 0x6d], &[]),
+    (29999, b"\x0a\x02{}", &[]),
 ];
 
 #[tokio::test]

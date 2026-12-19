@@ -122,3 +122,41 @@ fn a_skill_less_enemy_carries_no_action_point_change() {
     });
     assert_eq!(acting_team_bonus(&managers, 2), -1);
 }
+
+#[test]
+fn opening_plan_counts_an_entry_passive_that_grants_continuous_action() {
+    // 9-3's 科马拉狱卒 enters with 526000342 (`1#526000342`, buff feature 709#1): the official
+    // opening already planned two cards for it (capture 1218 StartDungeonReply).
+    crate::test_support::init_config();
+    let game = crate::test_support::game_data();
+    let warden = |buffs: Vec<BuffInfo>| FightEntityInfo {
+        uid: Some(-1),
+        team_type: Some(2),
+        current_hp: Some(100),
+        skill_group1: vec![526000111, 526000112],
+        passive_skill: vec![526000141, 526000142, 526000342],
+        buffs,
+        ..Default::default()
+    };
+    let fight = |buffs| Fight {
+        defender: Some(FightTeam {
+            entitys: vec![warden(buffs)],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let opening = fight(Vec::new());
+    let managers = BattleManagers::seeded(&opening);
+    assert_eq!(opening_entry_bonus(&opening, &managers, game, 2), 1);
+    assert_eq!(opening_entry_bonus(&opening, &managers, game, 1), 0);
+
+    // Once the buff is on, the regular team bonus counts it and the entry bonus does not.
+    let entered = fight(vec![BuffInfo {
+        uid: Some(100),
+        buff_id: Some(526000342),
+        from_uid: Some(-1),
+        ..Default::default()
+    }]);
+    let managers = BattleManagers::seeded(&entered);
+    assert_eq!(opening_entry_bonus(&entered, &managers, game, 2), 0);
+}

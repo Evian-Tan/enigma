@@ -184,7 +184,7 @@ fn random_grant_target_ignores_a_roll_shared_with_the_condition_target() {
 }
 
 #[test]
-fn random_grant_target_ignores_a_direct_same_buff_replacement() {
+fn random_grant_target_reads_the_add_after_a_leading_delete() {
     use sonettobuf::ActEffect;
 
     let buff_change = |kind| ActEffect {
@@ -203,10 +203,13 @@ fn random_grant_target_ignores_a_direct_same_buff_replacement() {
     };
     assert_eq!(direct_target(&step, -5, 3180001), Some(-1));
 
+    // A leading delete is the mark leaving its holder (6-8 1179001, official 0345); the add after
+    // it still names the grant's target. Reading it as a plain replacement (None) cost 0345
+    // 56 exact hits and 21110 33 (replays 12-18).
     step.act_effect.insert(0, buff_change(EffectType::Buffdel));
-    assert_eq!(direct_target(&step, -5, 3180001), None);
+    assert_eq!(direct_target(&step, -5, 3180001), Some(-1));
     step.act_effect[0].effect_type = Some(EffectType::Buffdelnoeffect as i32);
-    assert_eq!(direct_target(&step, -5, 3180001), None);
+    assert_eq!(direct_target(&step, -5, 3180001), Some(-1));
 }
 
 #[test]

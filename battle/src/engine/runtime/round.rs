@@ -793,6 +793,51 @@ impl BattleRuntime {
                 wire,
             )?);
             self.wave_entry_condition_uids = entering_uids;
+        } else if !self.round_state.is_finish && next_round_prepared {
+            // A defender killed while the next round starts is replaced at once, before the enemy
+            // plans its cards: 11-4's hidden rule 530000158 kills 敌1 as round 2 begins and the
+            // reserve enters in the same step (ChangeHero right after its death, then its entry
+            // passive 530000151); the round-2 plan already counts it (3 cards, capture 2129).
+            let defeated_defender_slots = self
+                .managers
+                .entity
+                .defeated_main_uids(Side::Defender.team_type(), &self.managers.hp);
+            if !defeated_defender_slots.is_empty() {
+                let promotions = self.managers.promote_reserves(&mut self.fight);
+                if !promotions.is_empty() {
+                    let regular_entry = promotions.is_regular_defender_entry();
+                    self.objectives.record_promotions(promotions.promotions());
+                    self.managers.sync_roster(&self.fight);
+                    pool = crate::engine::skill::target::TargetPool::from_fight_with_catalog(
+                        battle_catalog,
+                        &self.fight,
+                    );
+                    let promotion = if regular_entry {
+                        schedule::run_defender_reserve_entries(
+                            BattleAccess::new(
+                                &mut self.managers,
+                                &pool,
+                                catalog,
+                                &mut self.determinism,
+                                context,
+                            ),
+                            &promotions,
+                            &defeated_defender_slots,
+                        )
+                    } else {
+                        schedule::run_promotions(
+                            &pool,
+                            &mut self.managers,
+                            catalog,
+                            &mut self.determinism,
+                            context,
+                            &promotions,
+                        )
+                    }
+                    .map_err(|error| format!("{error:?}"))?;
+                    fight_steps.extend(project_result(promotion, wire)?);
+                }
+            }
         }
         finish_if_battle_ended(&mut self.round_state, &self.fight, &pool, &self.managers);
         let terminal_during_next_round_preparation =
