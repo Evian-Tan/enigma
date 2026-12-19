@@ -21,6 +21,9 @@ use std::collections::BTreeMap;
 #[repr(i32)]
 enum ItemSubType {
     EquipmentLevelUp = 84,
+    /// 4.0 迷思之茧 (644001 ·37): `rank#level|…|heroId` — unlocks the chosen Euphoria stone and
+    /// raises the hero's Euphoria straight to that rank and level.
+    DestinyMax = 86,
 }
 
 #[repr(i32)]

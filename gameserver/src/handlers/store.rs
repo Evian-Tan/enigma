@@ -1,4 +1,4 @@
-use crate::util::push;
+use crate::util::{common::encode_message, push};
 use crate::{
     error::AppError,
     net::{context::ConnectionContext, packet::ClientPacket},
@@ -124,12 +124,13 @@ pub(crate) async fn on_new_order_at(
     )
     .await?;
     push::send_bp_score_update_pushes(ctx, &result.rewards.bp_scores).await?;
-    push::send_material_change_push(
-        ctx,
-        result.material_changes,
+    let mut deferred = Vec::new();
+    if let Some(push) = push::material_change_push_message(
+        &result.material_changes,
         Some(MaterialGetApproach::Charge),
-    )
-    .await?;
+    ) {
+        deferred.push((CmdId::MaterialChangePushCmd, encode_message(&push)?));
+    }
     if let Some(update) = result.act236 {
         ctx.notify(
             CmdId::Act236UpdateInfoPushCmd,
@@ -157,15 +158,17 @@ pub(crate) async fn on_new_order_at(
         )
         .await?;
     }
-    ctx.notify(CmdId::OrderCompletePushCmd, result.complete)
-        .await?;
     if let Some(push) = result.bp_pay {
         ctx.notify(CmdId::BpPayPushCmd, push).await?;
     }
     if let Some(push) = result.bp_score {
         ctx.notify(CmdId::BpScoreUpdatePushCmd, push).await?;
     }
-    ctx.notify(CmdId::StatInfoPushCmd, result.stat).await?;
+    // The reward popup and order completion go out once the pay page is done (official order:
+    // MaterialChangePush, OrderCompletePush, StatInfoPush after the payment).
+    deferred.push((CmdId::OrderCompletePushCmd, encode_message(&result.complete)?));
+    deferred.push((CmdId::StatInfoPushCmd, encode_message(&result.stat)?));
+    ctx.notify_later(std::time::Duration::from_secs(2), deferred);
     Ok(())
 }
 

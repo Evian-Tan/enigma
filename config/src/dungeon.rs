@@ -19,6 +19,8 @@ enum ChapterKind {
     Breakthrough = 7,
     SpecialEquipment = 8,
     Buildings = 13,
+    /// The ✦ mode of chapters 4–14 (0 stamina), named like its story and hard chapters.
+    Fairy = 28,
 }
 
 impl ChapterKind {
@@ -32,7 +34,7 @@ impl ChapterKind {
     ];
 
     fn is_story_family(value: i32) -> bool {
-        value == Self::Story as i32 || value == Self::Hard as i32
+        value == Self::Story as i32 || value == Self::Hard as i32 || value == Self::Fairy as i32
     }
 }
 
@@ -184,6 +186,11 @@ mod tests {
             Some(vec![10303, 20301])
         );
         assert_eq!(crate::get().chapter_family_ids(401), Some(vec![401]));
+        // Chapters 4–14 also have a ✦ (type 28) chapter of the same name: unlocking the story
+        // chapter clears its ✦ battles too, not only the story nodes they share.
+        let mut family = crate::get().chapter_family_ids(104).unwrap();
+        family.sort();
+        assert_eq!(family, vec![4, 104, 204]);
         assert_eq!(crate::get().episode_family_ids(40106), Some(vec![40106]));
         assert_eq!(crate::get().episode_family_ids(10002), Some(vec![10002]));
     }

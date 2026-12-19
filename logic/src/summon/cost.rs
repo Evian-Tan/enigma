@@ -32,11 +32,89 @@ pub(super) async fn quote(
         remaining = summon::sync_summon_pool(db, player_id, window).await?;
         discount = (remaining > 0).then_some(price);
     }
+    if count == 10
+        && discount.is_none()
+        && let Some(cost) = mixed_ten_pull_cost(db, player_id, &pool.cost10, &pool.cost1).await?
+    {
+        return Ok(Payment {
+            cost,
+            discount: None,
+        });
+    }
     let (cost, used_discount) = select_summon_cost(db, player_id, cost, discount).await?;
     Ok(Payment {
         cost,
         discount: used_discount.then_some(remaining),
     })
+}
+
+/// A ten-pull with no ten-pull ticket spends single-pull tickets in the pool's single-cost order
+/// and pays every pull still missing with the single-pull currency (const 70, 180 crystals).
+/// Official 4.0 capture 1046, pool 40161 (`cost1` 独一调·不渝者的领航 | 独一律): one ten-pull
+/// used up 独一调 and topped up with 独一律 (#470), the next spent the last 7 独一律 and
+/// 3 × 180 crystals (#488). Whole ten-pull tickets (`1#140137#1`, `1#140002#1`) go first.
+async fn mixed_ten_pull_cost(
+    db: &SqlitePool,
+    player_id: i64,
+    cost10: &str,
+    cost1: &str,
+) -> Result<Option<reward::RewardSet>, AppError> {
+    for option in cost10.split('|') {
+        let option = reward::parse(option);
+        let whole_ticket = option.currencies.is_empty()
+            && matches!(option.items.as_slice(), [(_, 1)]);
+        if whole_ticket && can_pay(db, player_id, &option).await? {
+            return Ok(Some(option));
+        }
+    }
+    let mut singles = Vec::new();
+    for option in cost1.split('|') {
+        let option = reward::parse(option);
+        match (option.items.as_slice(), option.currencies.is_empty()) {
+            ([(item_id, 1)], true) => singles.push(*item_id),
+            _ => return Ok(None),
+        }
+    }
+    if singles.is_empty() {
+        return Ok(None);
+    }
+    let items = UserItemModel::new(player_id, db.clone());
+    let mut missing = 10;
+    let mut cost = reward::RewardSet::default();
+    for item_id in singles {
+        if missing == 0 {
+            break;
+        }
+        let owned = items
+            .get_item(item_id)
+            .await?
+            .map(|item| item.quantity)
+            .unwrap_or_default()
+            .max(0);
+        let used = owned.min(missing);
+        if used > 0 {
+            cost.items.push((item_id, used));
+            missing -= used;
+        }
+    }
+    if missing > 0 {
+        let Some((currency_id, per_pull)) = config::configs::get()
+            .r#const
+            .get(SummonConstId::SinglePullCurrencyCost as i32)
+            .map(|row| reward::parse(&row.value))
+            .and_then(|cost| cost.currencies.into_iter().next())
+            .filter(|(_, amount)| *amount > 0)
+        else {
+            return Ok(None);
+        };
+        cost.currencies
+            .push((currency_id, per_pull.saturating_mul(missing)));
+    }
+    if can_pay(db, player_id, &cost).await? {
+        Ok(Some(cost))
+    } else {
+        Err(AppError::InsufficientCurrency)
+    }
 }
 
 fn single_item_discount(value: &str) -> Option<(u32, i32)> {

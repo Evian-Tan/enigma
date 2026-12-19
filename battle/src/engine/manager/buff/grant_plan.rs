@@ -407,6 +407,12 @@ impl BuffManager {
             return GrantAction::KeepExisting;
         }
         if has_matching && policy.on_duplicate == DuplicateGrant::KeepExisting {
+            // Include type 8 keeps the first variant of its family, but the same timed buff granted
+            // again replaces itself: 14-4 德雷克's 以银辉闪烁 re-blinds 北方哨歌 with BUFFDEL +
+            // BUFFADD of 3092 (2 rounds, capture 2124 R3), as 5-20's 5082 does (0523).
+            if has_same_id && definition.keeps_existing_type_family() && definition.duration > 0 {
+                return GrantAction::ReplaceExisting;
+            }
             return GrantAction::KeepExisting;
         }
         if policy.storage == BuffStorage::Counted && repeat > 0 && has_matching {

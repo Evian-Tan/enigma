@@ -239,7 +239,20 @@ async fn completed_charge_skips_act236_updates_when_no_charge_event_is_scheduled
     crate::handlers::store::on_new_order_at(&mut ctx, request, active_time_ms)
         .await
         .unwrap();
-    let packets = std::iter::from_fn(|| outbound_packets.try_recv().ok()).collect::<Vec<_>>();
+    let mut packets = std::iter::from_fn(|| outbound_packets.try_recv().ok()).collect::<Vec<_>>();
+    let immediate = packets.len();
+    // The reward popup and order completion follow the pay page (deferred about 2 s).
+    for _ in 0..3 {
+        match tokio::time::timeout(std::time::Duration::from_secs(5), outbound_packets.recv()).await {
+            Ok(Some(packet)) => packets.push(packet),
+            _ => break,
+        }
+    }
+    assert!(
+        packets[immediate..]
+            .iter()
+            .all(|packet| matches!(packet, CommandPacket::Push { .. }))
+    );
     let cmd_ids = packets
         .iter()
         .map(|packet| match packet {

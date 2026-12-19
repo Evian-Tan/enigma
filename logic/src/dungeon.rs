@@ -78,7 +78,21 @@ impl DungeonManager {
         if targets.is_empty() {
             return Err(AppError::InvalidRequest);
         }
-        self.unlock(db, targets).await
+        // Every collectible on the chapter's maps, not only the ones an episode lists: chapter
+        // 14 places 22 of its 25 elements on the map alone.
+        let map_ids = tables
+            .chapter_map
+            .iter()
+            .filter(|map| chapter_ids.contains(&map.chapter_id))
+            .map(|map| map.id)
+            .collect::<HashSet<_>>();
+        let elements = tables
+            .chapter_map_element
+            .iter()
+            .filter(|element| map_ids.contains(&element.map_id))
+            .map(|element| element.id)
+            .collect::<Vec<_>>();
+        self.unlock_with_elements(db, targets, elements).await
     }
 
     pub async fn claim_point_rewards(
@@ -227,6 +241,15 @@ impl DungeonManager {
         db: &SqlitePool,
         targets: impl IntoIterator<Item = i32>,
     ) -> Result<DungeonUnlock, AppError> {
+        self.unlock_with_elements(db, targets, Vec::new()).await
+    }
+
+    async fn unlock_with_elements(
+        self,
+        db: &SqlitePool,
+        targets: impl IntoIterator<Item = i32>,
+        elements: Vec<i32>,
+    ) -> Result<DungeonUnlock, AppError> {
         let targets = targets.into_iter().collect::<Vec<_>>();
         let prerequisites = dungeons::prerequisite_episode_ids(targets.iter().copied())?;
         let mut episodes = config::configs::get()
@@ -240,13 +263,14 @@ impl DungeonManager {
                 .into_iter()
                 .filter(|episode_id| included.insert(*episode_id)),
         );
-        self.complete(db, episodes).await
+        self.complete(db, episodes, elements).await
     }
 
     async fn complete(
         self,
         db: &SqlitePool,
         episodes: Vec<i32>,
+        elements: Vec<i32>,
     ) -> Result<DungeonUnlock, AppError> {
         let mut tx = db.begin().await?;
         let mut completed = Vec::new();
@@ -270,6 +294,18 @@ impl DungeonManager {
             if completion.changed {
                 completed.push(completion);
             }
+        }
+        for element_id in elements {
+            complete_element_in_transaction(
+                &mut tx,
+                self.player_id,
+                element_id,
+                &mut finished_element_ids,
+                &mut reward_points,
+                &mut trail_reward_set,
+                &mut trail_material_changes,
+            )
+            .await?;
         }
         let rewards = RewardManager::new(self.player_id)
             .apply_in_transaction(&mut tx, db, trail_reward_set)
@@ -382,8 +418,33 @@ async fn complete_episode_trails_in_transaction(
         .split('#')
         .filter_map(|id| id.parse::<i32>().ok())
     {
+        complete_element_in_transaction(
+            tx,
+            player_id,
+            element_id,
+            finished_element_ids,
+            reward_points,
+            rewards,
+            material_changes,
+        )
+        .await?;
+    }
+    Ok(())
+}
+
+async fn complete_element_in_transaction(
+    tx: &mut Transaction<'_, Sqlite>,
+    player_id: i64,
+    element_id: i32,
+    finished_element_ids: &mut Vec<i32>,
+    reward_points: &mut BTreeMap<i32, i32>,
+    rewards: &mut RewardSet,
+    material_changes: &mut BTreeMap<i32, Vec<(u32, u32, i32)>>,
+) -> Result<(), AppError> {
+    let tables = config::configs::get();
+    {
         if !dungeons::finish_element_in_transaction(tx, player_id, element_id).await? {
-            continue;
+            return Ok(());
         }
         let element = tables
             .chapter_map_element

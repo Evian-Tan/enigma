@@ -5,7 +5,7 @@ use super::{
     use_items, use_power_item,
 };
 use common::time::ServerTime;
-use database::models::game::heros::{InsightUpgrade, UserHeroModel};
+use database::models::game::heros::{HeroModel, InsightUpgrade, UserHeroModel};
 use sonettobuf::M2qEntry;
 use sqlx::SqlitePool;
 use std::path::{Path, PathBuf};
@@ -656,4 +656,55 @@ fn random_parcels_open_into_one_pick_per_parcel() {
     assert!(matches!(crystal.items.as_slice(), [(id, 1)] if (120001..=120004).contains(id)));
 
     assert!(item_rewards(491010, 10_000, None).is_err());
+}
+
+#[tokio::test]
+async fn destiny_max_item_unlocks_the_chosen_stone_and_maxes_euphoria() {
+    // 迷思之茧·37 (644001, `4#10|300302#307301|3066`) used on stone 306601: before the fix the
+    // generic path granted a nonexistent "item 306601" and the client went black (12-19).
+    let data_dir = format!("{}/../data/excel2json", env!("CARGO_MANIFEST_DIR"));
+    let _ = config::init(&data_dir);
+    let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
+    database::run_migrations(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO users (id, username, created_at, updated_at) VALUES (25, 'destiny-max', 0, 0)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO items (user_id, item_id, quantity) VALUES (25, 644001, 1)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let heroes = UserHeroModel::new(25, pool.clone());
+    let mut tx = pool.begin().await.unwrap();
+    heroes.grant_hero_in_transaction(&mut tx, 3066).await.unwrap();
+    tx.commit().await.unwrap();
+
+    let (_, changed, consumed, _) = use_items(
+        &pool,
+        25,
+        vec![M2qEntry {
+            material_id: Some(644001),
+            quantity: Some(1),
+            ..Default::default()
+        }],
+        Some(306601),
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(changed.hero_ids, vec![3066]);
+    assert!(changed.item_ids.is_empty());
+    assert_eq!(consumed, vec![644001]);
+    let hero = heroes.get(3066).await.unwrap();
+    assert_eq!((hero.record.destiny_rank, hero.record.destiny_level), (4, 10));
+    assert_eq!(hero.record.destiny_stone, 306601);
+    assert!(hero.destiny_stone_unlocks.contains(&306601));
+    let stray: Option<i32> =
+        sqlx::query_scalar("SELECT quantity FROM items WHERE user_id = 25 AND item_id = 306601")
+            .fetch_optional(&pool)
+            .await
+            .unwrap();
+    assert_eq!(stray, None);
 }

@@ -118,6 +118,24 @@ pub async fn send_material_change_push(
     send_material_change_push_raw(ctx, rewards, get_approach.map(MaterialGetApproach::id)).await
 }
 
+/// The MaterialChangePush for `rewards`, or none when nothing changed.
+pub fn material_change_push_message(
+    rewards: &[(u32, u32, i32)],
+    get_approach: Option<MaterialGetApproach>,
+) -> Option<MaterialChangePush> {
+    (!rewards.is_empty()).then(|| MaterialChangePush {
+        data_list: rewards
+            .iter()
+            .map(|(materil_type, materil_id, quantity)| MaterialData {
+                materil_type: Some(*materil_type),
+                materil_id: Some(*materil_id),
+                quantity: Some(*quantity),
+            })
+            .collect(),
+        get_approach: get_approach.map(MaterialGetApproach::id),
+    })
+}
+
 pub async fn send_material_change_push_raw(
     ctx: &mut ConnectionContext,
     rewards: Vec<(u32, u32, i32)>,

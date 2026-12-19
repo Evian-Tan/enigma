@@ -47,6 +47,29 @@ pub(super) async fn use_items(
         }
     }
 
+    if let [entry] = entries.as_slice()
+        && let Some(item_id) = entry.material_id
+        && config::configs::get()
+            .item
+            .get(item_id as i32)
+            .is_some_and(|item| item.sub_type == ItemSubType::DestinyMax as i32)
+    {
+        let hero_id = use_destiny_max_item(db, player_id, item_id, target_id).await?;
+        let changed = reward::AppliedRewards {
+            hero_ids: vec![hero_id],
+            ..Default::default()
+        };
+        return Ok((
+            UseItemReply {
+                entry: entries,
+                target_id,
+            },
+            changed,
+            vec![item_id],
+            Vec::new(),
+        ));
+    }
+
     let mut material_changes = Vec::new();
     let mut costs = reward::RewardSet::default();
     let mut rewards = reward::RewardSet::default();
@@ -74,6 +97,75 @@ pub(super) async fn use_items(
         consumed.item_ids,
         material_changes,
     ))
+}
+
+/// 迷思之茧 (subType 86, 644001 `4#10|300302#307301|3066`): the target is the Euphoria stone the
+/// player picked (306601 for 37). The stone is unlocked and worn if none is, and the Euphoria
+/// progress jumps to the configured rank and level (4-10, the last node of 37's slots).
+/// Before this the generic path granted "item 306601" and the client went black (12-19).
+async fn use_destiny_max_item(
+    db: &SqlitePool,
+    player_id: i64,
+    item_id: u32,
+    target_id: Option<u64>,
+) -> Result<i32, AppError> {
+    let item = config::configs::get()
+        .item
+        .get(item_id as i32)
+        .ok_or(AppError::InvalidRequest)?;
+    let parts = item.effect.split('|').collect::<Vec<_>>();
+    let (rank, level) = parts
+        .first()
+        .and_then(|part| part.split_once('#'))
+        .and_then(|(rank, level)| Some((rank.trim().parse::<i32>().ok()?, level.trim().parse::<i32>().ok()?)))
+        .filter(|(rank, level)| *rank > 0 && *level > 0)
+        .ok_or(AppError::InvalidRequest)?;
+    let hero_id = parts
+        .last()
+        .and_then(|part| part.trim().parse::<i32>().ok())
+        .filter(|hero_id| *hero_id > 0)
+        .ok_or(AppError::InvalidRequest)?;
+    let stones = crate::hero::destiny_stones(hero_id);
+    let stone_id = match target_id.map(|target| target as i32) {
+        Some(target) if stones.contains(&target) => target,
+        Some(target) if target != 0 => return Err(AppError::InvalidRequest),
+        _ => *stones.first().ok_or(AppError::InvalidRequest)?,
+    };
+    let heroes = UserHeroModel::new(player_id, db.clone());
+    let current = heroes.get(hero_id).await?;
+
+    let mut tx = db.begin().await?;
+    reward::consume(
+        &mut tx,
+        player_id,
+        &reward::RewardSet {
+            items: vec![(item_id, 1)],
+            ..Default::default()
+        },
+    )
+    .await?;
+    let (from_rank, from_level) = (current.record.destiny_rank, current.record.destiny_level);
+    if (from_rank, from_level) < (rank, level)
+        && !heroes
+            .update_destiny_progress_in_transaction(
+                &mut tx, hero_id, from_rank, from_level, rank, level,
+            )
+            .await?
+    {
+        return Err(AppError::InvalidRequest);
+    }
+    if !current.destiny_stone_unlocks.contains(&stone_id) {
+        heroes
+            .unlock_destiny_stone_in_transaction(&mut tx, hero_id, stone_id)
+            .await?;
+    }
+    if current.record.destiny_stone == 0 {
+        heroes
+            .set_destiny_stone_in_transaction(&mut tx, hero_id, stone_id)
+            .await?;
+    }
+    tx.commit().await?;
+    Ok(hero_id)
 }
 
 pub(super) async fn use_insight_item(

@@ -407,3 +407,4 @@ async fn stale_gacha_state_rolls_back_cost_and_hero_grant() {
 
 mod custom_pick;
 mod discount;
+mod mixed_ten_pull;

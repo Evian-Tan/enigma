@@ -126,6 +126,35 @@ impl ConnectionContext {
         Ok(())
     }
 
+    /// Queues pushes to go out after `delay`, in order, on this connection. A purchase's
+    /// MaterialChangePush / OrderCompletePush / StatInfoPush wait for the client's pay page:
+    /// the 4.0 client opens /sdk-pc-pay and its callback only after NewOrderReply (12-19 log:
+    /// NewOrder 19.08 s, callback 19.63 s); officially they arrive after the payment.
+    pub fn notify_later(&self, delay: std::time::Duration, pushes: Vec<(CmdId, Vec<u8>)>) {
+        if pushes.is_empty() {
+            return;
+        }
+        let outbound = self.outbound.clone();
+        let state = self.state;
+        tokio::spawn(async move {
+            tokio::time::sleep(delay).await;
+            for (cmd_id, body) in pushes {
+                let down_tag = state.reserve_down_tag().await;
+                if outbound
+                    .send(CommandPacket::Push {
+                        cmd_id,
+                        body,
+                        down_tag,
+                    })
+                    .await
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        });
+    }
+
     pub async fn push_red_dot(
         &mut self,
         define_id: i32,
