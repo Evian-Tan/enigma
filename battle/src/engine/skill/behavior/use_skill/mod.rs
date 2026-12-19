@@ -739,7 +739,15 @@ impl BehaviorHandler for Handler {
                     crate::engine::skill::action::SkillTarget::Explicit(context.target_uid);
                 invocation.extra_skill_kind =
                     skill_kind_from_is_extra(nested_skill_kind(&behavior.args));
-                Some(vec![RuleOp::Skill(invocation)])
+                let mut cast = RuleOp::Skill(invocation);
+                // Group 3 is the ultimate: an enemy passive casting it pays its moxie in that step
+                // too (14-14 激情礼赞 `50010#3#1`, capture 2237: 119401106 with -5; also 5-20's
+                // 一次海难的诞生 and 13-x 「第一口呼吸」 in earlier captures).
+                const ULTIMATE_GROUP: i32 = 3;
+                if *group == ULTIMATE_GROUP {
+                    attach_enemy_ultimate_payment(&context, behavior, skill_id, &mut cast);
+                }
+                Some(vec![cast])
             }
             BehaviorKind::RandomUseSkill => {
                 let Some(skill_id) = choose_weighted_skill(context.determinism, behavior) else {

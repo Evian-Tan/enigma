@@ -120,6 +120,21 @@ impl BuffManager {
             .and_then(|active| active.buff.uid)
     }
 
+    /// Every shield buff the unit carries, in holding order.
+    pub(crate) fn shield_buff_uids(&self, owner_uid: i64) -> Vec<i64> {
+        self.buffs
+            .iter()
+            .filter(|active| {
+                active.owner_uid == owner_uid
+                    && active
+                        .definition
+                        .as_ref()
+                        .is_some_and(|definition| definition.status == BuffStatus::Shield)
+            })
+            .filter_map(|active| active.buff.uid)
+            .collect()
+    }
+
     pub(crate) fn shield_carrier_uid(&self, owner_uid: i64) -> Option<i64> {
         self.buffs.iter().find_map(|active| {
             (active.owner_uid == owner_uid

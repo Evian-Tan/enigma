@@ -225,6 +225,7 @@ pub enum BehaviorKind {
     HedoneAddDevicePower,
     RealDamageSelfAndAddBuffToTarget,
     ClearInjuryBankBuffOriginDamage,
+    ShieldOriginDamage,
     CatapultBuff,
     PoisonConvertToTargetBuff,
     PoisonConvertToPowerfulPoisonBuff,

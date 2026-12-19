@@ -199,6 +199,7 @@ fn value_change_commits_the_signed_delta() {
             origin,
             progress_id: 8,
             delta: -100,
+            absolute: false,
         })
         .unwrap()
         .unwrap();
@@ -243,6 +244,7 @@ fn value_change_rejects_ambiguous_progress_identity() {
             origin,
             progress_id: 8,
             delta: 5,
+            absolute: false,
         }),
         Err(FightProgressError::AmbiguousProgress(8))
     ));
@@ -274,6 +276,7 @@ fn value_change_rejects_invalid_stored_range() {
             origin,
             progress_id: 8,
             delta: i32::MAX,
+            absolute: false,
         }),
         Err(FightProgressError::InvalidStoredProgress(8))
     ));
@@ -302,6 +305,7 @@ fn value_change_clamps_to_the_configured_range() {
             origin,
             progress_id: 8,
             delta: i32::MAX,
+            absolute: false,
         })
         .unwrap()
         .unwrap();
@@ -312,6 +316,7 @@ fn value_change_clamps_to_the_configured_range() {
             origin,
             progress_id: 8,
             delta: i32::MIN,
+            absolute: false,
         })
         .unwrap()
         .unwrap();
@@ -342,6 +347,7 @@ fn saturated_value_change_has_no_change_result() {
                 origin,
                 progress_id: 8,
                 delta: 21,
+                absolute: false,
             })
             .unwrap(),
         None

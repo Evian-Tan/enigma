@@ -72,6 +72,7 @@ behavior_definitions! {
     [60038] "OriginDamageFromInjuryBankBuff" => crate::engine::skill::behavior::injury_bank::Handler, OriginDamageFromInjuryBankBuff, AfterDamage, destination;
     [60052] "OriginDamageFromInjuryBankBuff" => crate::engine::skill::behavior::injury_bank::ReceivedHealDamage, OriginDamageFromInjuryBankBuff, AfterDamage, destination, crate::engine::skill::behavior::injury_bank::supports_damage;
     [60039] "RealDamageSelfAndAddBuffToTarget" => crate::engine::skill::behavior::injury_bank::Handler, RealDamageSelfAndAddBuffToTarget, Immediate, destination, crate::engine::skill::behavior::injury_bank::supports_self_loss;
+    [60351] "ShieldOriginDamage" => crate::engine::skill::behavior::shield_origin_damage::Handler, ShieldOriginDamage, AfterDamage, once_destination, crate::engine::skill::behavior::shield_origin_damage::supports;
     [60040] "ClearInjuryBankBuffOriginDamage" => crate::engine::skill::behavior::injury_bank::Handler, ClearInjuryBankBuffOriginDamage, AfterDamage, destination;
     [60118] "SupplyShield" => crate::engine::skill::behavior::shield::supply::Handler, SupplyShield, Immediate, destination;
     [60183] "SupplyShield2" => crate::engine::skill::behavior::shield::ChildUidHandler, SupplyShield2, Immediate, destination;

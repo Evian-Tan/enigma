@@ -51,7 +51,9 @@ pub struct FightProgressChange {
 pub struct FightProgressValueCommand {
     pub origin: CommandOrigin,
     pub progress_id: i32,
+    /// The change, or the new value when `absolute` (`100016#0#<value>#<id>`).
     pub delta: i32,
+    pub absolute: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -206,10 +208,12 @@ impl FightProgressManager {
                 command.progress_id,
             ));
         }
-        let value = before
-            .value
-            .saturating_add(command.delta)
-            .clamp(0, before.max);
+        let value = if command.absolute {
+            command.delta
+        } else {
+            before.value.saturating_add(command.delta)
+        }
+        .clamp(0, before.max);
         let after = FightProgressState { value, ..before };
         record.value = Some(after.value);
         if after == before {

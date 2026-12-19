@@ -36,6 +36,19 @@ pub fn rule_ops(
     {
         return Some(Vec::new());
     }
+    // A caster whose card kind is blocked casts nothing: 14-13 R4 (capture 2231), 维拉 under
+    // 缄默 4062 (406: no buff/debuff/heal/counter spells) never casts 无言的歌 for the dying
+    // 小叶尼塞, who falls; the hit does not use up a trigger either.
+    let catalog = managers.catalog();
+    if managers.buff.cannot_act(subscriber.source_uid)
+        || managers.buff.blocks_card(
+            subscriber.source_uid,
+            catalog.skill_effect_tag(*skill_id),
+            catalog.skill_is_big(*skill_id),
+        )
+    {
+        return Some(Vec::new());
+    }
     let mut invocation: SkillInvocation = SkillRequest {
         source_uid: subscriber.source_uid,
         skill_id: *skill_id,

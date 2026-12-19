@@ -123,8 +123,13 @@ pub(super) fn references_for_feature(
                 buff_act::consume_buff_layer_cast_channel::referenced_skills(&feature.args),
             );
         }
+        // `865#a,b,c` links every listed passive (14-4 场地主控 119401200).
+        Some(BuffActKind::AddPassiveSkills) => {
+            for skill_id in feature.values.get(1..).unwrap_or_default() {
+                add_skill(&mut references, Some(*skill_id));
+            }
+        }
         Some(BuffActKind::AddCardByNoCard)
-        | Some(BuffActKind::AddPassiveSkills)
         | Some(BuffActKind::AddSpTempCard)
         | Some(BuffActKind::CastChannel)
         | Some(BuffActKind::ContinueChannel)
@@ -133,6 +138,11 @@ pub(super) fn references_for_feature(
         | Some(BuffActKind::CreateTempCard)
         | Some(BuffActKind::SpecialCountCastChannel) => {
             add_skill(&mut references, feature.values.get(1).copied())
+        }
+        // `805#<layers>#<skill>`: 14-4's 以锐意拭剑 buffs 119401024/119401025 link the passive
+        // 119401027 at one layer, which no entity lists (capture 2124).
+        Some(BuffActKind::AddPassiveSkillByLayer) => {
+            add_skill(&mut references, feature.values.get(2).copied())
         }
         // 除厄 casts its skill at round end; with a destiny stone that skill is
         // outside the hero's card groups (梁月 rank 4: 31100541 casts 31100531).

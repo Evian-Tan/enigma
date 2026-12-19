@@ -262,16 +262,17 @@ fn collect_passive_skill_links(
     output: &mut Vec<BuffPassiveSkillLink>,
 ) {
     for feature in features {
-        let skill_id = match (feature.kind, feature.values.as_slice()) {
-            (Some(BuffActKind::AddPassiveSkills), [_, skill_id]) => Some(*skill_id),
+        let skill_ids: &[i32] = match (feature.kind, feature.values.as_slice()) {
+            // `865#a,b,c` adds every listed passive (14-4 场地主控 119401200, capture 2124).
+            (Some(BuffActKind::AddPassiveSkills), [_, skill_ids @ ..]) => skill_ids,
             (Some(BuffActKind::AddPassiveSkillByLayer), [_, threshold, skill_id])
                 if amount >= *threshold =>
             {
-                Some(*skill_id)
+                std::slice::from_ref(skill_id)
             }
-            _ => None,
+            _ => &[],
         };
-        if let Some(skill_id) = skill_id.filter(|skill_id| *skill_id > 0) {
+        for &skill_id in skill_ids.iter().filter(|skill_id| **skill_id > 0) {
             output.push(BuffPassiveSkillLink {
                 owner_uid,
                 runtime_target_uid: owner_uid,

@@ -45,7 +45,15 @@ impl BehaviorHandler for ChangeHandler {
     const VALIDATES_ARGUMENTS: bool = true;
 
     fn supports(behavior: &ParsedBehavior) -> bool {
-        matches!(behavior.args.as_slice(), [1, delta, progress_id] if *delta != 0 && *progress_id > 0)
+        // Mode 1 shifts the bar; mode 0 sets it (14-4's 决斗 119401201 resets bar 12 to 100 after
+        // every settlement with `100016#0#100#12`).
+        matches!(
+            behavior.args.as_slice(),
+            [1, delta, progress_id] if *delta != 0 && *progress_id > 0
+        ) || matches!(
+            behavior.args.as_slice(),
+            [0, value, progress_id] if *value >= 0 && *progress_id > 0
+        )
     }
 
     fn emit_ops(_: BehaviorOpContext<'_>, behavior: &ParsedBehavior) -> Option<Vec<RuleOp>> {
@@ -54,6 +62,7 @@ impl BehaviorHandler for ChangeHandler {
                 FightProgressValueCommand {
                     origin: super::command_origin(behavior).expect("registered behavior"),
                     delta: behavior.args[1],
+                    absolute: behavior.args[0] == 0,
                     progress_id: behavior.args[2],
                 },
             ))]

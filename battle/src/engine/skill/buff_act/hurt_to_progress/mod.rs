@@ -33,6 +33,7 @@ pub fn rule_ops(subscriber: &BuffActSubscriber, event: &BattleEvent) -> Option<V
             origin: super::command_origin(subscriber)?,
             progress_id: *progress_id,
             delta,
+            absolute: false,
         },
     ))])
 }

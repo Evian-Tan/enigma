@@ -353,6 +353,9 @@ pub(super) fn monster_model_skills(db: &GameDB, model_id: i32) -> Vec<i32> {
             .next()
             .and_then(|value| value.parse::<i32>().ok()),
     );
+    // The toughness passive rides on the model too (14-21 phase-2 摩根 119402130: toughnessSkill
+    // 14 → 硫磺屏障 119401151), as the defender roster adds it at entry.
+    skills.extend(db.toughness_passive_skills(monster.toughness_skill));
     skills.retain(|skill_id| *skill_id > 0 && db.skill.get(*skill_id).is_some());
     skills
 }

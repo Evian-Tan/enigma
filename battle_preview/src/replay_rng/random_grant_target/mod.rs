@@ -158,7 +158,15 @@ fn visit_opening(
     step: &FightStep,
     observations: &mut BTreeMap<CastKey, Option<Vec<i64>>>,
 ) {
-    if let Some((key, targets)) = opening_cast(catalog, step) {
+    // One step is one cast: when its entry and round-start slots read the same key (14-4's
+    // 决斗条 grants 决斗对手 from both), it still counts once.
+    let mut casts = opening_cast(catalog, step, true).into_iter().collect::<Vec<_>>();
+    if let Some(round_cast) = opening_cast(catalog, step, false)
+        && !casts.iter().any(|(key, _)| *key == round_cast.0)
+    {
+        casts.push(round_cast);
+    }
+    for (key, targets) in casts {
         observations
             .entry(key)
             .and_modify(|prior| *prior = None)
@@ -195,9 +203,13 @@ fn grant(catalog: &SkillEffectCatalog, step: &FightStep) -> Option<(CastKey, i32
 }
 
 // Stage rules cast from uid 0. Each random slot grants its own buff, read back in slot order.
+/// `entry`: the slots that fire only on entering the fight (14-4 决斗条 119401201 marks a random
+/// hero with 决斗对手 at `5`, capture 2124's StartDungeonReply); otherwise the round-start ones.
+/// A side rule (-99999) aims at a random enemy of its side, a stage rule (uid 0) at a random ally.
 fn opening_cast(
     catalog: &SkillEffectCatalog,
     step: &FightStep,
+    entry: bool,
 ) -> Option<(CastKey, Option<Vec<i64>>)> {
     let skill_id = step.act_id?;
     // Slots that only fire on entering the fight never cast inside a round: 13-20 厄险's
@@ -215,12 +227,16 @@ fn opening_cast(
         .get(skill_id)?
         .slots
         .iter()
-        .filter(|slot| !entry_only(slot))
+        .filter(|slot| entry_only(slot) == entry)
         .collect::<Vec<_>>();
     let random = slots
         .iter()
         .copied()
-        .filter(|slot| is_random_ally_by_rng(slot.target.code))
+        .filter(|slot| {
+            is_random_ally_by_rng(slot.target.code)
+                || (is_random_enemy_by_rng(slot.target.code)
+                    && (entry || matches!(step.from_id, Some(-99999 | -99998))))
+        })
         .collect::<Vec<_>>();
     let first = *random.first()?;
     let target_code = first.target.code;
@@ -233,8 +249,14 @@ fn opening_cast(
         let [branch] = slot.compiled_route.as_ref().ok()?.branches.as_slice() else {
             return None;
         };
-        if !matches!(branch.driver, Some(ConditionDriver::Setup(setup))
-            if matches!(setup.stage, SetupStage::RoundStart | SetupStage::RoundTransitionStart))
+        let stage_matches = |stage: SetupStage| {
+            if entry {
+                matches!(stage, SetupStage::EnterFight | SetupStage::BattleStart)
+            } else {
+                matches!(stage, SetupStage::RoundStart | SetupStage::RoundTransitionStart)
+            }
+        };
+        if !matches!(branch.driver, Some(ConditionDriver::Setup(setup)) if stage_matches(setup.stage))
         {
             return None;
         }

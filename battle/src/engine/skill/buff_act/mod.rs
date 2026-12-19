@@ -2,6 +2,7 @@ pub mod absorb_hp_to_buff_target;
 pub mod absorb_hurt;
 pub mod action_point;
 pub mod add_action_point;
+pub mod add_passive_skills;
 pub mod add_attr_by_other_buff_layer;
 pub mod add_attr_by_special_count;
 pub mod add_buff_after_attack;

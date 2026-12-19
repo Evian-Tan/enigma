@@ -60,6 +60,7 @@ fn converts_damage_using_configured_permille() {
             FightProgressValueCommand {
                 progress_id: 8,
                 delta: 34,
+                absolute: false,
                 ..
             }
         ))])

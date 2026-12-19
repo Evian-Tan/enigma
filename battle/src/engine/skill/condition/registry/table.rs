@@ -58,6 +58,9 @@ condition_definitions! {
     [903] "None" => none::emitter_skill_action, event_trigger(EventKind::SkillAction, Some(SkillPhase::Immediate));
     [2092] "None" => trigger::parse_guard_broken, reaction_targets_event_source(event_trigger(EventKind::ToughnessBroken, None));
     [783101] "IsBroken" => trigger::parse_entity_broken, setup_route(SetupStage::RoundStartCondition, 101, &[]);
+    // 14-21 phase-2 摩根's 硫磺屏障 119401151 `783301!`: while its toughness stands, it casts
+    // 燎原哀歌 119401157 at round end (capture 2246: every round from R8, under 119401151).
+    [783301] "IsBroken" => trigger::parse_entity_broken, event_trigger(EventKind::SmallRoundEnd, None);
     [783102] "IsBroken" => trigger::parse_entity_broken, setup_route(SetupStage::RoundStartCondition, 102, &[]);
     [1061] "None" => none::action_queue_committed, in_independent_frame(event_trigger(EventKind::ActionQueueCommitted, None));
     [2081] "None" => none::skill_cast, uses_active_skill_targets(event_trigger(EventKind::SkillCast, None));
@@ -92,6 +95,9 @@ condition_definitions! {
     [19101] "HasBuffId" => buff::buff_present, filters_behavior_targets(setup_route(SetupStage::RoundStartCondition, 101, &[]));
     [19102] "HasBuffId" => buff::buff_present, filters_behavior_targets(setup_route(SetupStage::RoundStartCondition, 102, &[]));
     [56102] "NoBuff" => buff::status_or_buff_absent, filters_behavior_targets(setup_route(SetupStage::RoundStartCondition, 102, &[]));
+    // 14-12 / 14-13 空铠甲's 入侵者止步 119401131 `18101#7`: at its round start, while shielded,
+    // it casts 「本职工作。」 at a random enemy (captures 2223 / 2231: every round from R2).
+    [18101] "HasBuff" => buff::primary_status_present, setup_route(SetupStage::RoundStartCondition, 101, &[]);
     [18201] "HasBuff" => buff::primary_status_present, predicate(&[EventKind::BuffChanged]);
     [18202] "HasBuff" => buff::any_status_present, incoming_attack_modifier(event_trigger(EventKind::SkillAction, None));
     [18203] "HasBuff" => buff::attack_status_present, behavior_trigger(predicate(&[EventKind::BuffChanged]), DefinitionKey::new(1, "AddBuff"), EventKind::SkillAction, SkillPhase::Immediate);
@@ -106,7 +112,10 @@ condition_definitions! {
     [19107] "HasBuffId" => buff::buff_present, filters_behavior_targets(event_trigger(EventKind::ActionQueueCommitted, None));
     [19021] "HasBuffId" => buff::buff_present, filters_behavior_targets(predicate(&[EventKind::BuffChanged]));
     [19201] "HasBuffId" => buff::buff_present, reads_psychube_target_at_action_start(filters_behavior_targets(predicate(&[EventKind::BuffChanged])));
-    [19204] "HasBuffId" => buff::buff_present, incoming_attack_modifier(filters_behavior_targets(predicate(&[EventKind::BuffChanged])));
+    // As a reaction that adds a buff, 「受到携带X的目标攻击时」 fires when the owner is attacked by a
+    // carrier, not whenever that buff changes: 14-21 摩根's 忿怒之振翼 119401141 gains 龙之怒 only
+    // under the player's attacks (capture 2246), never when its own AoE spreads 灼痕.
+    [19204] "HasBuffId" => buff::buff_present, behavior_trigger(incoming_attack_modifier(attack_target_observes(filters_behavior_targets(predicate(&[EventKind::BuffChanged])))), DefinitionKey::new(1, "AddBuff"), EventKind::SkillAction, SkillPhase::Immediate);
     [19205] "HasBuffId" => buff::exact_buff_present, filters_behavior_targets(predicate(&[]));
     [19203, 19901] "HasBuffId" => buff::buff_present, filters_behavior_targets(event_trigger(EventKind::SkillAction, Some(SkillPhase::Immediate)));
     [192032] "HasBuffId" => buff::buff_present, filters_behavior_targets(predicate(&[EventKind::BuffChanged]));
@@ -183,6 +192,10 @@ condition_definitions! {
     [51303] "HasTypeIdBuffMoreThan" => buff::buff_type_at_least, event_trigger(EventKind::RoundEndEntitySettlement, None);
     [51307] "HasTypeIdBuffMoreThan" => buff::buff_type_at_least, reaction_targets_owner(event_trigger(EventKind::RoundEndFinalSettlement, None));
     [535208] "TypeIdBuffCountMoreThan" => buff::buff_type_at_least, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterDamage));
+    // 14-21 摩根's 忿怒之振翼 119401141 / 119401158 `535209#119401141#4`: when an attack by a
+    // 灼痕 carrier lifts 龙之怒 to 4, it casts at once inside that attack (capture 2246: R5–R7
+    // 119401147 and R13 119401159 nested under the player's skill).
+    [535209] "TypeIdBuffCountMoreThan" => buff::buff_type_at_least, after_shared_hit(event_target_observes(predicate(&[EventKind::TargetAttacked])));
     [535201] "TypeIdBuffCountMoreThan" => buff::buff_type_at_least, event_trigger(EventKind::SkillAction, Some(SkillPhase::Immediate));
     [535210] "TypeIdBuffCountMoreThan" => buff::buff_type_at_least, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit));
     [535212] "TypeIdBuffCountMoreThan" => buff::any_target_buff_type_at_least, event_trigger(EventKind::AllyAction, None);
@@ -328,6 +341,9 @@ condition_definitions! {
     [1010012] "ProgressValue" => resource::fight_progress_value, event_target_observes(reaction_targets_owner(event_trigger(EventKind::EntityDied, None)));
     [793002] "Level" => player::level, setup_route(SetupStage::EnterFight, 0, &[]);
     [1010003] "ProgressValue" => resource::progress_complete, predicate(&[]);
+    // 14-4 决斗 settlement `1010307#12#1#100` / `1010307#12#2#99`: who won the duel bar, read
+    // together with 535307's round-end settlement (capture 2124: bar 70 at R3 → the boss wins).
+    [1010307] "ProgressValue" => resource::fight_progress_value, predicate(&[]);
     [1010004] "ProgressValue" => resource::progress_band, predicate(&[]);
     [790203] "UnnamedCardAnchor" => card::anchor_later, predicate(&[]);
     [790210] "UnnamedCardAnchor" => card::anchor_earlier, event_trigger(EventKind::SkillAction, Some(SkillPhase::AfterHit));
@@ -519,6 +535,9 @@ condition_definitions! {
     // (official 1143 R2); its own speech hitting our team is no trigger.
     [89209] "ExpointMoreThan" => resource::ex_point_at_least, after_shared_hit(event_target_observes(predicate(&[EventKind::TargetAttacked])));
     [89304] "ExpointMoreThan" => resource::ex_point_at_least, reaction_targets_owner(event_trigger(EventKind::RoundEndAfterSettlement, None));
+    // 14-14 激情礼赞 119401101 `89301#5`: at round end, after the same skill's +1 moxie (301),
+    // a full follower spends 5 and casts its ultimate inside that step (capture 2237 R2: -1, -4).
+    [89301] "ExpointMoreThan" => resource::ex_point_at_least, reaction_targets_owner(event_trigger(EventKind::RoundEndAfterSettlement, None));
     [1008101] "Synchronization" => resource::synchronization, setup_route(SetupStage::RoundStartCondition, 101, &[]);
     [526203, 526210] "ExpointLessThan" => resource::ex_point_at_most, predicate(&[EventKind::ExPointChanged]);
     // 岁月遗忘之地 (10903) 526000131: +10% damage for each of #4..#0 the main target's moxie is at most.
@@ -608,6 +627,10 @@ condition_definitions! {
     [1104] "LifeLess" => parse::hp_less, shares_limit_with_equal_threshold(setup_route(SetupStage::RoundStartLate, 0, &[]));
     [1105] "LifeLess" => parse::hp_less, setup_route(SetupStage::AfterRoundStart, 0, &[]);
     [1203] "LifeLess" => parse::hp_less, predicate(&[]);
+    // 14-19 兰斯洛特's own attacks: 饮血长剑 119401123 `1208#500` adds Origin damage and 誓以诺言
+    // 119401126 `1208#300` recasts 拒不退却 when its HP is below the permille as it casts
+    // (paper rule; capture 2240 never dropped it under 80%).
+    [1208] "LifeLess" => parse::hp_less, predicate(&[]);
     [1204] "LifeLess" => parse::hp_less, incoming_attack_modifier(predicate(&[]));
     // 2-14 2539 祈祷降临 `1301#400` ("当回合结束时，若生命低于40%"): official 2240 casts its ritual in
     // the owner's round end after its actions, the lane 45304 uses (round 2, /12).
